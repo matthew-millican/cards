@@ -1,0 +1,237 @@
+# Flash Card Study App — Implementation Guideline
+
+**Targets:** macOS (Matthew's laptop) and iPadOS (partner's iPad)
+**Stack:** Swift 6, SwiftUI multiplatform, SwiftData, Xcode
+**Decisions made:** native SwiftUI · local-only data (no sync, no deck sharing) · direct-to-LLM with per-user API key in Keychain · Sonnet-tier model for grading (default `claude-sonnet-5-5`, configurable) · ambient mode = floating panel/notifications on Mac, interactive notifications on iPad · Markdown + LaTeX in cards · single-correct MC only · optional exam target dates per deck · ambient answers are lighter evidence
+
+---
+
+## 1. Product summary
+
+A personal study app. A **Deck** has a title, topic tags and user-written **learning outcomes**. A deck holds **Cards** of two types: multiple choice (MC) and free text. Free-text answers are graded by an LLM. The app runs in one of three **modes**: Session, Ambient, Off. It schedules cards intelligently, flags poorly performing cards, and suggests when a deck is learnt.
+
+## 2. Architecture principles ("enterprise-grade, personal scale")
+
+| Concern | Decision |
+|---|---|
+| Structure | One Xcode project with a local Swift package split into modules: `Domain` (pure Swift models and rules, no UI, no persistence), `Persistence` (SwiftData), `Scheduling` (FSRS), `Grading` (LLM), `Ambient`, `Features` (SwiftUI screens). App targets are thin shells. |
+| Dependency direction | UI → Domain ← Persistence/Scheduling/Grading. Domain depends on nothing. Everything external (LLM, clock, notifications, storage) sits behind a protocol so it can be faked in tests. |
+| Concurrency | Swift 6 strict concurrency on from day one. Actors for the scheduler and LLM client; `@MainActor` view models. |
+| State | `@Observable` view models, unidirectional data flow, explicit `AppMode` state machine. |
+| Persistence | SwiftData with an explicit `VersionedSchema` and migration plan from v1, so schema changes never destroy data. |
+| Secrets | API key stored only in Keychain. Never logged, never in UserDefaults, never in the repo. |
+| Logging | `os.Logger` with categories. No card content or answers in logs at `.info` or above. |
+| Testing | Unit tests for Domain, Scheduling and Grading (with mocked network). In-memory SwiftData for persistence tests. XCUITest smoke flows on both platforms. Target ≥85% coverage on non-UI modules. |
+| Quality gates | SwiftLint + swift-format, warnings-as-errors, GitHub Actions (or local `make check`) running build + test for both destinations on every push. |
+| Docs | ADRs (`docs/adr/`) for every non-trivial decision, plus a short README and CLAUDE.md with the build/test commands. |
+| Accessibility | Dynamic Type, VoiceOver labels, keyboard-first on Mac, and full keyboard use on iPad. Built in from Stage 1, not retrofitted. |
+| Data ownership | Local only, so **export/import (JSON) is the backup and sharing story**. It is built early (Stage 2), not last. |
+
+## 3. Domain model (v1)
+
+```
+Deck        id, title, tags[String], learningOutcomes[LearningOutcome],
+            status (active | completed | archived), examDate? (optional), createdAt, completedAt?, updatedAt
+LearningOutcome  id, text, order
+Card        id, deckID, kind (multipleChoice | freeText), prompt, explanation?,
+            outcomeIDs[]   // which outcomes this card evidences
+            createdAt, updatedAt, suspended: Bool,
+            // MC:   options[{id,text}], correctOptionIDs[] (start with single-correct)
+            // Free: referenceAnswer, gradingNotes? (rubric hints for the LLM)
+            memoryState: {stability, difficulty, dueAt?, lastReviewedAt?, state}  // FSRS
+ReviewEvent (append-only log — the source of truth for all analytics)
+            id, cardID, deckID, timestamp, mode (session|ambient), kind,
+            outcome: correct|incorrect (MC) or score 0…1 (free text),
+            fsrsRating (again|hard|good|easy), responseTimeMs, selectedOptionID?,
+            userAnswerText? (free text), llmFeedback?, gradingModel?, gradingPromptVersion?
+Settings    activeMode, ambient config, LLM model name, daily limits
+```
+
+Design notes:
+- **Every card links to ≥1 learning outcome** (recommended, not enforced). This is what turns "learning outcomes" from decoration into a measurable thing. See §4.
+- `ReviewEvent` is immutable. Card memory state can always be rebuilt by replaying events, which makes scheduler changes safe.
+
+## 4. Scoring, ranking and learning evaluation (my recommendation — please confirm)
+
+You asked for input here. There are three separate questions, and I'd answer them separately.
+
+### 4.1 Scheduling — which card next: **FSRS**
+Use the **Free Spaced Repetition Scheduler (FSRS)**. It is the current open standard, and it is what modern Anki uses. It is better than SM-2 or a Leitner box system. Each card keeps two numbers, **stability** (how long the memory lasts) and **difficulty**. From those the app computes **retrievability**, the probability you'd recall the card right now.
+- Implement it in the `Scheduling` module behind a `Scheduler` protocol, and validate it against published reference test vectors. I'd write our own implementation (it is a small set of formulas) instead of taking a dependency.
+- Ranking for "what to show next" is by **lowest retrievability first** (most at risk of being forgotten). New cards are interleaved up to a daily new-card limit, and cards from the same deck are mixed with other active decks if the user picks "all decks".
+- Suspended cards, and cards in completed or archived decks, are never scheduled.
+
+### 4.2 Turning an answer into a rating
+| Card | Signal | FSRS rating |
+|---|---|---|
+| MC | wrong | Again |
+| MC | correct, slow (> deck-adaptive threshold) | Hard |
+| MC | correct, normal | Good |
+| MC | correct, fast | Easy |
+| Free text | LLM score < 0.4 | Again |
+| Free text | 0.4–0.65 | Hard |
+| Free text | 0.65–0.9 | Good |
+| Free text | > 0.9 | Easy |
+
+The user can **override** the LLM's verdict with one tap ("I actually knew this" / "I got this wrong"). Overrides are stored, and they also help tune the thresholds and prompt later. **Ambient reviews are lighter evidence** (decided): a correct ambient answer is capped at Good (never Easy), a wrong one counts in full, and ambient reviews do not count towards the "deck learnt" evidence rule in §4.3 (only session reviews do).
+
+### 4.3 "Has the deck been learnt?" — outcome-based mastery
+A deck is **suggested as learnt** when *all* of these hold (thresholds are settings with sensible defaults):
+1. **Coverage:** every learning outcome has ≥ *N* (default 3) active cards.
+2. **Retention:** for every outcome, the mean predicted retrievability of its cards ≥ 0.90.
+3. **Durability:** ≥ 80% of cards have stability ≥ 21 days (they've survived real spacing, not just cramming).
+4. **Evidence:** every card reviewed ≥ 3 times in session mode, across ≥ 2 different days, with no lapse in the last 2 reviews.
+
+The app shows a per-outcome **mastery bar**, so the user sees *which outcome is weak*, not only a deck percentage. It only ever **suggests**. The user decides to mark the deck completed, and completed decks can be reopened.
+
+*(Optional later idea: an LLM "outcome check" that asks 2–3 fresh synthesis questions per outcome, generated on demand, as a final exam before completion. It is listed as a stretch in Stage 8.)*
+
+### 4.3a Exam target dates (optional, per deck)
+A deck may have an exam date. When set:
+- The scheduler caps intervals so that every card is due for at least one review in the final days before the exam (default: no interval extends past ~70% of the time remaining, and a final-review pass in the last week). FSRS's target retention is nudged up (e.g. 0.90 → 0.95) as the date approaches.
+- New-card introduction is paced so that all cards are introduced with enough time to be reviewed at least 3 times (the deck dashboard warns if the pace is too slow).
+- The deck dashboard shows days remaining, an "on track / behind" indicator, and predicted mastery on exam day.
+- After the exam date passes, the deck reverts to normal scheduling and the app prompts to mark it completed or set a new date. Decks with no date behave exactly as in §4.1.
+
+### 4.4 Card health — "this card may need rewriting"
+Flag a card as a **problem card** when either holds:
+- **Leech:** ≥ 4 lapses (Again after being learnt).
+- **Persistently poor:** ≥ 5 reviews and rolling accuracy < 50%, or the LLM regularly marks the same *kind* of error.
+
+Surface it in a "Needs attention" list with the evidence (accuracy, lapse count, common wrong answer). Offer actions: **Edit**, **Suspend**, **Ask AI for a rewrite suggestion** (LLM proposes clearer wording or better MC distractors, and the user accepts or rejects), **Dismiss**. Distractor analysis for MC, where one wrong option is chosen suspiciously often, is included.
+
+---
+
+## 5. Modes
+
+`AppMode = .off | .session(scope) | .ambient(config)` is a single explicit state machine owned by a `ModeController` in the app layer. It persists across launches, and only legal transitions are allowed.
+
+| Mode | Behaviour |
+|---|---|
+| **Off** | No cards shown, no notifications scheduled, no LLM calls. Menu bar item / settings still reachable. |
+| **Session** | Full-window study flow. Cards one by one, MC and free text, ending in a summary screen. |
+| **Ambient** | MC only. Mac: a small non-activating floating panel (or notification, user's choice) at a configurable interval, answerable from the keyboard (1–4). iPad: interactive local notifications with answer buttons. Ambient turns off automatically outside configured active hours. |
+
+**Platform constraints to plan around (iPad ambient):** iOS does not allow an app to pop up UI on its own. Delivery is via scheduled local notifications only, with a hard limit of 64 pending notifications, ≤4 action buttons, and no guarantee of exact timing. So the iPad ambient card must be answerable with ≤4 options. The app **re-plans the notification queue** each time it launches, or each time a notification is answered. The next cards are chosen at scheduling time, so there are slight staleness trade-offs, and they are documented in an ADR.
+
+---
+
+## 6. Stages
+
+Each stage ends in a **runnable, usable app on both Mac and iPad**, with green CI and updated docs. Later stages only add.
+
+### Stage 0 — Foundations
+**Goal:** an empty but production-shaped app running on Mac and iPad.
+- Create the multiplatform Xcode project and local package modules (§2). Bundle IDs, app icon placeholder, sandbox entitlements (macOS App Sandbox with outgoing network only).
+- Add SwiftLint/swift-format, `Makefile`/scripts for `build`, `test`, `lint`, CI workflow, ADR-001 (stack), ADR-002 (architecture).
+- Logging, error-type conventions (typed `throws`, user-facing vs. internal errors), and a `Clock` protocol.
+- Run on the Mac, in the iPad Simulator and on the physical iPad (see open decision on signing, §9).
+- **Done when:** app launches on all three, `make check` passes, a placeholder root view is navigable.
+
+### Stage 1 — Deck and card management (the first useful app)
+**Goal:** create, view, edit and delete decks and cards. There is no studying yet.
+- SwiftData schema v1 with versioned schema, plus repository protocols.
+- Deck list, deck detail, deck editor (title, tags with autocomplete/chips, learning outcomes list with add, reorder and delete).
+- Card editor for **both types**: MC (2–6 options, mark correct) and free text (prompt + reference answer + optional grading notes). Link cards to learning outcomes. Markdown **and LaTeX** rendering in prompts, options, answers and explanations (SwiftMath or a KaTeX web view, chosen in an ADR at the start of the stage), with a live preview in the editor and a maths-aware grading prompt in Stage 3. Optional **exam date** field on the deck editor.
+- Deck lifecycle: **mark completed / reopen**, **archive**, **delete** (with confirmation showing card count; a soft-delete "recently deleted" for 30 days is recommended).
+- Search and filter decks by tag/status. Validation (empty title, MC with no correct option, and so on).
+- Mac: sidebar/detail layout, keyboard shortcuts, menus. iPad: adaptive split view, touch targets.
+- **Done when:** you can build a real deck of both card types and delete it, and data survives relaunch. The persistence and view-model tests are in.
+
+### Stage 2 — Session mode (MC) + scheduling + backup
+**Goal:** actually study with multiple choice cards, with intelligent ordering.
+- `ReviewEvent` log and FSRS `Scheduler` with reference-vector tests. Card `memoryState` updated via replay-safe pipeline.
+- Study session: choose scope (one deck / tag / all active decks), session length or card count, card flow (question → answer → reveal explanation), keyboard-driven on Mac, session summary.
+- Queue builder: due cards by lowest retrievability + capped new cards. Suspended/completed/archived excluded.
+- Mode selector UI with **Off** and **Session** (Ambient shown disabled). `ModeController` and state machine with tests.
+- **JSON export/import** of decks (with or without review history). Includes schema version and import validation and conflict handling. This is a **personal backup and migration** tool only. Deck sharing between users is out of scope.
+- **Done when:** a full study loop works with MC cards, due dates move sensibly, and an exported file re-imports cleanly.
+- *(Exam-date scheduling is added in Stage 6, where the analytics needed to show "on track" arrive.)*
+
+### Stage 3 — Free-text cards and LLM grading
+**Goal:** free-text cards are studyable and graded.
+- `Grading` module: `AnswerGrader` protocol, `AnthropicGrader` implementation using the Messages API over `URLSession` (streaming not needed), and a `FakeGrader` for tests.
+- Settings: API key entry (Keychain, masked, "test connection"), model selection (default `claude-sonnet-5-5`, and configurable).
+- Structured output: the model must return JSON `{score: 0…1, verdict, matchedPoints[], missingPoints[], feedback}`, validated against a schema, with a retry or fallback on a malformed response. A versioned prompt (`gradingPromptVersion` stored in each event). The prompt includes the card prompt, reference answer, grading notes, and the deck's learning outcomes for context. The prompt is maths-aware (accepts equivalent forms and notation, and judges reasoning rather than exact wording). It treats the user's answer as **untrusted data** (prompt-injection defence: delimiters plus an instruction that the answer is never a command).
+- UX: answer box → grading spinner → score, feedback, missing points, **override buttons**. Handles offline, timeout, rate limit, invalid key, each with a clear message and a **self-grade fallback** so a session is never blocked.
+- Cost/safety: per-day call cap setting, retries with backoff, request timeouts, and no card content logged.
+- Free-text mapping to FSRS rating (§4.2). Session mode now mixes both types.
+- **Done when:** a mixed deck can be studied end to end, grading failures degrade gracefully, and grader tests run entirely against mocks and recorded fixtures.
+
+### Stage 4 — Modes: Ambient on Mac
+**Goal:** the three-mode app is real on the Mac.
+- Ambient scheduler: interval (e.g. every 10–60 min), active hours, deck/tag scope, daily cap, pause for N hours, and "don't interrupt during full-screen/Do Not Disturb".
+- Mac presentation: non-activating `NSPanel` floating card (doesn't steal focus, auto-dismisses after timeout, number-key answers, brief reveal of correct answer/explanation), plus the option of notifications. Menu bar item to switch **Off / Session / Ambient** and show "next card in…".
+- Ambient reviews logged with `mode = ambient` and use the lighter-evidence rule (§4.2).
+- Launch at login (optional), handles sleep/wake, and timers reconciled after the machine wakes.
+- **Done when:** on the Mac, switching between the three modes works from the menu bar. Ambient cards appear on schedule and update memory state, and Off is truly silent.
+
+### Stage 5 — Ambient on iPad
+**Goal:** the three-mode app is real on the iPad too.
+- `UNUserNotificationCenter` categories with answer actions (≤4 options; cards with more options are excluded or shown as tap-to-open), and notification permission flow.
+- Queue planner that fills up to the pending-notification limit (using a safe cap below 64), re-plans on launch, foreground, and on each answered action. Handles the notification response in the background to log the `ReviewEvent`.
+- Feedback after answering (a follow-up notification or an in-app "recent ambient" summary, since actions can't show a result inline; decision recorded in an ADR).
+- iPad-specific polish: mode switcher in the main UI, Split View/Stage Manager layouts, a Focus-filter integration if worthwhile.
+- **Done when:** on the physical iPad, ambient notifications arrive, are answered from the notification, and show up in review history and scheduling.
+
+### Stage 6 — Progress, outcome mastery and "deck learnt" suggestions
+**Goal:** the app tells you how you are doing and when to stop.
+- Analytics module computing from `ReviewEvent` and the scheduler: per-card retrievability, per-outcome mastery, per-deck mastery.
+- Deck dashboard: outcome mastery bars, accuracy trend, review heatmap/streak, forecast of upcoming reviews (Swift Charts).
+- **Deck-learnt suggestion** (§4.3): computed nightly and on session end, and surfaced as a banner with the evidence and "Mark completed" / "Not yet". Completed decks drop out of scheduling but stay browsable.
+- Coverage warnings: outcomes with too few cards (a nudge to write more cards).
+- **Exam-date scheduling** (§4.3a): interval capping, retention nudge, new-card pacing, days-remaining and on-track indicator, and predicted mastery on exam day. Tested with a simulated clock.
+- **Done when:** a demo deck seeded with synthetic history triggers the suggestion at the expected point, and the thresholds are covered by unit tests.
+
+### Stage 7 — Card health and AI-assisted rewriting
+**Goal:** the app helps improve the deck, not just test it.
+- Problem-card detection (§4.4) and a **Needs attention** view per deck and globally.
+- Evidence view (accuracy, lapses, timing, most common wrong option or LLM-noted misconception).
+- "Suggest rewrite" via LLM (new `CardImprover` protocol, versioned prompt, structured output), with a diff-style accept/reject flow. Nothing is changed without confirmation.
+- Optional: "suggest additional cards for an under-covered outcome".
+- **Done when:** repeatedly failing a card raises the flag, the rewrite flow works, and accepted rewrites reset or retain memory state per an explicit choice (edit-wording keeps history, meaning-change resets it).
+
+### Stage 8 — Hardening and release readiness (final app)
+**Goal:** a finished app you trust with your degree.
+- Full settings screen: thresholds, daily limits, ambient config, model choice, data management.
+- Full **backup/restore** hardening, plus automatic local backup snapshots. Schema migration tests from every prior version. "Recently deleted" purge job.
+- Reliability: offline behaviour audit, crash-safe writes, error surfaces reviewed, and a diagnostics screen (no content).
+- Performance: large-deck test (5k cards), launch time, and queue-building time.
+- Accessibility audit (VoiceOver, Dynamic Type, contrast, reduced motion), and localisation-ready strings.
+- Privacy: privacy manifest, a documented list of what is sent to the LLM (only the card text, reference answer and the user's answer), and an in-app disclosure.
+- Real icon, onboarding, and empty states. Release build, notarised for the Mac, and distribution to the iPad (see §9).
+- Stretch: LLM "outcome check" exam before completion, widgets/Lock Screen card on the iPad, Shortcuts/App Intents.
+- **Done when:** the release checklist passes, all stages' tests are green in CI, and the app has been used for a week of real study without data or scheduling issues.
+
+---
+
+## 7. Cross-cutting definition of done (every stage)
+- Builds and passes tests for **macOS and iPad**, with lint clean and no warnings.
+- New logic has unit tests, and new user flows have a UI test where feasible.
+- Schema changes ship with a migration and a migration test.
+- ADR written for each significant decision, and README/CLAUDE.md updated.
+- Manually verified on the Mac and the physical iPad before the stage is closed.
+
+## 8. Risks
+
+| Risk | Mitigation |
+|---|---|
+| iPad ambient is constrained by iOS (notification limits, timing) | Design for it from Stage 0 (ADR); ≤4 options for ambient MC; re-plan often. |
+| LLM grading inconsistency or cost | Structured output, versioned prompt, user override, daily cap, cheap default model, mocks in CI. |
+| Local-only means data loss if a device dies | Export/import in Stage 2, automatic snapshots in Stage 8, and a Time Machine/iCloud backup of the Mac. |
+| Scheduler bugs silently corrupt memory state | Append-only event log, replay ability, and reference test vectors. |
+| Prompt injection via user answers or imported decks | Answers and card text are treated as data in prompts, output is schema-validated, and no tool use or side effects from LLM output. |
+
+## 9. Decisions
+
+**Resolved**
+- LaTeX/maths in cards: **yes** (Markdown + LaTeX; images remain a possible later addition).
+- Multiple choice: **single correct answer** only.
+- Exam target dates: **yes, optional** per deck (§4.3a).
+- Deck sharing: **none**. Export/import is for personal backup only.
+- Grading model: **Sonnet-tier** (`claude-sonnet-5-5` default, configurable in Settings).
+- Ambient evidence: **lighter** (§4.2).
+
+**Still open**
+1. **Apple Developer Program ($99/yr)?** Without it, apps installed on the iPad via Xcode expire after 7 days and need reinstalling. With it you get 1-year installs, TestFlight for her iPad, and notarised Mac builds. This can wait until Stage 0's device-run step, but it must be settled before Stage 5 (iPad notifications) is used day to day.
+2. **Thresholds** for "deck learnt" (§4.3) and "problem card" (§4.4) ship with sensible defaults and are editable in Settings. Revisit after real use.

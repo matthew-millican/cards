@@ -1,0 +1,30 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+let strict: [SwiftSetting] = [
+    .enableUpcomingFeature("ExistentialAny"),
+    .enableUpcomingFeature("InternalImportsByDefault"),
+]
+
+let package = Package(
+    name: "MasterOfCards",
+    platforms: [.macOS(.v15), .iOS(.v18)],
+    products: [
+        .library(name: "Domain", targets: ["Domain"]),
+        .library(name: "Persistence", targets: ["Persistence"]),
+        .library(name: "Scheduling", targets: ["Scheduling"]),
+        .library(name: "Grading", targets: ["Grading"]),
+        .library(name: "Ambient", targets: ["Ambient"]),
+    ],
+    targets: [
+        // Pure Swift: models, rules, protocols. Depends on nothing.
+        .target(name: "Domain", swiftSettings: strict),
+        .target(name: "Persistence", dependencies: ["Domain"], swiftSettings: strict),
+        .target(name: "Scheduling", dependencies: ["Domain"], swiftSettings: strict),
+        .target(name: "Grading", dependencies: ["Domain"], swiftSettings: strict),
+        .target(name: "Ambient", dependencies: ["Domain"], swiftSettings: strict),
+
+        .testTarget(name: "DomainTests", dependencies: ["Domain"], swiftSettings: strict),
+        .testTarget(name: "SchedulingTests", dependencies: ["Scheduling", "Domain"], swiftSettings: strict),
+    ]
+)
