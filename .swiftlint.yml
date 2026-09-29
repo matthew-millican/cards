@@ -4,8 +4,6 @@ included:
 opt_in_rules:
   - explicit_init
   - first_where
-  - sorted_imports
-  - unused_import
   - force_unwrapping
   - missing_docs
 disabled_rules:
