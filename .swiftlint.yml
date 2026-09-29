@@ -1,4 +1,5 @@
 included:
+  - App
   - Sources
   - Tests
 opt_in_rules:

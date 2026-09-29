@@ -5,5 +5,5 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-      - run: brew install swiftlint
+      - run: brew install swiftlint xcodegen
       - run: make check

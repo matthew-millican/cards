@@ -1,0 +1,45 @@
+name: MasterOfCards
+options:
+  bundleIdPrefix: com.mdm
+  deploymentTarget:
+    macOS: "15.0"
+    iOS: "18.0"
+  createIntermediateGroups: true
+packages:
+  MasterOfCardsKit:
+    path: .
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  MasterOfCards:
+    type: application
+    supportedDestinations: [macOS, iOS]
+    sources: [App]
+    dependencies:
+      - package: MasterOfCardsKit
+        product: Domain
+      - package: MasterOfCardsKit
+        product: Persistence
+      - package: MasterOfCardsKit
+        product: Scheduling
+      - package: MasterOfCardsKit
+        product: Grading
+      - package: MasterOfCardsKit
+        product: Ambient
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mdm.MasterOfCards
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: MasterOfCards
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.education
+        CODE_SIGN_ENTITLEMENTS: App/MasterOfCards.entitlements
+        CODE_SIGN_STYLE: Automatic
+        "CODE_SIGN_IDENTITY[sdk=macosx*]": "-"
+        TARGETED_DEVICE_FAMILY: "2"   # iPad only on iOS
+        ENABLE_HARDENED_RUNTIME: YES
