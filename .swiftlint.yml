@@ -13,3 +13,6 @@ line_length: 120
 force_unwrapping: error
 force_cast: error
 force_try: error
+inclusive_language:
+  # "master" is exempt: it is part of the product name (MasterOfCards), meaning mastery.
+  override_terms: [whitelist, blacklist, slave]
