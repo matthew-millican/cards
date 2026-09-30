@@ -1,0 +1,73 @@
+import Testing
+
+@testable import Features
+
+@Suite("RichTextParser")
+struct RichTextParserTests {
+    private func parse(_ text: String) -> [RichSegment] { RichTextParser.parse(text) }
+
+    @Test("plain text is a single text segment")
+    func plain() {
+        #expect(parse("Hello *world*") == [.text("Hello *world*")])
+        #expect(parse("").isEmpty)
+    }
+
+    @Test("inline maths is split out of surrounding text")
+    func inline() {
+        #expect(parse("Solve $x^2=4$ now") == [.text("Solve "), .inlineMath("x^2=4"), .text(" now")])
+        #expect(parse("$a$") == [.inlineMath("a")])
+    }
+
+    @Test("display maths is split out and trimmed")
+    func display() {
+        #expect(
+            parse("Given $$ \\int_0^1 x\\,dx $$ find it") == [
+                .text("Given "), .displayMath("\\int_0^1 x\\,dx"), .text(" find it"),
+            ])
+    }
+
+    @Test("several formulas in one string")
+    func multiple() {
+        #expect(parse("$a$ and $b$") == [.inlineMath("a"), .text(" and "), .inlineMath("b")])
+    }
+
+    @Test("currency is not maths")
+    func currency() {
+        #expect(parse("It costs $5 and $10 total") == [.text("It costs $5 and $10 total")])
+        #expect(parse("Pay $ 5 now") == [.text("Pay $ 5 now")])
+    }
+
+    @Test("escaped dollar is literal and never opens maths")
+    func escaped() {
+        #expect(parse("Price is \\$5 or \\$6") == [.text("Price is $5 or $6")])
+        #expect(parse("\\$x$") == [.text("$x$")])
+    }
+
+    @Test("a backslash-dollar inside maths does not close it")
+    func escapedInsideMath() {
+        #expect(parse("$a \\$ b$") == [.inlineMath("a \\$ b")])
+    }
+
+    @Test("unmatched dollar signs stay literal")
+    func unmatched() {
+        #expect(parse("only $ one") == [.text("only $ one")])
+        #expect(parse("open $x never closed") == [.text("open $x never closed")])
+        #expect(parse("$$ unclosed") == [.text("$$ unclosed")])
+    }
+
+    @Test("empty display block is literal")
+    func emptyDisplay() {
+        #expect(parse("$$  $$") == [.text("$$  $$")])
+    }
+
+    @Test("inline maths may not span a blank line")
+    func noBlankLineSpan() {
+        #expect(parse("$a\n\nb$") == [.text("$a\n\nb$")])
+        #expect(parse("$a\nb$") == [.inlineMath("a\nb")])
+    }
+
+    @Test("closing dollar followed by a digit does not close")
+    func digitAfterClose() {
+        #expect(parse("$x$5") == [.text("$x$5")])
+    }
+}

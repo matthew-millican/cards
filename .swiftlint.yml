@@ -9,6 +9,7 @@ opt_in_rules:
   - missing_docs
 disabled_rules:
   - missing_docs   # re-enable per module once public API stabilises
+  - trailing_comma  # swift-format owns comma style
 line_length: 120
 force_unwrapping: error
 force_cast: error

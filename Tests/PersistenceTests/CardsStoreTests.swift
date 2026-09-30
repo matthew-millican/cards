@@ -4,7 +4,9 @@ import Testing
 
 @testable import Persistence
 
-@Suite("CardsStore")
+// Serialized: creating SwiftData containers concurrently intermittently crashes the test process
+// (segfault, ~10% of runs). The app creates exactly one container at launch, so this is test-only.
+@Suite("CardsStore", .serialized)
 struct CardsStoreTests {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 

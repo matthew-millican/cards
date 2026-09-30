@@ -15,6 +15,10 @@ let package = Package(
         .library(name: "Scheduling", targets: ["Scheduling"]),
         .library(name: "Grading", targets: ["Grading"]),
         .library(name: "Ambient", targets: ["Ambient"]),
+        .library(name: "Features", targets: ["Features"]),
+    ],
+    dependencies: [
+        .package(url: "https://github.com/mgriebling/SwiftMath", from: "1.7.3"),
     ],
     targets: [
         // Pure Swift: models, rules, protocols. Depends on nothing.
@@ -23,8 +27,14 @@ let package = Package(
         .target(name: "Scheduling", dependencies: ["Domain"], swiftSettings: strict),
         .target(name: "Grading", dependencies: ["Domain"], swiftSettings: strict),
         .target(name: "Ambient", dependencies: ["Domain"], swiftSettings: strict),
+        // SwiftUI screens, view models and rich-text rendering shared by the Mac and iPad apps.
+        .target(
+            name: "Features",
+            dependencies: ["Domain", .product(name: "SwiftMath", package: "SwiftMath")],
+            swiftSettings: strict),
 
         .testTarget(name: "DomainTests", dependencies: ["Domain"], swiftSettings: strict),
+        .testTarget(name: "FeaturesTests", dependencies: ["Features", "Domain"], swiftSettings: strict),
         .testTarget(name: "PersistenceTests", dependencies: ["Persistence", "Domain"], swiftSettings: strict),
         .testTarget(name: "SchedulingTests", dependencies: ["Scheduling", "Domain"], swiftSettings: strict),
     ]

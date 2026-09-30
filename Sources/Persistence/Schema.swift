@@ -17,7 +17,12 @@ public enum PersistenceController {
     /// Creates the app's model container. Pass `inMemory: true` for tests and previews.
     public static func makeContainer(inMemory: Bool = false) throws -> ModelContainer {
         let schema = Schema(versionedSchema: SchemaV1.self)
-        let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: inMemory)
+        // In-memory stores get a unique name so concurrently created containers (parallel tests,
+        // previews) never share or contend for the same store.
+        let configuration =
+            inMemory
+            ? ModelConfiguration(UUID().uuidString, schema: schema, isStoredInMemoryOnly: true)
+            : ModelConfiguration(schema: schema)
         return try ModelContainer(
             for: schema, migrationPlan: CardsMigrationPlan.self, configurations: [configuration])
     }
