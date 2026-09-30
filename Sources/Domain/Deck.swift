@@ -113,3 +113,26 @@ extension Deck {
         return copy
     }
 }
+
+extension Deck {
+    /// A copy moved to `newStatus`, with `completedAt` and `updatedAt` kept consistent.
+    /// Completing records the time; reopening (active) clears it; archiving leaves it as is.
+    public func withStatus(_ newStatus: DeckStatus, at date: Date) -> Deck {
+        var copy = self
+        copy.status = newStatus
+        copy.updatedAt = date
+        switch newStatus {
+        case .completed: copy.completedAt = date
+        case .active: copy.completedAt = nil
+        case .archived: break
+        }
+        return copy
+    }
+
+    /// Whole days (rounded up) before a deleted deck is purged; nil if the deck is not deleted.
+    public func daysUntilPurge(now: Date) -> Int? {
+        guard let purgeDate else { return nil }
+        let seconds = purgeDate.timeIntervalSince(now)
+        return max(0, Int((seconds / 86_400).rounded(.up)))
+    }
+}

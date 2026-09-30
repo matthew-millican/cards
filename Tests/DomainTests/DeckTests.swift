@@ -77,3 +77,37 @@ struct DeckTests {
         #expect(deleted.purgeDate == now.addingTimeInterval(30 * 86_400))
     }
 }
+
+@Suite("Deck status transitions")
+struct DeckStatusTests {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+    private let later = Date(timeIntervalSince1970: 1_800_100_000)
+
+    @Test("completing records the time; reopening clears it")
+    func completeAndReopen() {
+        let deck = Deck(title: "D", createdAt: now)
+        let done = deck.withStatus(.completed, at: later)
+        #expect(done.status == .completed)
+        #expect(done.completedAt == later)
+        #expect(done.updatedAt == later)
+        let reopened = done.withStatus(.active, at: later.addingTimeInterval(5))
+        #expect(reopened.status == .active)
+        #expect(reopened.completedAt == nil)
+    }
+
+    @Test("archiving keeps an existing completion date")
+    func archiveKeepsCompletion() {
+        let done = Deck(title: "D", createdAt: now).withStatus(.completed, at: later)
+        #expect(done.withStatus(.archived, at: later.addingTimeInterval(5)).completedAt == later)
+    }
+
+    @Test("days until purge rounds up, never goes negative, and is nil for live decks")
+    func daysUntilPurge() {
+        var deck = Deck(title: "D", createdAt: now)
+        #expect(deck.daysUntilPurge(now: now) == nil)
+        deck.deletedAt = now
+        #expect(deck.daysUntilPurge(now: now) == 30)
+        #expect(deck.daysUntilPurge(now: now.addingTimeInterval(29.5 * 86_400)) == 1)
+        #expect(deck.daysUntilPurge(now: now.addingTimeInterval(40 * 86_400)) == 0)
+    }
+}

@@ -14,3 +14,5 @@ line_length: 120
 force_unwrapping: error
 force_cast: error
 force_try: error
+opening_brace:
+  ignore_multiline_function_signatures: true  # matches swift-format output
