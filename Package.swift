@@ -7,7 +7,7 @@ let strict: [SwiftSetting] = [
 ]
 
 let package = Package(
-    name: "MasterOfCards",
+    name: "Cards",
     platforms: [.macOS(.v15), .iOS(.v18)],
     products: [
         .library(name: "Domain", targets: ["Domain"]),

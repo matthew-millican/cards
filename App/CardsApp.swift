@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct MasterOfCardsApp: App {
+struct CardsApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()

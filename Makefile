@@ -8,7 +8,7 @@ build:
 	swift build -Xswiftc -warnings-as-errors
 
 build-app: project
-	xcodebuild -project MasterOfCards.xcodeproj -scheme MasterOfCards \
+	xcodebuild -project Cards.xcodeproj -scheme Cards \
 		-destination 'platform=macOS' build
 
 test:

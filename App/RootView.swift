@@ -10,7 +10,7 @@ struct RootView: View {
             List {
                 Label("Decks", systemImage: "rectangle.stack")
             }
-            .navigationTitle("MasterOfCards")
+            .navigationTitle("Cards")
         } detail: {
             VStack(spacing: 16) {
                 Text("No decks yet")

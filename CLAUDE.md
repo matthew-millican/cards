@@ -1,4 +1,4 @@
-# MasterOfCards
+# Cards
 
 Staged plan: `implementation-guideline.md` (source of truth for scope and decisions).
 
