@@ -7,24 +7,32 @@ struct MathTextEditor: View {
     var prompt: String = ""
     var minHeight: CGFloat = 70
 
+    /// Where TextEditor draws its first character, so the placeholder lines up with the cursor.
+    private static var textInset: CGSize {
+        #if os(iOS)
+            CGSize(width: 5, height: 8)
+        #else
+            CGSize(width: 5, height: 0)
+        #endif
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.subheadline).foregroundStyle(.secondary)
             TextEditor(text: $text)
-                .font(.body)
                 .frame(minHeight: minHeight)
                 .scrollContentBackground(.hidden)
-                .padding(6)
-                .background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
                 .overlay(alignment: .topLeading) {
-                    if text.isEmpty, !prompt.isEmpty {
+                    if text.isEmpty {
                         Text(prompt)
                             .foregroundStyle(.tertiary)
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 14)
+                            .padding(.leading, Self.textInset.width)
+                            .padding(.top, Self.textInset.height)
                             .allowsHitTesting(false)
                     }
                 }
+                .padding(6)
+                .background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
                 .accessibilityLabel(title)
                 .accessibilityIdentifier("editor-\(title)")
             if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {

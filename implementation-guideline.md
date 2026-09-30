@@ -27,6 +27,18 @@ A personal study app. A **Deck** has a title, topic tags and user-written **lear
 | Accessibility | Dynamic Type, VoiceOver labels, keyboard-first on Mac, and full keyboard use on iPad. Built in from Stage 1, not retrofitted. |
 | Data ownership | Local only, so **export/import (JSON) is the backup and sharing story**. It is built early (Stage 2), not last. |
 
+### Code standards
+
+High specification means **simple, efficient, readable** code, not more code. Every change is held to this:
+
+- **Write the least code that fully solves the problem.** No speculative abstractions, options, parameters or protocols "for later". Add structure when a second real use appears (protocols at external boundaries are the exception, per the table above).
+- **Prefer the platform's own behaviour over hand-tuned workarounds.** No magic numbers to nudge layouts into place; if a fix needs a constant, derive it from what it must match and say why in one line. (Example: a placeholder's position comes from the text editor's own inset, not guessed padding.)
+- **No dead code, duplicated boilerplate, or defensive code for states that cannot happen.** Repeated patterns get extracted once they repeat; unreachable fallbacks (`?? UUID()`) get deleted.
+- **Comments explain *why*, never *what*.** Names and types carry the *what*. No narrating comments, no restating the signature.
+- **Small, single-purpose types and functions**, named for what they do. If a function needs a paragraph to explain, split it.
+- **Efficient by default, not prematurely optimised:** do no repeated work in view bodies, cache only where measured or plainly needed (e.g. rendered maths), and keep main-actor work small.
+- **Reviewed for this before every commit**, alongside `make check`. "It works" is not sufficient if it is longer or more convoluted than it needs to be.
+
 ## 3. Domain model (v1)
 
 ```

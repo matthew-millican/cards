@@ -43,6 +43,7 @@ final class DeckFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["saveCardButton"].waitForExistence(timeout: 5))
         app.buttons["saveCardButton"].click()
         XCTAssertTrue(app.descendants(matching: .any)["issueList"].firstMatch.waitForExistence(timeout: 5))
+        snap(app, "empty-card-editor")
 
         // Cancel out of the card editor (nothing typed, so no discard prompt)
         app.buttons["Cancel"].firstMatch.click()
