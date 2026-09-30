@@ -59,6 +59,11 @@ public struct Deck: Sendable, Equatable, Codable, Identifiable {
 
     public var isDeleted: Bool { deletedAt != nil }
 
+    /// True once a deleted deck has been in Recently Deleted for the full retention period.
+    public func isExpired(now: Date) -> Bool {
+        purgeDate.map { $0 <= now } ?? false
+    }
+
     /// The moment a deleted deck will be permanently removed, if it is deleted.
     public var purgeDate: Date? { deletedAt?.addingTimeInterval(Self.retentionPeriod) }
 }
@@ -72,45 +77,34 @@ extension Deck {
     /// Lower-cased, whitespace-collapsed, de-duplicated tags, preserving first-seen order.
     public static func normalizedTags(_ raw: [String]) -> [String] {
         var seen = Set<String>()
-        var result: [String] = []
-        for tag in raw {
-            let cleaned =
-                tag
-                .split(whereSeparator: \.isWhitespace)
-                .joined(separator: " ")
-                .lowercased()
-            guard !cleaned.isEmpty, seen.insert(cleaned).inserted else { continue }
-            result.append(cleaned)
-        }
-        return result
+        return
+            raw
+            .map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased() }
+            .filter { !$0.isEmpty && seen.insert($0).inserted }
     }
 
     public func validationIssues() -> [ValidationIssue] {
         var issues: [ValidationIssue] = []
-        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty { issues.append(.deckTitleEmpty) }
-        if trimmed.count > Self.maxTitleLength { issues.append(.deckTitleTooLong(max: Self.maxTitleLength)) }
-        if Self.normalizedTags(tags).count > Self.maxTags { issues.append(.tooManyTags(max: Self.maxTags)) }
-        if tags.contains(where: { $0.trimmingCharacters(in: .whitespaces).count > Self.maxTagLength }) {
+        let normalizedTags = Self.normalizedTags(tags)
+        if title.isBlank { issues.append(.deckTitleEmpty) }
+        if title.trimmed.count > Self.maxTitleLength { issues.append(.deckTitleTooLong(max: Self.maxTitleLength)) }
+        if normalizedTags.count > Self.maxTags { issues.append(.tooManyTags(max: Self.maxTags)) }
+        if normalizedTags.contains(where: { $0.count > Self.maxTagLength }) {
             issues.append(.tagTooLong(max: Self.maxTagLength))
         }
         if outcomes.count > Self.maxOutcomes { issues.append(.tooManyOutcomes(max: Self.maxOutcomes)) }
-        if outcomes.contains(where: { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
-            issues.append(.outcomeEmpty)
-        }
+        if outcomes.contains(where: { $0.text.isBlank }) { issues.append(.outcomeEmpty) }
         return issues
     }
 
-    /// A copy with whitespace trimmed and tags normalised, ready to store.
-    public func cleaned() -> Deck {
-        var copy = self
-        copy.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        copy.tags = Self.normalizedTags(tags)
-        copy.outcomes = outcomes.compactMap { outcome in
-            let text = outcome.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            return text.isEmpty ? nil : LearningOutcome(id: outcome.id, text: text)
-        }
-        return copy
+    /// The deck as it should be stored: trimmed, tags normalised. Throws `AppError.validation` for the first problem.
+    public func validatedForSave() throws -> Deck {
+        if let issue = validationIssues().first { throw AppError.validation(issue.message) }
+        var clean = self
+        clean.title = title.trimmed
+        clean.tags = Self.normalizedTags(tags)
+        clean.outcomes = outcomes.map { LearningOutcome(id: $0.id, text: $0.text.trimmed) }
+        return clean
     }
 }
 

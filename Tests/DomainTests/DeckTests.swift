@@ -56,25 +56,33 @@ struct DeckTests {
         #expect(deck(tags: [String(repeating: "t", count: 41)]).validationIssues() == [.tagTooLong(max: 40)])
     }
 
-    @Test("cleaned() trims, normalises tags, drops blank outcomes and keeps outcome ids")
-    func cleaned() {
-        let kept = LearningOutcome(text: "  Prove it ")
+    @Test("validatedForSave trims, normalises tags and keeps outcome ids")
+    func validatedForSave() throws {
+        let outcome = LearningOutcome(text: "  Prove it ")
         var dirty = deck(title: "  Topology ", tags: ["A", "a"])
-        dirty.outcomes = [kept, LearningOutcome(text: "   ")]
-        let clean = dirty.cleaned()
+        dirty.outcomes = [outcome]
+        let clean = try dirty.validatedForSave()
         #expect(clean.title == "Topology")
         #expect(clean.tags == ["a"])
-        #expect(clean.outcomes == [LearningOutcome(id: kept.id, text: "Prove it")])
+        #expect(clean.outcomes == [LearningOutcome(id: outcome.id, text: "Prove it")])
     }
 
-    @Test("deleted deck reports purge date 30 days after deletion")
-    func purgeDate() {
+    @Test("validatedForSave throws the first validation problem")
+    func validatedForSaveRejects() {
+        #expect(throws: AppError.validation(ValidationIssue.deckTitleEmpty.message)) {
+            try deck(title: " ").validatedForSave()
+        }
+    }
+
+    @Test("a deleted deck expires exactly 30 days after deletion; a live deck never does")
+    func expiry() {
         var deleted = deck()
         #expect(!deleted.isDeleted)
-        #expect(deleted.purgeDate == nil)
+        #expect(!deleted.isExpired(now: now.addingTimeInterval(365 * 86_400)))
         deleted.deletedAt = now
         #expect(deleted.isDeleted)
-        #expect(deleted.purgeDate == now.addingTimeInterval(30 * 86_400))
+        #expect(!deleted.isExpired(now: now.addingTimeInterval(30 * 86_400 - 1)))
+        #expect(deleted.isExpired(now: now.addingTimeInterval(30 * 86_400)))
     }
 }
 

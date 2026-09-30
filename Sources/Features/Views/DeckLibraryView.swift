@@ -46,26 +46,14 @@ struct DeckLibraryView: View {
             }
         }
         .confirmationDialog(
-            "Delete “\(deckPendingDelete?.title ?? "")”?", isPresented: deleteBinding, titleVisibility: .visible,
+            "Delete this deck?", isPresented: $deckPendingDelete.isPresent(), titleVisibility: .visible,
             presenting: deckPendingDelete
         ) { deck in
-            Button("Delete Deck", role: .destructive) { Task { await model.delete(deck) } }
+            Button("Delete “\(deck.title)”", role: .destructive) { Task { await model.delete(deck) } }
         } message: { _ in
             Text("It moves to Recently Deleted, and you can restore it within 30 days.")
         }
-        .alert("Something went wrong", isPresented: errorBinding) {
-            Button("OK") { model.errorMessage = nil }
-        } message: {
-            Text(model.errorMessage ?? "")
-        }
-    }
-
-    private var deleteBinding: Binding<Bool> {
-        Binding(get: { deckPendingDelete != nil }, set: { if !$0 { deckPendingDelete = nil } })
-    }
-
-    private var errorBinding: Binding<Bool> {
-        Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
+        .errorAlert($model.errorMessage)
     }
 
     @ViewBuilder
@@ -83,7 +71,7 @@ struct DeckLibraryView: View {
                 ContentUnavailableView.search(text: model.searchText)
             } else {
                 ContentUnavailableView(
-                    "No \(model.statusFilter.rawValue.lowercased()) decks", systemImage: "rectangle.stack")
+                    "No \(model.statusFilter.title.lowercased()) decks", systemImage: "rectangle.stack")
             }
         }
     }
@@ -91,9 +79,7 @@ struct DeckLibraryView: View {
     private var filterBar: some View {
         VStack(spacing: 8) {
             Picker("Status", selection: $model.statusFilter) {
-                ForEach(DeckLibraryViewModel.StatusFilter.allCases) { filter in
-                    Text(filter.rawValue).tag(filter)
-                }
+                ForEach(DeckStatus.allCases, id: \.self) { Text($0.title) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -101,21 +87,21 @@ struct DeckLibraryView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(model.availableTags, id: \.self) { tag in
+                            let isSelected = model.selectedTag == tag
                             Button {
-                                model.selectedTag = model.selectedTag == tag ? nil : tag
+                                model.selectedTag = isSelected ? nil : tag
                             } label: {
                                 Text(tag)
                                     .font(.caption)
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 3)
                                     .background(
-                                        model.selectedTag == tag ? Color.accentColor : Color.secondary.opacity(0.15),
-                                        in: Capsule()
+                                        isSelected ? Color.accentColor : .secondary.opacity(0.15), in: Capsule()
                                     )
-                                    .foregroundStyle(model.selectedTag == tag ? Color.white : Color.primary)
+                                    .foregroundStyle(isSelected ? Color.white : .primary)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityAddTraits(model.selectedTag == tag ? .isSelected : [])
+                            .accessibilityAddTraits(isSelected ? .isSelected : [])
                             .accessibilityLabel("Filter by tag \(tag)")
                         }
                     }
@@ -131,18 +117,28 @@ struct DeckLibraryView: View {
     private func actions(for deck: Deck) -> some View {
         Button("Edit…") { onEditDeck(deck) }
         Divider()
-        switch deck.status {
-        case .active:
-            Button("Mark as Completed") { Task { await model.setStatus(.completed, for: deck) } }
-            Button("Archive") { Task { await model.setStatus(.archived, for: deck) } }
-        case .completed:
-            Button("Reopen") { Task { await model.setStatus(.active, for: deck) } }
-            Button("Archive") { Task { await model.setStatus(.archived, for: deck) } }
-        case .archived:
-            Button("Unarchive") { Task { await model.setStatus(.active, for: deck) } }
-        }
+        DeckStatusActions(status: deck.status) { status in Task { await model.setStatus(status, for: deck) } }
         Divider()
         Button("Delete…", role: .destructive) { deckPendingDelete = deck }
+    }
+}
+
+/// The "complete / reopen / archive" choices valid for a deck in `status`.
+struct DeckStatusActions: View {
+    let status: DeckStatus
+    let change: (DeckStatus) -> Void
+
+    var body: some View {
+        switch status {
+        case .active:
+            Button("Mark as Completed") { change(.completed) }
+            Button("Archive") { change(.archived) }
+        case .completed:
+            Button("Reopen") { change(.active) }
+            Button("Archive") { change(.archived) }
+        case .archived:
+            Button("Unarchive") { change(.active) }
+        }
     }
 }
 

@@ -44,15 +44,7 @@ public struct DeckDetailView: View {
             }
         }
         .task(id: changes.revision) { await model.load() }
-        .alert("Something went wrong", isPresented: errorBinding) {
-            Button("OK") { model.errorMessage = nil }
-        } message: {
-            Text(model.errorMessage ?? "")
-        }
-    }
-
-    private var errorBinding: Binding<Bool> {
-        Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
+        .errorAlert($model.errorMessage)
     }
 
     private func content(for deck: Deck) -> some View {
@@ -82,17 +74,13 @@ public struct DeckDetailView: View {
             Text("This deck and its \(count) cards move to Recently Deleted. You can restore them within 30 days.")
         }
         .confirmationDialog(
-            "Delete this card?", isPresented: cardDeleteBinding, titleVisibility: .visible,
+            "Delete this card?", isPresented: $cardPendingDelete.isPresent(), titleVisibility: .visible,
             presenting: cardPendingDelete
         ) { card in
             Button("Delete Card", role: .destructive) { Task { await model.deleteCard(card) } }
         } message: { _ in
             Text("This cannot be undone.")
         }
-    }
-
-    private var cardDeleteBinding: Binding<Bool> {
-        Binding(get: { cardPendingDelete != nil }, set: { if !$0 { cardPendingDelete = nil } })
     }
 
     // MARK: Sections
@@ -197,16 +185,7 @@ public struct DeckDetailView: View {
             Menu {
                 Button("Edit Deck…") { sheet = .editDeck }
                 Divider()
-                switch deck.status {
-                case .active:
-                    Button("Mark as Completed") { Task { await model.setStatus(.completed) } }
-                    Button("Archive") { Task { await model.setStatus(.archived) } }
-                case .completed:
-                    Button("Reopen") { Task { await model.setStatus(.active) } }
-                    Button("Archive") { Task { await model.setStatus(.archived) } }
-                case .archived:
-                    Button("Unarchive") { Task { await model.setStatus(.active) } }
-                }
+                DeckStatusActions(status: deck.status) { status in Task { await model.setStatus(status) } }
                 Divider()
                 Button("Delete Deck…", role: .destructive) { confirmDeleteDeck = true }
             } label: {

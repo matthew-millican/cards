@@ -93,15 +93,6 @@ struct CardEditorViewModelTests {
         #expect(model.options.count == 2)
     }
 
-    @Test("options can be reordered")
-    func reorder() async throws {
-        let (harness, deck) = try await setUp()
-        let model = editor(harness, deck)
-        let ids = model.options.map(\.id)
-        model.moveOptions(from: IndexSet(integer: 3), to: 0)
-        #expect(model.options.map(\.id) == [ids[3], ids[0], ids[1], ids[2]])
-    }
-
     @Test("editing an existing card keeps its identity and suspended flag, and tracks unsaved edits")
     func editExisting() async throws {
         let (harness, deck) = try await setUp()

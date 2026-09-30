@@ -1,8 +1,20 @@
+import Foundation
+
 /// A run of card text: plain Markdown, inline LaTeX (`$…$`) or display LaTeX (`$$…$$`).
 enum RichSegment: Equatable {
     case text(String)
     case inlineMath(String)
     case displayMath(String)
+}
+
+extension RichSegment {
+    /// The LaTeX source of a formula segment; nil for plain text.
+    var latex: String? {
+        switch self {
+        case .text: nil
+        case .inlineMath(let source), .displayMath(let source): source
+        }
+    }
 }
 
 /// Splits text into Markdown and LaTeX segments.
@@ -48,7 +60,7 @@ enum RichTextParser {
                     let body = String(chars[(index + 2)..<close])
                     if !body.allSatisfy(\.isWhitespace) {
                         flush()
-                        segments.append(.displayMath(body.trimmingWhitespace()))
+                        segments.append(.displayMath(body.trimmingCharacters(in: .whitespacesAndNewlines)))
                         index = close + 2
                         continue
                     }
@@ -109,14 +121,5 @@ enum RichTextParser {
             index += 1
         }
         return nil
-    }
-}
-
-extension String {
-    fileprivate func trimmingWhitespace() -> String {
-        var scalars = Substring(self)
-        while let first = scalars.first, first.isWhitespace { scalars.removeFirst() }
-        while let last = scalars.last, last.isWhitespace { scalars.removeLast() }
-        return String(scalars)
     }
 }

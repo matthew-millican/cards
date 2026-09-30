@@ -21,12 +21,4 @@ public struct AppEnvironment: Sendable {
         self.cards = cards
         self.clock = clock
     }
-
-    /// An environment backed by an `InMemoryStore`, for previews and tests.
-    public static func inMemory(decks: [Deck] = [], cards: [Card] = [], clock: any AppClock = SystemClock())
-        -> AppEnvironment
-    {
-        let store = InMemoryStore(decks: decks, cards: cards)
-        return AppEnvironment(decks: store, cards: store, clock: clock)
-    }
 }

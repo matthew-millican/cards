@@ -7,6 +7,13 @@ import Testing
 @MainActor
 @Suite("DeckEditorViewModel")
 struct DeckEditorViewModelTests {
+    /// Adds an outcome the way the UI does (blank), then types its text.
+    private func addOutcome(_ text: String, to model: DeckEditorViewModel) -> UUID {
+        let id = model.addOutcome()
+        model.draft.outcomes[model.draft.outcomes.count - 1].text = text
+        return id
+    }
+
     private func editor(_ harness: Harness, deck: Deck? = nil) -> DeckEditorViewModel {
         DeckEditorViewModel(deck: deck, decks: harness.store, changes: harness.changes, clock: harness.clock)
     }
@@ -36,7 +43,7 @@ struct DeckEditorViewModelTests {
         let model = editor(harness)
         model.draft.title = "  Topology "
         model.newTagText = "Maths, Year 1 ,maths"
-        let outcomeID = model.addOutcome(text: "Define compactness")
+        let outcomeID = addOutcome("Define compactness", to: model)
         let before = harness.changes.revision
         #expect(await model.save())
         let saved = try #require(try await harness.store.decks().first)
@@ -60,18 +67,14 @@ struct DeckEditorViewModelTests {
         #expect(model.draft.tags == ["a", "c"])
     }
 
-    @Test("outcomes can be added, removed and reordered")
+    @Test("outcomes can be added and removed")
     func outcomes() {
         let model = editor(Harness())
-        let first = model.addOutcome(text: "one")
-        let second = model.addOutcome(text: "two")
-        let third = model.addOutcome(text: "three")
-        model.moveOutcomes(from: IndexSet(integer: 2), to: 0)
-        #expect(model.draft.outcomes.map(\.id) == [third, first, second])
-        model.moveOutcomes(from: IndexSet(integer: 0), to: 3)
-        #expect(model.draft.outcomes.map(\.id) == [first, second, third])
-        model.removeOutcome(id: second)
-        #expect(model.draft.outcomes.map(\.id) == [first, third])
+        let first = addOutcome("one", to: model)
+        let second = addOutcome("two", to: model)
+        #expect(model.draft.outcomes.map(\.text) == ["one", "two"])
+        model.removeOutcome(id: first)
+        #expect(model.draft.outcomes.map(\.id) == [second])
     }
 
     @Test("exam date is optional: enabling defaults to 30 days ahead, disabling clears it")

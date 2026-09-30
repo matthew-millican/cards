@@ -4,7 +4,7 @@ public import Observation
 
 @MainActor
 @Observable
-public final class DeckDetailViewModel {
+public final class DeckDetailViewModel: ViewModel {
     public struct OutcomeCoverage: Identifiable, Equatable, Sendable {
         public let outcome: LearningOutcome
         public let cardCount: Int
@@ -16,10 +16,10 @@ public final class DeckDetailViewModel {
     public private(set) var isMissing = false
     public var errorMessage: String?
 
-    public let deckID: UUID
+    let changes: ChangeTracker
+    private let deckID: UUID
     private let decks: any DeckRepository
     private let cardRepository: any CardRepository
-    private let changes: ChangeTracker
     private let clock: any AppClock
 
     public init(
@@ -35,9 +35,8 @@ public final class DeckDetailViewModel {
 
     /// How many cards evidence each learning outcome. Zero means the outcome is not yet covered.
     public var outcomeCoverage: [OutcomeCoverage] {
-        guard let deck else { return [] }
-        return deck.outcomes.map { outcome in
-            OutcomeCoverage(outcome: outcome, cardCount: cards.filter { $0.outcomeIDs.contains(outcome.id) }.count)
+        (deck?.outcomes ?? []).map { outcome in
+            OutcomeCoverage(outcome: outcome, cardCount: cards.count { $0.outcomeIDs.contains(outcome.id) })
         }
     }
 
@@ -46,47 +45,31 @@ public final class DeckDetailViewModel {
     }
 
     public func load() async {
-        do {
-            guard let loaded = try await decks.deck(id: deckID), !loaded.isDeleted else {
-                deck = nil
-                cards = []
-                isMissing = true
-                return
-            }
-            deck = loaded
-            cards = try await cardRepository.cards(deckID: deckID)
-            isMissing = false
-        } catch {
-            errorMessage = DeckLibraryViewModel.message(for: error)
+        await attempt {
+            let loaded = try await decks.deck(id: deckID)
+            deck = loaded?.isDeleted == false ? loaded : nil
+            isMissing = deck == nil
+            cards = isMissing ? [] : try await cardRepository.cards(deckID: deckID)
         }
     }
 
     public func setStatus(_ status: DeckStatus) async {
         guard let deck else { return }
-        await perform { try await self.decks.save(deck.withStatus(status, at: self.clock.now)) }
+        await mutate { try await decks.save(deck.withStatus(status, at: clock.now)) }
     }
 
     public func deleteDeck() async {
-        await perform { try await self.decks.softDelete(id: self.deckID, at: self.clock.now) }
+        await mutate { try await decks.softDelete(id: deckID, at: clock.now) }
     }
 
     public func deleteCard(_ card: Card) async {
-        await perform { try await self.cardRepository.delete(id: card.id) }
+        await mutate { try await cardRepository.delete(id: card.id) }
     }
 
     public func toggleSuspended(_ card: Card) async {
         var updated = card
         updated.suspended.toggle()
         updated.updatedAt = clock.now
-        await perform { try await self.cardRepository.save(updated) }
-    }
-
-    private func perform(_ work: () async throws -> Void) async {
-        do {
-            try await work()
-            changes.didChange()
-        } catch {
-            errorMessage = DeckLibraryViewModel.message(for: error)
-        }
+        await mutate { try await cardRepository.save(updated) }
     }
 }

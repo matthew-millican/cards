@@ -76,46 +76,40 @@ extension Card {
 
     public func validationIssues() -> [ValidationIssue] {
         var issues: [ValidationIssue] = []
-        func blank(_ text: String) -> Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-
-        if blank(content.prompt) { issues.append(.promptEmpty) }
+        if content.prompt.isBlank { issues.append(.promptEmpty) }
 
         switch content {
         case .multipleChoice(_, let options, let correctOptionID):
             if options.count < Self.minOptions { issues.append(.tooFewOptions(min: Self.minOptions)) }
             if options.count > Self.maxOptions { issues.append(.tooManyOptions(max: Self.maxOptions)) }
-            if options.contains(where: { blank($0.text) }) { issues.append(.optionEmpty) }
-            let normalized = options.map {
-                $0.text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            }.filter { !$0.isEmpty }
-            if Set(normalized).count != normalized.count { issues.append(.duplicateOptions) }
+            if options.contains(where: { $0.text.isBlank }) { issues.append(.optionEmpty) }
+            let texts = options.map { $0.text.trimmed.lowercased() }.filter { !$0.isEmpty }
+            if Set(texts).count != texts.count { issues.append(.duplicateOptions) }
             if !options.contains(where: { $0.id == correctOptionID }) { issues.append(.noCorrectOption) }
         case .freeText(_, let referenceAnswer, _):
-            if blank(referenceAnswer) { issues.append(.referenceAnswerEmpty) }
+            if referenceAnswer.isBlank { issues.append(.referenceAnswerEmpty) }
         }
         return issues
     }
 
-    /// A copy with whitespace trimmed, ready to store.
-    public func cleaned() -> Card {
-        func trim(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
-        func trimOptional(_ text: String?) -> String? {
-            guard let text else { return nil }
-            let trimmed = trim(text)
-            return trimmed.isEmpty ? nil : trimmed
-        }
-        var copy = self
+    /// The card as it should be stored: trimmed, linked only to outcomes that exist on `deck`.
+    /// Throws `AppError.validation` for the first problem.
+    public func validatedForSave(in deck: Deck) throws -> Card {
+        if let issue = validationIssues().first { throw AppError.validation(issue.message) }
+        var clean = self
         switch content {
         case .multipleChoice(let prompt, let options, let correct):
-            copy.content = .multipleChoice(
-                prompt: trim(prompt),
-                options: options.map { ChoiceOption(id: $0.id, text: trim($0.text)) },
+            clean.content = .multipleChoice(
+                prompt: prompt.trimmed,
+                options: options.map { ChoiceOption(id: $0.id, text: $0.text.trimmed) },
                 correctOptionID: correct)
         case .freeText(let prompt, let reference, let notes):
-            copy.content = .freeText(
-                prompt: trim(prompt), referenceAnswer: trim(reference), gradingNotes: trimOptional(notes))
+            clean.content = .freeText(
+                prompt: prompt.trimmed, referenceAnswer: reference.trimmed, gradingNotes: notes?.trimmedOrNil)
         }
-        copy.explanation = trimOptional(explanation)
-        return copy
+        clean.explanation = explanation?.trimmedOrNil
+        let validOutcomes = Set(deck.outcomes.map(\.id))
+        clean.outcomeIDs = outcomeIDs.filter(validOutcomes.contains)
+        return clean
     }
 }

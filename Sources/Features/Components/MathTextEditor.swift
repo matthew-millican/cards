@@ -4,7 +4,7 @@ import SwiftUI
 struct MathTextEditor: View {
     let title: String
     @Binding var text: String
-    var prompt: String = ""
+    let prompt: String
     var minHeight: CGFloat = 70
 
     /// Where TextEditor draws its first character, so the placeholder lines up with the cursor.

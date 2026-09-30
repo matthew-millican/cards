@@ -3,8 +3,6 @@ public import SwiftUI
 
 public struct CardEditorView: View {
     @State private var model: CardEditorViewModel
-    @State private var confirmDiscard = false
-    @Environment(\.dismiss) private var dismiss
 
     /// Pass `nil` for `card` to create a new card in `deck`.
     public init(deck: Deck, card: Card?, environment: AppEnvironment, changes: ChangeTracker) {
@@ -14,93 +12,57 @@ public struct CardEditorView: View {
     }
 
     public var body: some View {
-        NavigationStack {
-            Form {
-                if !model.visibleIssues.isEmpty {
-                    Section { IssueList(messages: model.visibleIssues.map(\.message)) }
-                }
-                Section {
-                    Picker("Card type", selection: $model.kind) {
-                        Text("Multiple choice").tag(CardKind.multipleChoice)
-                        Text("Free text").tag(CardKind.freeText)
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("cardKindPicker")
-                }
-                Section {
-                    MathTextEditor(title: "Question", text: $model.prompt, prompt: "Write the question")
-                    FormattingHelp()
-                }
-                switch model.kind {
-                case .multipleChoice: optionsSection
-                case .freeText: freeTextSection
-                }
-                explanationSection
-                if !model.deck.outcomes.isEmpty { outcomesSection }
-                if !model.latexWarnings.isEmpty {
-                    Section("LaTeX problems") {
-                        IssueList(messages: model.latexWarnings, color: .orange)
-                    }
-                }
+        Form {
+            if !model.visibleIssues.isEmpty {
+                Section { IssueList(messages: model.visibleIssues.map(\.message)) }
             }
-            .formStyle(.grouped)
-            .navigationTitle(model.isNew ? "New Card" : "Edit Card")
-            #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        if model.isDirty { confirmDiscard = true } else { dismiss() }
-                    }
-                    .keyboardShortcut(.cancelAction)
+            Section {
+                Picker("Card type", selection: $model.kind) {
+                    Text("Multiple choice").tag(CardKind.multipleChoice)
+                    Text("Free text").tag(CardKind.freeText)
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Task {
-                            if await model.save() { dismiss() }
-                        }
-                    }
-                    .keyboardShortcut("s", modifiers: .command)
-                    .disabled(model.isSaving)
-                    .accessibilityIdentifier("saveCardButton")
-                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("cardKindPicker")
             }
-            .interactiveDismissDisabled(model.isDirty)
-            .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard) {
-                Button("Discard Changes", role: .destructive) { dismiss() }
-                Button("Keep Editing", role: .cancel) {}
+            Section {
+                MathTextEditor(title: "Question", text: $model.prompt, prompt: "Write the question")
+                FormattingHelp()
             }
-            .alert("Couldn't save", isPresented: errorBinding) {
-                Button("OK") { model.errorMessage = nil }
-            } message: {
-                Text(model.errorMessage ?? "")
+            if model.kind == .multipleChoice { optionsSection } else { freeTextSection }
+            Section {
+                MathTextEditor(
+                    title: "Explanation (optional)", text: $model.explanation, prompt: "Shown after you answer",
+                    minHeight: 50)
+            }
+            if !model.deck.outcomes.isEmpty { outcomesSection }
+            if !model.latexWarnings.isEmpty {
+                Section("LaTeX problems") { IssueList(messages: model.latexWarnings, color: .orange) }
             }
         }
+        .editorChrome(
+            title: model.isNew ? "New Card" : "Edit Card", isDirty: model.isDirty, isSaving: model.isSaving,
+            errorMessage: $model.errorMessage, save: model.save
+        )
         #if os(macOS)
             .frame(minWidth: 560, idealWidth: 620, minHeight: 640, idealHeight: 760)
         #endif
     }
 
-    private var errorBinding: Binding<Bool> {
-        Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
-    }
-
     private var optionsSection: some View {
         Section {
             ForEach(Array($model.options.enumerated()), id: \.element.id) { index, $option in
+                let isCorrect = model.correctOptionID == option.id
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Button {
                             model.correctOptionID = option.id
                         } label: {
-                            Image(systemName: model.correctOptionID == option.id ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(model.correctOptionID == option.id ? Color.green : Color.secondary)
+                            Image(systemName: isCorrect ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(isCorrect ? Color.green : .secondary)
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel(
-                            model.correctOptionID == option.id
-                                ? "Option \(index + 1), correct" : "Mark option \(index + 1) as correct")
+                            isCorrect ? "Option \(index + 1), correct" : "Mark option \(index + 1) as correct")
                         TextField(
                             "Option \(index + 1)", text: $option.text, prompt: Text("Option \(index + 1)"),
                             axis: .vertical
@@ -117,12 +79,10 @@ public struct CardEditorView: View {
                             .accessibilityLabel("Remove option \(index + 1)")
                         }
                     }
-                    if option.text.contains("$") || option.text.contains("*") {
-                        RichText(option.text, size: 15).padding(.leading, 28)
-                    }
+                    if option.text.contains("$") { RichText(option.text, size: 15).padding(.leading, 28) }
                 }
             }
-            .onMove { model.moveOptions(from: $0, to: $1) }
+            .onMove { model.options.move(fromOffsets: $0, toOffset: $1) }
             if model.canAddOption {
                 Button {
                     model.addOption()
@@ -151,31 +111,22 @@ public struct CardEditorView: View {
         }
     }
 
-    private var explanationSection: some View {
-        Section {
-            MathTextEditor(
-                title: "Explanation (optional)", text: $model.explanation,
-                prompt: "Shown after you answer", minHeight: 50)
-        }
-    }
-
     private var outcomesSection: some View {
         Section {
             ForEach(model.deck.outcomes) { outcome in
+                let isSelected = model.selectedOutcomeIDs.contains(outcome.id)
                 Button {
                     model.toggleOutcome(outcome.id)
                 } label: {
-                    HStack {
-                        Image(
-                            systemName: model.selectedOutcomeIDs.contains(outcome.id)
-                                ? "checkmark.square.fill" : "square"
-                        )
-                        .foregroundStyle(model.selectedOutcomeIDs.contains(outcome.id) ? Color.accentColor : .secondary)
+                    Label {
                         Text(outcome.text).foregroundStyle(.primary).multilineTextAlignment(.leading)
+                    } icon: {
+                        Image(systemName: isSelected ? "checkmark.square.fill" : "square")
+                            .foregroundStyle(isSelected ? Color.accentColor : .secondary)
                     }
                 }
                 .buttonStyle(.plain)
-                .accessibilityAddTraits(model.selectedOutcomeIDs.contains(outcome.id) ? .isSelected : [])
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         } header: {
             Text("Learning outcomes this card tests")

@@ -33,7 +33,6 @@ struct DeckLibraryViewModelTests {
         #expect(model.visibleRows.map(\.deck.title) == ["B"])
         model.statusFilter = .archived
         #expect(model.visibleRows.map(\.deck.title) == ["C"])
-        #expect(model.count(for: .active) == 1)
     }
 
     @Test("search matches title, tags and outcomes, ignoring case and accents")

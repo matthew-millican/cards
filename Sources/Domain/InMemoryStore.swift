@@ -7,8 +7,8 @@ public actor InMemoryStore: DeckRepository, CardRepository {
     private var cardStore: [UUID: Card] = [:]
 
     public init(decks: [Deck] = [], cards: [Card] = []) {
-        for deck in decks { deckStore[deck.id] = deck }
-        for card in cards { cardStore[card.id] = card }
+        deckStore = Dictionary(uniqueKeysWithValues: decks.map { ($0.id, $0) })
+        cardStore = Dictionary(uniqueKeysWithValues: cards.map { ($0.id, $0) })
     }
 
     // MARK: DeckRepository
@@ -24,44 +24,37 @@ public actor InMemoryStore: DeckRepository, CardRepository {
     public func deck(id: UUID) async throws -> Deck? { deckStore[id] }
 
     public func save(_ deck: Deck) async throws {
-        if let issue = deck.validationIssues().first { throw AppError.validation(issue.message) }
-        let clean = deck.cleaned()
+        let clean = try deck.validatedForSave()
         deckStore[clean.id] = clean
         let valid = Set(clean.outcomes.map(\.id))
-        for var card in cardStore.values where card.deckID == clean.id {
-            let kept = card.outcomeIDs.filter(valid.contains)
-            if kept.count != card.outcomeIDs.count {
-                card.outcomeIDs = kept
-                cardStore[card.id] = card
-            }
+        for id in cardStore.keys where cardStore[id]?.deckID == clean.id {
+            cardStore[id]?.outcomeIDs.removeAll { !valid.contains($0) }
         }
     }
 
     public func softDelete(id: UUID, at date: Date) async throws {
-        guard var deck = deckStore[id] else { throw AppError.notFound }
-        deck.deletedAt = date
-        deck.updatedAt = date
-        deckStore[id] = deck
+        try update(id) {
+            $0.deletedAt = date
+            $0.updatedAt = date
+        }
     }
 
     public func restore(id: UUID, at date: Date) async throws {
-        guard var deck = deckStore[id] else { throw AppError.notFound }
-        deck.deletedAt = nil
-        deck.updatedAt = date
-        deckStore[id] = deck
+        try update(id) {
+            $0.deletedAt = nil
+            $0.updatedAt = date
+        }
     }
 
     public func purge(id: UUID) async throws {
         guard deckStore[id] != nil else { throw AppError.notFound }
-        deckStore[id] = nil
-        for card in cardStore.values where card.deckID == id { cardStore[card.id] = nil }
+        remove(deckID: id)
     }
 
     @discardableResult
     public func purgeExpired(now: Date) async throws -> Int {
-        let cutoff = now.addingTimeInterval(-Deck.retentionPeriod)
-        let expired = deckStore.values.filter { ($0.deletedAt ?? .distantFuture) <= cutoff }
-        for deck in expired { try await purge(id: deck.id) }
+        let expired = deckStore.values.filter { $0.isExpired(now: now) }
+        for deck in expired { remove(deckID: deck.id) }
         return expired.count
     }
 
@@ -76,16 +69,25 @@ public actor InMemoryStore: DeckRepository, CardRepository {
     }
 
     public func save(_ card: Card) async throws {
-        if let issue = card.validationIssues().first { throw AppError.validation(issue.message) }
         guard let deck = deckStore[card.deckID] else { throw AppError.notFound }
-        var clean = card.cleaned()
-        let valid = Set(deck.outcomes.map(\.id))
-        clean.outcomeIDs = clean.outcomeIDs.filter(valid.contains)
+        let clean = try card.validatedForSave(in: deck)
         cardStore[clean.id] = clean
     }
 
     public func delete(id: UUID) async throws {
-        guard cardStore[id] != nil else { throw AppError.notFound }
-        cardStore[id] = nil
+        guard cardStore.removeValue(forKey: id) != nil else { throw AppError.notFound }
+    }
+
+    // MARK: Helpers
+
+    private func update(_ id: UUID, _ change: (inout Deck) -> Void) throws {
+        guard var deck = deckStore[id] else { throw AppError.notFound }
+        change(&deck)
+        deckStore[id] = deck
+    }
+
+    private func remove(deckID: UUID) {
+        deckStore[deckID] = nil
+        cardStore = cardStore.filter { $0.value.deckID != deckID }
     }
 }

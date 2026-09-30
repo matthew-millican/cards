@@ -63,16 +63,26 @@ struct CardTests {
         #expect(free(reference: "  ").validationIssues() == [.referenceAnswerEmpty])
     }
 
-    @Test("cleaned() trims text, drops empty explanation and grading notes")
-    func cleaned() {
-        var card = Card(
-            deckID: deckID,
+    @Test("validatedForSave trims text, drops empty explanation and notes, and unlinks unknown outcomes")
+    func validatedForSave() throws {
+        let known = LearningOutcome(text: "known")
+        let deck = Deck(title: "D", outcomes: [known], createdAt: now)
+        let card = Card(
+            deckID: deck.id,
             content: .freeText(prompt: " Q ", referenceAnswer: " A ", gradingNotes: "  "),
-            explanation: "   ",
-            createdAt: now)
-        card = card.cleaned()
-        #expect(card.content == .freeText(prompt: "Q", referenceAnswer: "A", gradingNotes: nil))
-        #expect(card.explanation == nil)
+            explanation: "   ", outcomeIDs: [known.id, UUID()], createdAt: now)
+        let clean = try card.validatedForSave(in: deck)
+        #expect(clean.content == .freeText(prompt: "Q", referenceAnswer: "A", gradingNotes: nil))
+        #expect(clean.explanation == nil)
+        #expect(clean.outcomeIDs == [known.id])
+    }
+
+    @Test("validatedForSave rejects an invalid card")
+    func validatedForSaveRejects() {
+        let deck = Deck(title: "D", createdAt: now)
+        #expect(throws: AppError.validation(ValidationIssue.promptEmpty.message)) {
+            try free(prompt: "").validatedForSave(in: deck)
+        }
     }
 
     @Test("content round-trips through Codable, including the correct option id")

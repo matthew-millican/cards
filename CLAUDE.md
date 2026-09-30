@@ -3,7 +3,7 @@
 Staged plan: `implementation-guideline.md` (source of truth for scope and decisions).
 
 - Swift 6 strict concurrency, SwiftUI multiplatform (macOS 15+, iOS 18+), SwiftData, Swift Testing.
-- Modules: Domain (no deps) ← Persistence, Scheduling, Grading, Ambient. UI lives in app targets.
+- Modules (one Swift package): Domain (no deps) ← Persistence, Features (SwiftUI screens, view models, rendering). Scheduling, Grading and Ambient modules are added in the stage that needs them. App targets are thin shells.
 - Everything external (clock, LLM, notifications, storage) goes behind a protocol.
 - Never log card content or answers at info level or above. API key lives only in Keychain.
 - Commands: `make build|test|ui-test|lint|check`. `check` is the gate before every commit; do not pipe it through `grep`/`tail` in a way that hides its exit code.

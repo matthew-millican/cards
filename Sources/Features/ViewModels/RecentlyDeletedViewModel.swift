@@ -4,7 +4,7 @@ public import Observation
 
 @MainActor
 @Observable
-public final class RecentlyDeletedViewModel {
+public final class RecentlyDeletedViewModel: ViewModel {
     public struct Row: Identifiable, Equatable, Sendable {
         public let deck: Deck
         public let daysRemaining: Int
@@ -14,8 +14,8 @@ public final class RecentlyDeletedViewModel {
     public private(set) var rows: [Row] = []
     public var errorMessage: String?
 
+    let changes: ChangeTracker
     private let decks: any DeckRepository
-    private let changes: ChangeTracker
     private let clock: any AppClock
 
     public init(decks: any DeckRepository, changes: ChangeTracker, clock: any AppClock) {
@@ -25,31 +25,19 @@ public final class RecentlyDeletedViewModel {
     }
 
     public func load() async {
-        do {
+        await attempt {
             try await decks.purgeExpired(now: clock.now)
             let now = clock.now
             rows = try await decks.deletedDecks().map { Row(deck: $0, daysRemaining: $0.daysUntilPurge(now: now) ?? 0) }
-        } catch {
-            errorMessage = DeckLibraryViewModel.message(for: error)
         }
     }
 
     public func restore(_ deck: Deck) async {
-        await perform { try await self.decks.restore(id: deck.id, at: self.clock.now) }
+        if await mutate({ try await decks.restore(id: deck.id, at: clock.now) }) { await load() }
     }
 
     /// Permanently deletes the deck and its cards. Cannot be undone.
     public func deletePermanently(_ deck: Deck) async {
-        await perform { try await self.decks.purge(id: deck.id) }
-    }
-
-    private func perform(_ work: () async throws -> Void) async {
-        do {
-            try await work()
-            changes.didChange()
-            await load()
-        } catch {
-            errorMessage = DeckLibraryViewModel.message(for: error)
-        }
+        if await mutate({ try await decks.purge(id: deck.id) }) { await load() }
     }
 }

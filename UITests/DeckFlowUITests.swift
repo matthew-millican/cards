@@ -28,7 +28,7 @@ final class DeckFlowUITests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         title.click()
         title.typeText("Linear Algebra")
-        app.buttons["saveDeckButton"].click()
+        app.buttons["saveButton"].click()
 
         // It appears in the library; select it
         let row = deckRow(app, containing: "Linear Algebra")
@@ -40,14 +40,14 @@ final class DeckFlowUITests: XCTestCase {
 
         // Saving an empty card is refused with a visible reason
         app.buttons["addCardButton"].firstMatch.click()
-        XCTAssertTrue(app.buttons["saveCardButton"].waitForExistence(timeout: 5))
-        app.buttons["saveCardButton"].click()
+        XCTAssertTrue(app.buttons["saveButton"].waitForExistence(timeout: 5))
+        app.buttons["saveButton"].click()
         XCTAssertTrue(app.descendants(matching: .any)["issueList"].firstMatch.waitForExistence(timeout: 5))
         snap(app, "empty-card-editor")
 
         // Cancel out of the card editor (nothing typed, so no discard prompt)
         app.buttons["Cancel"].firstMatch.click()
-        XCTAssertFalse(app.buttons["saveCardButton"].waitForExistence(timeout: 2))
+        XCTAssertFalse(app.buttons["saveButton"].waitForExistence(timeout: 2))
 
         // Delete the deck from the actions menu
         app.descendants(matching: .any)["deckActionsMenu"].firstMatch.click()
@@ -85,7 +85,7 @@ final class DeckFlowUITests: XCTestCase {
         app.buttons["addOutcomeButton"].click()
         app.typeText("Compute eigenvalues of a 2x2 matrix")
         snap(app, "1-deck-editor")
-        app.buttons["saveDeckButton"].click()
+        app.buttons["saveButton"].click()
 
         let row = deckRow(app, containing: "Linear Algebra")
         XCTAssertTrue(row.waitForExistence(timeout: 5))
@@ -112,8 +112,8 @@ final class DeckFlowUITests: XCTestCase {
         app.descendants(matching: .any)["option-4"].firstMatch.typeText("Only $6$")
         app.buttons["Mark option 1 as correct"].click()
         snap(app, "3-card-editor")
-        app.buttons["saveCardButton"].click()
-        XCTAssertFalse(app.buttons["saveCardButton"].waitForExistence(timeout: 3))
+        app.buttons["saveButton"].click()
+        XCTAssertFalse(app.buttons["saveButton"].waitForExistence(timeout: 3))
         snap(app, "4-deck-detail-with-card")
     }
 }

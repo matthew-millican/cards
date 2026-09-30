@@ -34,6 +34,10 @@ struct TagList: View {
     }
 }
 
+extension DeckStatus {
+    var title: String { rawValue.capitalized }
+}
+
 struct StatusBadge: View {
     let status: DeckStatus
 
