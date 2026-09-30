@@ -20,6 +20,7 @@ struct MathTextEditor: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.subheadline).foregroundStyle(.secondary)
             TextEditor(text: $text)
+                .font(.body)
                 .frame(minHeight: minHeight)
                 .scrollContentBackground(.hidden)
                 .overlay(alignment: .topLeading) {
