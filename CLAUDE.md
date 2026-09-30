@@ -6,6 +6,10 @@ Staged plan: `implementation-guideline.md` (source of truth for scope and decisi
 - Modules: Domain (no deps) ← Persistence, Scheduling, Grading, Ambient. UI lives in app targets.
 - Everything external (clock, LLM, notifications, storage) goes behind a protocol.
 - Never log card content or answers at info level or above. API key lives only in Keychain.
-- Commands: `make build|test|lint|check`.
+- Commands: `make build|test|ui-test|lint|check`. `check` is the gate before every commit; do not pipe it through `grep`/`tail` in a way that hides its exit code.
 - Each stage must end with a runnable app on Mac and iPad, green CI, and updated docs/ADRs.
 - The Xcode project is generated from `project.yml` (XcodeGen, `make project`); never hand-edit or commit `.xcodeproj`.
+- Card text is Markdown + LaTeX (`$…$`, `$$…$$`), rendered by `Features/Rendering` (ADR-004).
+- swift-format owns formatting; SwiftLint rules that conflict with it are disabled in `.swiftlint.yml`.
+- SwiftData tests must stay `.serialized` (concurrent container creation crashes the test process).
+- iPad/iOS code cannot be compile-checked until the iOS platform is installed; keep platform-specific code behind `#if os(...)`.

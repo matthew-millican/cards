@@ -111,3 +111,27 @@ struct DeckStatusTests {
         #expect(deck.daysUntilPurge(now: now.addingTimeInterval(40 * 86_400)) == 0)
     }
 }
+
+@Suite("Deck exam countdown")
+struct DeckExamTests {
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        return calendar
+    }
+
+    private func date(_ day: Int, hour: Int = 12) -> Date {
+        let components = DateComponents(year: 2027, month: 3, day: day, hour: hour)
+        return calendar.date(from: components) ?? .distantPast
+    }
+
+    @Test("counts calendar days, ignoring time of day")
+    func counts() {
+        var deck = Deck(title: "D", createdAt: date(1))
+        #expect(deck.daysUntilExam(now: date(1), calendar: calendar) == nil)
+        deck.examDate = date(11, hour: 9)
+        #expect(deck.daysUntilExam(now: date(1, hour: 23), calendar: calendar) == 10)
+        #expect(deck.daysUntilExam(now: date(11, hour: 20), calendar: calendar) == 0)
+        #expect(deck.daysUntilExam(now: date(13), calendar: calendar) == -2)
+    }
+}

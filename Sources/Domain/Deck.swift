@@ -136,3 +136,14 @@ extension Deck {
         return max(0, Int((seconds / 86_400).rounded(.up)))
     }
 }
+
+extension Deck {
+    /// Calendar days from `now` to the exam date: positive in the future, 0 on the day, negative after.
+    /// Nil if the deck has no exam date.
+    public func daysUntilExam(now: Date, calendar: Calendar = .current) -> Int? {
+        guard let examDate else { return nil }
+        let from = calendar.startOfDay(for: now)
+        let to = calendar.startOfDay(for: examDate)
+        return calendar.dateComponents([.day], from: from, to: to).day
+    }
+}

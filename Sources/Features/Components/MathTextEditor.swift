@@ -1,0 +1,68 @@
+import SwiftUI
+
+/// A multi-line text input for card text with a live Markdown + LaTeX preview underneath.
+struct MathTextEditor: View {
+    let title: String
+    @Binding var text: String
+    var prompt: String = ""
+    var minHeight: CGFloat = 70
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.subheadline).foregroundStyle(.secondary)
+            TextEditor(text: $text)
+                .font(.body)
+                .frame(minHeight: minHeight)
+                .scrollContentBackground(.hidden)
+                .padding(6)
+                .background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(alignment: .topLeading) {
+                    if text.isEmpty, !prompt.isEmpty {
+                        Text(prompt)
+                            .foregroundStyle(.tertiary)
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 14)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .accessibilityLabel(title)
+                .accessibilityIdentifier("editor-\(title)")
+            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Preview").font(.caption).foregroundStyle(.tertiary)
+                    RichText(text)
+                }
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+            }
+        }
+    }
+}
+
+struct FormattingHelp: View {
+    var body: some View {
+        Text("Use $…$ for inline maths and $$…$$ for display maths. **bold**, *italic* and `code` also work.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+    }
+}
+
+struct IssueList: View {
+    let messages: [String]
+    var color: Color = .red
+
+    var body: some View {
+        if !messages.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(messages, id: \.self) { message in
+                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout)
+                        .foregroundStyle(color)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("issueList")
+        }
+    }
+}

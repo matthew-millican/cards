@@ -2,6 +2,7 @@ included:
   - App
   - Sources
   - Tests
+  - UITests
 opt_in_rules:
   - explicit_init
   - first_where
@@ -16,3 +17,5 @@ force_cast: error
 force_try: error
 opening_brace:
   ignore_multiline_function_signatures: true  # matches swift-format output
+identifier_name:
+  excluded: [id, x, y, to, ok]

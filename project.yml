@@ -30,6 +30,8 @@ targets:
         product: Grading
       - package: CardsKit
         product: Ambient
+      - package: CardsKit
+        product: Features
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mdm.Cards
@@ -43,3 +45,23 @@ targets:
         "CODE_SIGN_IDENTITY[sdk=macosx*]": "-"
         TARGETED_DEVICE_FAMILY: "2"   # iPad only on iOS
         ENABLE_HARDENED_RUNTIME: YES
+  CardsUITests:
+    type: bundle.ui-testing
+    supportedDestinations: [macOS]
+    sources: [UITests]
+    dependencies:
+      - target: Cards
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mdm.CardsUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Cards
+        SWIFT_STRICT_CONCURRENCY: minimal
+        SWIFT_TREAT_WARNINGS_AS_ERRORS: NO
+schemes:
+  Cards:
+    build:
+      targets:
+        Cards: all
+    test:
+      targets: [CardsUITests]
