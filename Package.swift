@@ -25,6 +25,7 @@ let package = Package(
         .target(name: "Ambient", dependencies: ["Domain"], swiftSettings: strict),
 
         .testTarget(name: "DomainTests", dependencies: ["Domain"], swiftSettings: strict),
+        .testTarget(name: "PersistenceTests", dependencies: ["Persistence", "Domain"], swiftSettings: strict),
         .testTarget(name: "SchedulingTests", dependencies: ["Scheduling", "Domain"], swiftSettings: strict),
     ]
 )
