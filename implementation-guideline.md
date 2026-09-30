@@ -41,7 +41,7 @@ Card        id, deckID, kind (multipleChoice | freeText), prompt, explanation?,
             memoryState: {stability, difficulty, dueAt?, lastReviewedAt?, state}  // FSRS
 ReviewEvent (append-only log — the source of truth for all analytics)
             id, cardID, deckID, timestamp, mode (session|ambient), kind,
-            outcome: correct|incorrect (MC) or score 0…1 (free text),
+            outcome: correct|incorrect|dontKnow (MC) or score 0…1 | dontKnow (free text),
             fsrsRating (again|hard|good|easy), responseTimeMs, selectedOptionID?,
             userAnswerText? (free text), llmFeedback?, gradingModel?, gradingPromptVersion?
 Settings    activeMode, ambient config, LLM model name, daily limits
@@ -49,6 +49,7 @@ Settings    activeMode, ambient config, LLM model name, daily limits
 
 Design notes:
 - **Every card links to ≥1 learning outcome** (recommended, not enforced). This is what turns "learning outcomes" from decoration into a measurable thing. See §4.
+- **"I don't know" is its own outcome (`dontKnow`), not just a wrong answer.** It is scored as incorrect (§4.2) but stored separately, because "I knowingly had no idea" and "I confidently picked the wrong option" are different signals for card health and analytics (§4.4).
 - `ReviewEvent` is immutable. Card memory state can always be rebuilt by replaying events, which makes scheduler changes safe.
 
 ## 4. Scoring, ranking and learning evaluation (my recommendation — please confirm)
@@ -65,13 +66,22 @@ Use the **Free Spaced Repetition Scheduler (FSRS)**. It is the current open stan
 | Card | Signal | FSRS rating |
 |---|---|---|
 | MC | wrong | Again |
+| MC | **"I don't know"** | Again (counts as incorrect) |
 | MC | correct, slow (> deck-adaptive threshold) | Hard |
 | MC | correct, normal | Good |
 | MC | correct, fast | Easy |
+| Free text | **"I don't know"** (no LLM call) | Again (counts as incorrect) |
 | Free text | LLM score < 0.4 | Again |
 | Free text | 0.4–0.65 | Hard |
 | Free text | 0.65–0.9 | Good |
 | Free text | > 0.9 | Easy |
+
+**"I don't know" (decided).** Every card, in every mode, offers an **I don't know** action next to the answer controls (session: a button plus a keyboard shortcut; Mac ambient panel: a button plus a key; iPad notification: an action button). Choosing it:
+1. Records the review as **incorrect** (FSRS rating *Again*) with outcome `dontKnow`, in full weight in every mode, including ambient.
+2. **Immediately reveals the answer and the explanation:** the correct option for MC, or the reference answer for free text, plus the card's explanation if it has one. For free-text cards it skips the LLM call, so it costs nothing.
+3. Shows the answer in the same screen the user would have seen after answering, so the experience is "I'll see what I missed", not a penalty screen. There is no confirmation dialog, and skipping can't be undone (the review is logged).
+
+If a card has no written explanation, the reveal shows the answer alone, and the card editor nudges the author to write an explanation (a non-blocking hint, since the explanation is what the user sees when they don't know). An optional on-demand "Explain this" LLM button for cards without an explanation is a Stage 3 stretch.
 
 The user can **override** the LLM's verdict with one tap ("I actually knew this" / "I got this wrong"). Overrides are stored, and they also help tune the thresholds and prompt later. **Ambient reviews are lighter evidence** (decided): a correct ambient answer is capped at Good (never Easy), a wrong one counts in full, and ambient reviews do not count towards the "deck learnt" evidence rule in §4.3 (only session reviews do).
 
@@ -97,6 +107,7 @@ A deck may have an exam date. When set:
 Flag a card as a **problem card** when either holds:
 - **Leech:** ≥ 4 lapses (Again after being learnt).
 - **Persistently poor:** ≥ 5 reviews and rolling accuracy < 50%, or the LLM regularly marks the same *kind* of error.
+- **"I don't know" handling:** a `dontKnow` counts as a lapse and lowers accuracy exactly like a wrong answer, so these cards reach the thresholds above. But the evidence view reports **don't-know rate separately**, and the advice differs: a card that is mostly *wrong* may be misleading or ambiguous (rewrite it), while a card that is mostly *I don't know* is usually hard or not yet taught (add or improve the explanation, split it into easier cards, or revisit the source material). Suggested actions reflect that split.
 
 Surface it in a "Needs attention" list with the evidence (accuracy, lapse count, common wrong answer). Offer actions: **Edit**, **Suspend**, **Ask AI for a rewrite suggestion** (LLM proposes clearer wording or better MC distractors, and the user accepts or rejects), **Dismiss**. Distractor analysis for MC, where one wrong option is chosen suspiciously often, is included.
 
@@ -109,10 +120,10 @@ Surface it in a "Needs attention" list with the evidence (accuracy, lapse count,
 | Mode | Behaviour |
 |---|---|
 | **Off** | No cards shown, no notifications scheduled, no LLM calls. Menu bar item / settings still reachable. |
-| **Session** | Full-window study flow. Cards one by one, MC and free text, ending in a summary screen. |
-| **Ambient** | MC only. Mac: a small non-activating floating panel (or notification, user's choice) at a configurable interval, answerable from the keyboard (1–4). iPad: interactive local notifications with answer buttons. Ambient turns off automatically outside configured active hours. |
+| **Session** | Full-window study flow. Cards one by one, MC and free text, each with an **I don't know** option, ending in a summary screen. |
+| **Ambient** | MC only. Mac: a small non-activating floating panel (or notification, user's choice) at a configurable interval, answerable from the keyboard (1–4, with a key for **I don't know**). iPad: interactive local notifications with answer buttons. Ambient turns off automatically outside configured active hours. |
 
-**Platform constraints to plan around (iPad ambient):** iOS does not allow an app to pop up UI on its own. Delivery is via scheduled local notifications only, with a hard limit of 64 pending notifications, ≤4 action buttons, and no guarantee of exact timing. So the iPad ambient card must be answerable with ≤4 options. The app **re-plans the notification queue** each time it launches, or each time a notification is answered. The next cards are chosen at scheduling time, so there are slight staleness trade-offs, and they are documented in an ADR.
+**Platform constraints to plan around (iPad ambient):** iOS does not allow an app to pop up UI on its own. Delivery is via scheduled local notifications only, with a hard limit of 64 pending notifications, ≤4 action buttons, and no guarantee of exact timing. **"I don't know" takes one of those action slots**, so an iPad ambient notification can show at most **3 answer options + I don't know**. Cards with 4 or more options are shown as tap-to-open (the notification opens the app on that card, which has the full set of options and the I-don't-know button), or are skipped for iPad ambient, a choice to settle in Stage 5 and record in an ADR. Because actions can't display a reveal inline, choosing I don't know on the iPad follows the same follow-up as any other answer (see Stage 5). The app **re-plans the notification queue** each time it launches, or each time a notification is answered. The next cards are chosen at scheduling time, so there are slight staleness trade-offs, and they are documented in an ADR.
 
 ---
 
@@ -141,7 +152,8 @@ Each stage ends in a **runnable, usable app on both Mac and iPad**, with green C
 ### Stage 2 — Session mode (MC) + scheduling + backup
 **Goal:** actually study with multiple choice cards, with intelligent ordering.
 - `ReviewEvent` log and FSRS `Scheduler` with reference-vector tests. Card `memoryState` updated via replay-safe pipeline.
-- Study session: choose scope (one deck / tag / all active decks), session length or card count, card flow (question → answer → reveal explanation), keyboard-driven on Mac, session summary.
+- Study session: choose scope (one deck / tag / all active decks), session length or card count, card flow (question → answer or **I don't know** → reveal answer and explanation), keyboard-driven on Mac, session summary that also shows how many cards were skipped as don't-know.
+- **"I don't know" (§4.2):** button and shortcut on every card; logs `dontKnow`, rates *Again*, and reveals the correct option and explanation. Card editor gains a non-blocking hint when the explanation is empty. Tests: rating is Again, event outcome is `dontKnow`, the answer is revealed, the scheduler treats it identically to a wrong answer, and no grading call is made for free text.
 - Queue builder: due cards by lowest retrievability + capped new cards. Suspended/completed/archived excluded.
 - Mode selector UI with **Off** and **Session** (Ambient shown disabled). `ModeController` and state machine with tests.
 - **JSON export/import** of decks (with or without review history). Includes schema version and import validation and conflict handling. This is a **personal backup and migration** tool only. Deck sharing between users is out of scope.
@@ -153,6 +165,7 @@ Each stage ends in a **runnable, usable app on both Mac and iPad**, with green C
 - `Grading` module: `AnswerGrader` protocol, `AnthropicGrader` implementation using the Messages API over `URLSession` (streaming not needed), and a `FakeGrader` for tests.
 - Settings: API key entry (Keychain, masked, "test connection"), model selection (default `claude-sonnet-5-5`, and configurable).
 - Structured output: the model must return JSON `{score: 0…1, verdict, matchedPoints[], missingPoints[], feedback}`, validated against a schema, with a retry or fallback on a malformed response. A versioned prompt (`gradingPromptVersion` stored in each event). The prompt includes the card prompt, reference answer, grading notes, and the deck's learning outcomes for context. The prompt is maths-aware (accepts equivalent forms and notation, and judges reasoning rather than exact wording). It treats the user's answer as **untrusted data** (prompt-injection defence: delimiters plus an instruction that the answer is never a command).
+- **I don't know** on free-text cards skips grading entirely: no LLM call, reveal reference answer and explanation, log `dontKnow` as incorrect (§4.2). Also available while a grading request is slow or has failed, so the user is never stuck. *(Stretch: on-demand "Explain this" LLM button for cards that have no written explanation.)*
 - UX: answer box → grading spinner → score, feedback, missing points, **override buttons**. Handles offline, timeout, rate limit, invalid key, each with a clear message and a **self-grade fallback** so a session is never blocked.
 - Cost/safety: per-day call cap setting, retries with backoff, request timeouts, and no card content logged.
 - Free-text mapping to FSRS rating (§4.2). Session mode now mixes both types.
@@ -161,15 +174,15 @@ Each stage ends in a **runnable, usable app on both Mac and iPad**, with green C
 ### Stage 4 — Modes: Ambient on Mac
 **Goal:** the three-mode app is real on the Mac.
 - Ambient scheduler: interval (e.g. every 10–60 min), active hours, deck/tag scope, daily cap, pause for N hours, and "don't interrupt during full-screen/Do Not Disturb".
-- Mac presentation: non-activating `NSPanel` floating card (doesn't steal focus, auto-dismisses after timeout, number-key answers, brief reveal of correct answer/explanation), plus the option of notifications. Menu bar item to switch **Off / Session / Ambient** and show "next card in…".
+- Mac presentation: non-activating `NSPanel` floating card (doesn't steal focus, auto-dismisses after timeout, number-key answers plus an **I don't know** button and key, brief reveal of correct answer/explanation, which for I don't know stays on screen a little longer so it can be read), plus the option of notifications. Menu bar item to switch **Off / Session / Ambient** and show "next card in…".
 - Ambient reviews logged with `mode = ambient` and use the lighter-evidence rule (§4.2).
 - Launch at login (optional), handles sleep/wake, and timers reconciled after the machine wakes.
 - **Done when:** on the Mac, switching between the three modes works from the menu bar. Ambient cards appear on schedule and update memory state, and Off is truly silent.
 
 ### Stage 5 — Ambient on iPad
 **Goal:** the three-mode app is real on the iPad too.
-- `UNUserNotificationCenter` categories with answer actions (≤4 options; cards with more options are excluded or shown as tap-to-open), and notification permission flow.
-- Queue planner that fills up to the pending-notification limit (using a safe cap below 64), re-plans on launch, foreground, and on each answered action. Handles the notification response in the background to log the `ReviewEvent`.
+- `UNUserNotificationCenter` categories with answer actions (≤3 options **plus an "I don't know" action**; cards with more options are shown as tap-to-open or excluded, recorded in an ADR), and notification permission flow.
+- Queue planner that fills up to the pending-notification limit (using a safe cap below 64), re-plans on launch, foreground, and on each answered action. Handles the notification response in the background to log the `ReviewEvent` (including `dontKnow`). Because a notification action can't show the answer inline, the correct answer and explanation for **any** answer, and especially I don't know, are delivered as a follow-up notification and in an in-app "recent ambient" list.
 - Feedback after answering (a follow-up notification or an in-app "recent ambient" summary, since actions can't show a result inline; decision recorded in an ADR).
 - iPad-specific polish: mode switcher in the main UI, Split View/Stage Manager layouts, a Focus-filter integration if worthwhile.
 - **Done when:** on the physical iPad, ambient notifications arrive, are answered from the notification, and show up in review history and scheduling.
@@ -186,7 +199,7 @@ Each stage ends in a **runnable, usable app on both Mac and iPad**, with green C
 ### Stage 7 — Card health and AI-assisted rewriting
 **Goal:** the app helps improve the deck, not just test it.
 - Problem-card detection (§4.4) and a **Needs attention** view per deck and globally.
-- Evidence view (accuracy, lapses, timing, most common wrong option or LLM-noted misconception).
+- Evidence view (accuracy, lapses, **don't-know rate**, timing, most common wrong option or LLM-noted misconception), with advice that differs for mostly-wrong (rewrite) versus mostly-don't-know (improve the explanation or split the card), per §4.4.
 - "Suggest rewrite" via LLM (new `CardImprover` protocol, versioned prompt, structured output), with a diff-style accept/reject flow. Nothing is changed without confirmation.
 - Optional: "suggest additional cards for an under-covered outcome".
 - **Done when:** repeatedly failing a card raises the flag, the rewrite flow works, and accepted rewrites reset or retain memory state per an explicit choice (edit-wording keeps history, meaning-change resets it).
@@ -216,7 +229,7 @@ Each stage ends in a **runnable, usable app on both Mac and iPad**, with green C
 
 | Risk | Mitigation |
 |---|---|
-| iPad ambient is constrained by iOS (notification limits, timing) | Design for it from Stage 0 (ADR); ≤4 options for ambient MC; re-plan often. |
+| iPad ambient is constrained by iOS (notification limits, timing) | Design for it from Stage 0 (ADR); ≤3 options + "I don't know" for ambient MC (others tap-to-open); re-plan often. |
 | LLM grading inconsistency or cost | Structured output, versioned prompt, user override, daily cap, cheap default model, mocks in CI. |
 | Local-only means data loss if a device dies | Export/import in Stage 2, automatic snapshots in Stage 8, and a Time Machine/iCloud backup of the Mac. |
 | Scheduler bugs silently corrupt memory state | Append-only event log, replay ability, and reference test vectors. |
@@ -231,6 +244,7 @@ Each stage ends in a **runnable, usable app on both Mac and iPad**, with green C
 - Deck sharing: **none**. Export/import is for personal backup only.
 - Grading model: **Sonnet-tier** (`claude-sonnet-5-5` default, configurable in Settings).
 - Ambient evidence: **lighter** (§4.2).
+- **"I don't know" on every card:** scored as incorrect (*Again*), logged as its own `dontKnow` outcome, immediately reveals the answer and explanation, and skips the LLM for free-text cards (§4.2, §4.4).
 
 **Still open**
 1. **Apple Developer Program ($99/yr)?** Without it, apps installed on the iPad via Xcode expire after 7 days and need reinstalling. With it you get 1-year installs, TestFlight for her iPad, and notarised Mac builds. This can wait until Stage 0's device-run step, but it must be settled before Stage 5 (iPad notifications) is used day to day.
