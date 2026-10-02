@@ -29,15 +29,23 @@ A personal study app. A **Deck** has a title, topic tags and user-written **lear
 
 ### Code standards
 
-High specification means **simple, efficient, readable** code, not more code. Every change is held to this:
+The bar is **very high quality, very readable code**. High specification means *clear and correct*, never clever, and never more code than the problem needs. Every change is held to this:
 
+**Readability comes first**
+- **Code is read far more often than it is written.** Someone new to the project should be able to follow any file from top to bottom without detective work. If it takes effort to understand, it is not finished.
+- **Plain beats clever.** No unnecessarily complex patterns: no clever generics, deep protocol hierarchies, heavy closure chains, custom operators, result-builder or property-wrapper tricks, or metaprogramming where ordinary code does the job. If there is a simpler way to do it, use it. Any complexity that remains needs a one-line *why*, or an ADR if it is architectural.
+- **Names carry the meaning.** Types, functions and variables are named for what they are and do, consistently across the codebase. Comments explain *why*, never *what*; no narrating comments and no restating the signature.
+- **Small, single-purpose types and functions** with straightforward control flow (early returns, no deep nesting). If something needs a paragraph to explain, split it.
+- **Tests read like specifications:** one behaviour per test, a descriptive name, and arrange / act / assert that a reader can see at a glance.
+
+**Lean and efficient**
 - **Write the least code that fully solves the problem.** No speculative abstractions, options, parameters or protocols "for later". Add structure when a second real use appears (protocols at external boundaries are the exception, per the table above).
-- **Prefer the platform's own behaviour over hand-tuned workarounds.** No magic numbers to nudge layouts into place; if a fix needs a constant, derive it from what it must match and say why in one line. (Example: a placeholder's position comes from the text editor's own inset, not guessed padding.)
+- **Prefer the platform's own behaviour over hand-tuned workarounds.** No magic numbers to nudge layouts into place; if a fix needs a constant, derive it from what it must match and say why in one line. (Example: a placeholder must use the same font and inset as the text it stands in for.)
 - **No dead code, duplicated boilerplate, or defensive code for states that cannot happen.** Repeated patterns get extracted once they repeat; unreachable fallbacks (`?? UUID()`) get deleted.
-- **Comments explain *why*, never *what*.** Names and types carry the *what*. No narrating comments, no restating the signature.
-- **Small, single-purpose types and functions**, named for what they do. If a function needs a paragraph to explain, split it.
 - **Efficient by default, not prematurely optimised:** do no repeated work in view bodies, cache only where measured or plainly needed (e.g. rendered maths), and keep main-actor work small.
-- **Reviewed for this before every commit**, alongside `make check`. "It works" is not sufficient if it is longer or more convoluted than it needs to be.
+
+**Enforced**
+- **Reviewed for all of the above before every commit**, alongside `make check`. "It works" is not sufficient if it is longer, harder to read or more convoluted than it needs to be, and code that fails this review is reworked, not merged.
 
 ## 3. Domain model (v1)
 

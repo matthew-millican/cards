@@ -13,4 +13,4 @@ Staged plan: `implementation-guideline.md` (source of truth for scope and decisi
 - swift-format owns formatting; SwiftLint rules that conflict with it are disabled in `.swiftlint.yml`.
 - SwiftData tests must stay `.serialized` (concurrent container creation crashes the test process).
 - iPad/iOS code cannot be compile-checked until the iOS platform is installed; keep platform-specific code behind `#if os(...)`.
-- Code standard: simplest, most efficient code that fully solves the problem. No speculative abstractions, magic layout numbers, dead code, duplicated boilerplate, or narrating comments (see "Code standards" in the guideline). Review diffs for this before committing.
+- Code standard: very high quality and very readable. Plain over clever: no unnecessarily complex patterns (clever generics, deep protocol hierarchies, closure chains, custom operators, builder/wrapper tricks) where simple code works. Least code that fully solves the problem; no speculative abstractions, magic layout numbers, dead code, duplicated boilerplate or narrating comments (see "Code standards" in the guideline). Review diffs for this before committing.
