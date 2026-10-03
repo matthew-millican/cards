@@ -8,6 +8,10 @@ public enum Rating: Int, Sendable, Codable, CaseIterable {
     case easy
 }
 
+extension Rating: Comparable {
+    public static func < (lhs: Rating, rhs: Rating) -> Bool { lhs.rawValue < rhs.rawValue }
+}
+
 /// What the scheduler remembers about a card after its latest review.
 public struct MemoryState: Equatable, Sendable, Codable {
     /// Days until the chance of recalling the card falls to 90%.

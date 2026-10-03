@@ -11,6 +11,7 @@ struct DeckLibraryView: View {
     let onShowDeleted: () -> Void
     let onExport: (_ includingHistory: Bool) -> Void
     let onImport: () -> Void
+    let onShowSettings: () -> Void
 
     @State private var deckPendingDelete: Deck?
 
@@ -46,6 +47,8 @@ struct DeckLibraryView: View {
                     Button("Export Library…") { onExport(false) }
                     Button("Export Library with Review History…") { onExport(true) }
                     Button("Import Library…", action: onImport)
+                    Divider()
+                    Button("Settings…", action: onShowSettings).keyboardShortcut(",")
                 } label: {
                     Label("More", systemImage: "ellipsis.circle")
                 }

@@ -1,0 +1,148 @@
+import Domain
+import SwiftUI
+
+/// A written card, before the user has answered.
+struct WrittenQuestionView: View {
+    let model: StudySessionViewModel
+    let question: Question
+    @State private var text = ""
+
+    var body: some View {
+        QuestionFrame(model: model, question: question) {
+            MathTextEditor(title: "Your answer", text: $text, prompt: "Type your answer", minHeight: 110)
+            HStack {
+                Button("Submit Answer") { Task { await model.submitAnswer(text) } }
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(text.isBlank)
+                    .accessibilityIdentifier("submitAnswerButton")
+                Button("I don't know") { Task { await model.dontKnow() } }
+                    .keyboardShortcut("0", modifiers: .command)
+                    .accessibilityIdentifier("dontKnowButton")
+                    .help("Shortcut: ⌘0")
+            }
+        }
+    }
+}
+
+struct GradingView: View {
+    let model: StudySessionViewModel
+    let question: Question
+
+    var body: some View {
+        QuestionFrame(model: model, question: question) {
+            HStack(spacing: 12) {
+                ProgressView()
+                Text("Grading your answer…").foregroundStyle(.secondary)
+            }
+            .accessibilityIdentifier("gradingProgress")
+        }
+    }
+}
+
+/// A written answer after grading: the grade with an option to disagree, or, if grading failed, a way to judge it
+/// yourself.
+struct ReviewView: View {
+    let model: StudySessionViewModel
+    let question: Question
+    let answer: WrittenAnswer
+
+    var body: some View {
+        QuestionFrame(model: model, question: question) {
+            if let grade = answer.grade { graded(grade) } else { ungraded }
+        }
+    }
+
+    private func graded(_ grade: Grade) -> some View {
+        let rating = Rating(score: grade.score)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                Text("\(Int((grade.score * 100).rounded()))%").font(.title.bold().monospacedDigit())
+                Text(rating.verdict).font(.headline).foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("gradeScore")
+            RichText(grade.feedback, size: 16)
+            PointList(title: "You covered", points: grade.matchedPoints, systemImage: "checkmark.circle", color: .green)
+            PointList(title: "You missed", points: grade.missingPoints, systemImage: "xmark.circle", color: .orange)
+            AnswerKey(question: question)
+            HStack {
+                ContinueButton { Task { await model.accept() } }
+                if rating >= .good {
+                    Button("I got this wrong") { Task { await model.override(knewIt: false) } }
+                        .accessibilityIdentifier("overrideButton")
+                } else {
+                    Button("I actually knew this") { Task { await model.override(knewIt: true) } }
+                        .accessibilityIdentifier("overrideButton")
+                }
+            }
+        }
+    }
+
+    private var ungraded: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label(answer.problem ?? "This answer could not be graded.", systemImage: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+                .accessibilityIdentifier("gradingProblem")
+            AnswerKey(question: question)
+            Text("How did you do?").font(.headline)
+            HStack {
+                Button("I got it") { Task { await model.selfGrade(.good) } }
+                    .accessibilityIdentifier("selfGradeGood")
+                Button("Partly") { Task { await model.selfGrade(.hard) } }
+                    .accessibilityIdentifier("selfGradePartly")
+                Button("I got it wrong") { Task { await model.selfGrade(.again) } }
+                    .accessibilityIdentifier("selfGradeWrong")
+            }
+            Button("Try Grading Again") { Task { await model.regrade() } }
+                .accessibilityIdentifier("tryAgainButton")
+        }
+    }
+}
+
+/// A written card after "I don't know".
+struct RevealedWrittenView: View {
+    let model: StudySessionViewModel
+    let question: Question
+
+    var body: some View {
+        QuestionFrame(model: model, question: question, isAnswered: true) {
+            ResultLabel(outcome: .dontKnow)
+            AnswerKey(question: question)
+            ContinueButton { model.next() }
+        }
+    }
+}
+
+private struct PointList: View {
+    let title: String
+    let points: [String]
+    let systemImage: String
+    let color: Color
+
+    var body: some View {
+        if !points.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.subheadline).foregroundStyle(.secondary)
+                ForEach(points, id: \.self) { point in
+                    Label {
+                        RichText(point, size: 15)
+                    } icon: {
+                        Image(systemName: systemImage).foregroundStyle(color)
+                    }
+                }
+            }
+        }
+    }
+}
+
+extension Rating {
+    fileprivate var verdict: String {
+        switch self {
+        case .again: "Not quite"
+        case .hard: "Partly right"
+        case .good: "Good answer"
+        case .easy: "Excellent"
+        }
+    }
+}

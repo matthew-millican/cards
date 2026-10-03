@@ -38,6 +38,12 @@ struct GradingSettingsTests {
         #expect(settings.spent(inMonthOf: november) == 0)
     }
 
+    @Test("each model describes its price in plain words")
+    func priceDescription() {
+        #expect(GradingModel.haiku.priceDescription == "$1 in, $5 out per million tokens")
+        #expect(GradingModel.sonnet.priceDescription == "$2 in, $10 out per million tokens")
+    }
+
     @Test("cost follows each model's price per million tokens")
     func cost() {
         #expect(GradingModel.haiku.cost(inputTokens: 1_000_000, outputTokens: 1_000_000) == 6)

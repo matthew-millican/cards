@@ -14,9 +14,13 @@ extension ErrorReporting {
             try await work()
             return true
         } catch {
-            errorMessage = (error as? AppError)?.userMessage ?? "Something went wrong."
+            errorMessage = Self.message(for: error)
             return false
         }
+    }
+
+    static func message(for error: any Error) -> String {
+        (error as? AppError)?.userMessage ?? "Something went wrong."
     }
 }
 

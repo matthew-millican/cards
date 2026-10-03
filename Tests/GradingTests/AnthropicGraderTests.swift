@@ -14,7 +14,7 @@ struct AnthropicGraderTests {
 
     private func grader(
         _ http: ScriptedHTTPClient, settings: GradingSettings = Fixtures.settings(),
-        keys: InMemoryKeyStore = InMemoryKeyStore()
+        keys: InMemoryKeyStore = InMemoryKeyStore(key: "test-key")
     ) -> AnthropicGrader {
         AnthropicGrader(
             keys: keys, settings: settings, http: http, clock: FixedClock(now: now), retryDelays: [.zero, .zero])

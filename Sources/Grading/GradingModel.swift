@@ -26,6 +26,11 @@ public enum GradingModel: String, CaseIterable, Sendable {
         }
     }
 
+    /// For example "$1 in, $5 out per million tokens".
+    public var priceDescription: String {
+        "$\(inputPrice.formatted()) in, $\(outputPrice.formatted()) out per million tokens"
+    }
+
     public func cost(inputTokens: Int, outputTokens: Int) -> Double {
         (Double(inputTokens) * inputPrice + Double(outputTokens) * outputPrice) / 1_000_000
     }

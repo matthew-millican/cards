@@ -19,7 +19,7 @@ func harnessWithCards(_ cardCount: Int = 1) async throws -> (harness: Harness, d
 
 @MainActor
 func session(_ harness: Harness) -> StudySessionViewModel {
-    StudySessionViewModel(environment: harness.environment)
+    StudySessionViewModel(environment: harness.environment())
 }
 
 @MainActor

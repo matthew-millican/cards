@@ -5,27 +5,40 @@ public struct StudyView: View {
     @State private var model: StudySessionViewModel
     private let onDone: () -> Void
 
+    @ViewBuilder
+    private var phaseView: some View {
+        switch model.phase {
+        case .setup:
+            StudySetupView(model: model)
+        case .asking(let question):
+            switch question.kind {
+            case .multipleChoice: ChoiceQuestionView(model: model, question: question, answer: nil)
+            case .freeText: WrittenQuestionView(model: model, question: question).id(question.card.id)
+            }
+        case .grading(let question, _):
+            GradingView(model: model, question: question)
+        case .reviewing(let question, let answer):
+            ReviewView(model: model, question: question, answer: answer)
+        case .revealed(let question, let chosen, let outcome):
+            switch question.kind {
+            case .multipleChoice: ChoiceQuestionView(model: model, question: question, answer: (chosen, outcome))
+            case .freeText: RevealedWrittenView(model: model, question: question)
+            }
+        case .finished:
+            StudySummaryView(model: model, onDone: onDone)
+        }
+    }
+
     public init(environment: AppEnvironment, onDone: @escaping () -> Void) {
         _model = State(initialValue: StudySessionViewModel(environment: environment))
         self.onDone = onDone
     }
 
     public var body: some View {
-        Group {
-            switch model.phase {
-            case .setup:
-                StudySetupView(model: model)
-            case .asking(let question):
-                QuestionView(model: model, question: question, answer: nil)
-            case .revealed(let question, let chosen, let outcome):
-                QuestionView(model: model, question: question, answer: (chosen, outcome))
-            case .finished:
-                StudySummaryView(model: model, onDone: onDone)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .navigationTitle("Study")
-        .errorAlert($model.errorMessage)
+        phaseView
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .navigationTitle("Study")
+            .errorAlert($model.errorMessage)
     }
 }
 
@@ -57,7 +70,11 @@ private struct StudySetupView: View {
                 Stepper("Cards per session: \(model.sessionSize)", value: $model.sessionSize, in: 5...100, step: 5)
                 Stepper("New cards at most: \(model.newCardLimit)", value: $model.newCardLimit, in: 0...50, step: 5)
             } footer: {
-                Text("Cards you are about to forget come first. Free-text cards will join in a later version.")
+                Text(
+                    """
+                    Cards you are about to forget come first. Written answers are graded by AI, which needs an API \
+                    key in Settings.
+                    """)
             }
             Button("Start Studying") { Task { await model.start() } }
                 .keyboardShortcut(.defaultAction)

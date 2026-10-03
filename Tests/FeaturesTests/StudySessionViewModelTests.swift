@@ -148,9 +148,7 @@ struct StudySessionAnsweringTests {
     @Test("a failed save shows the question again, with an error and no tally")
     func saveFailure() async throws {
         let (harness, _) = try await harnessWithCards()
-        let failing = AppEnvironment(
-            decks: harness.store, cards: harness.store, reviews: FailingReviewRepository(), clock: harness.clock)
-        let model = StudySessionViewModel(environment: failing)
+        let model = StudySessionViewModel(environment: harness.environment(reviews: FailingReviewRepository()))
         await model.start()
         let question = try #require(currentQuestion(model))
         try await model.choose(correctOption(question))
@@ -200,7 +198,7 @@ struct StudySessionFinishingTests {
         let (harness, _) = try await harnessWithCards(3)
         let model = session(harness)
         await model.start()
-        model.finish()
+        await model.endSession()
         #expect(model.phase == .finished)
     }
 
@@ -209,7 +207,7 @@ struct StudySessionFinishingTests {
         let (harness, _) = try await harnessWithCards()
         let model = session(harness)
         await model.start()
-        model.finish()
+        await model.endSession()
         model.restart()
         #expect(model.phase == .setup)
     }
@@ -259,8 +257,8 @@ struct StudySessionScopeTests {
         #expect(await studied(.tag("maths")) == ["Algebra", "Stats"])
     }
 
-    @Test("suspended and free-text cards are not studied")
-    func skipsSuspendedAndFreeText() async throws {
+    @Test("suspended cards are not studied, but free-text cards are")
+    func skipsSuspended() async throws {
         let (harness, deck) = try await harnessWithCards()
         var suspended = harness.mcCard(deckID: deck.id, prompt: "suspended")
         suspended.suspended = true
@@ -271,7 +269,7 @@ struct StudySessionScopeTests {
         try await harness.store.save(freeText)
         let model = session(harness)
         await model.start()
-        #expect(model.totalCards == 1)
+        #expect(model.totalCards == 2)
     }
 
     @Test("the session size and new-card limit cap the queue")

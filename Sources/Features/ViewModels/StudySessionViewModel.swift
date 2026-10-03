@@ -3,21 +3,44 @@ public import Foundation
 public import Observation
 import Scheduling
 
-/// A multiple-choice card as shown to the user, with its options in a fresh random order.
+/// A card as shown to the user. Multiple-choice options are in a fresh random order each time.
 public struct Question: Equatable, Sendable {
+    public enum Kind: Equatable, Sendable {
+        case multipleChoice(options: [ChoiceOption], correctOptionID: UUID)
+        case freeText(referenceAnswer: String)
+    }
+
     public let card: Card
-    public let options: [ChoiceOption]
-    public let correctOptionID: UUID
+    public let kind: Kind
 
     public var prompt: String { card.content.prompt }
 
-    /// Nil unless `card` is multiple choice.
-    init?(card: Card) {
-        guard case .multipleChoice(_, let options, let correctOptionID) = card.content else { return nil }
-        self.card = card
-        self.options = options.shuffled()
-        self.correctOptionID = correctOptionID
+    public var options: [ChoiceOption] {
+        if case .multipleChoice(let options, _) = kind { options } else { [] }
     }
+
+    public var correctOptionID: UUID? {
+        if case .multipleChoice(_, let correctOptionID) = kind { correctOptionID } else { nil }
+    }
+
+    init(card: Card) {
+        self.card = card
+        switch card.content {
+        case .multipleChoice(_, let options, let correctOptionID):
+            kind = .multipleChoice(options: options.shuffled(), correctOptionID: correctOptionID)
+        case .freeText(_, let referenceAnswer, _):
+            kind = .freeText(referenceAnswer: referenceAnswer)
+        }
+    }
+}
+
+/// A written answer, and how grading it went.
+public struct WrittenAnswer: Equatable, Sendable {
+    public let text: String
+    /// The grader's verdict; nil if the answer could not be graded.
+    public let grade: Grade?
+    /// Why grading failed, when `grade` is nil.
+    public let problem: String?
 }
 
 @MainActor
@@ -32,6 +55,10 @@ public final class StudySessionViewModel: ErrorReporting {
     public enum Phase: Equatable {
         case setup
         case asking(Question)
+        /// A written answer is being graded.
+        case grading(Question, answer: String)
+        /// A written answer has been graded (or grading failed) and the user has yet to accept the result.
+        case reviewing(Question, WrittenAnswer)
         /// The answer is shown. `chosen` is nil when the user chose "I don't know".
         case revealed(Question, chosen: UUID?, outcome: ReviewOutcome)
         case finished
@@ -62,11 +89,13 @@ public final class StudySessionViewModel: ErrorReporting {
     private let decks: any DeckRepository
     private let cards: any CardRepository
     private let reviews: any ReviewRepository
+    private let grader: any AnswerGrader
     private let clock: any AppClock
     private let fsrs = FSRS()
 
     private var queue: [Card] = []
     private var states: [UUID: MemoryState] = [:]
+    private var outcomeTexts: [UUID: String] = [:]
     private var cardIDsInScope: Set<UUID> = []
     private var retried: Set<UUID> = []
     private var shownAt = Date.distantPast
@@ -75,6 +104,7 @@ public final class StudySessionViewModel: ErrorReporting {
         decks = environment.decks
         cards = environment.cards
         reviews = environment.reviews
+        grader = environment.grader
         clock = environment.clock
     }
 
@@ -101,15 +131,27 @@ public final class StudySessionViewModel: ErrorReporting {
         }
     }
 
-    public func choose(_ option: ChoiceOption) async {
-        guard case .asking(let question) = phase else { return }
-        let outcome: ReviewOutcome = option.id == question.correctOptionID ? .correct : .incorrect
-        await submit(question, chosen: option.id, outcome: outcome)
+    public func restart() {
+        phase = .setup
     }
 
+    /// Ends the session now. A written answer that has been graded is saved first.
+    public func endSession() async {
+        if case .reviewing(_, let answer) = phase, answer.grade != nil { await accept() }
+        finish()
+    }
+
+    // MARK: Multiple choice
+
+    public func choose(_ option: ChoiceOption) async {
+        guard case .asking(let question) = phase, let correctOptionID = question.correctOptionID else { return }
+        await reveal(question, chosen: option.id, outcome: option.id == correctOptionID ? .correct : .incorrect)
+    }
+
+    /// Available for both kinds of card. For a written card no grading is needed or paid for.
     public func dontKnow() async {
         guard case .asking(let question) = phase else { return }
-        await submit(question, chosen: nil, outcome: .dontKnow)
+        await reveal(question, chosen: nil, outcome: .dontKnow)
     }
 
     public func next() {
@@ -117,14 +159,35 @@ public final class StudySessionViewModel: ErrorReporting {
         showNextCard()
     }
 
-    public func finish() {
-        let now = clock.now
-        nextDue = states.filter { cardIDsInScope.contains($0.key) }.values.map(\.dueAt).filter { $0 > now }.min()
-        phase = .finished
+    // MARK: Written answers
+
+    public func submitAnswer(_ text: String) async {
+        guard case .asking(let question) = phase, case .freeText = question.kind, !text.isBlank else { return }
+        await grade(question, answer: text.trimmed)
     }
 
-    public func restart() {
-        phase = .setup
+    /// Tries grading again after it failed.
+    public func regrade() async {
+        guard case .reviewing(let question, let answer) = phase, answer.grade == nil else { return }
+        await grade(question, answer: answer.text)
+    }
+
+    /// Keeps the grader's verdict.
+    public func accept() async {
+        guard case .reviewing(let question, let answer) = phase, let grade = answer.grade else { return }
+        await saveWritten(question, answer, rating: Rating(score: grade.score), overridden: false)
+    }
+
+    /// Replaces the grader's verdict with the user's own: they knew it, or got it wrong.
+    public func override(knewIt: Bool) async {
+        guard case .reviewing(let question, let answer) = phase, answer.grade != nil else { return }
+        await saveWritten(question, answer, rating: knewIt ? .good : .again, overridden: true)
+    }
+
+    /// Judges the answer themself, when grading was not possible.
+    public func selfGrade(_ rating: Rating) async {
+        guard case .reviewing(let question, let answer) = phase, answer.grade == nil else { return }
+        await saveWritten(question, answer, rating: rating, overridden: false)
     }
 
     // MARK: Helpers
@@ -133,7 +196,6 @@ public final class StudySessionViewModel: ErrorReporting {
         try await decks.decks().filter { $0.status == .active }
     }
 
-    /// Multiple-choice cards in the chosen decks. Free-text cards join in once they can be graded.
     private func studyableCards() async throws -> [Card] {
         let inScope = try await activeDecks().filter { deck in
             switch scope {
@@ -142,37 +204,67 @@ public final class StudySessionViewModel: ErrorReporting {
             case .tag(let tag): deck.tags.contains(tag)
             }
         }
+        outcomeTexts = Dictionary(
+            inScope.flatMap(\.outcomes).map { ($0.id, $0.text) }, uniquingKeysWith: { first, _ in first })
         var result: [Card] = []
         for deck in inScope { result += try await cards.cards(deckID: deck.id) }
-        return result.filter { $0.content.kind == .multipleChoice }
+        return result
     }
 
     private func showNextCard() {
-        while !queue.isEmpty {
-            if let question = Question(card: queue.removeFirst()) {
-                phase = .asking(question)
-                shownAt = clock.now
-                return
-            }
-        }
-        finish()
+        guard !queue.isEmpty else { return finish() }
+        phase = .asking(Question(card: queue.removeFirst()))
+        shownAt = clock.now
+    }
+
+    private func finish() {
+        let now = clock.now
+        nextDue = states.filter { cardIDsInScope.contains($0.key) }.values.map(\.dueAt).filter { $0 > now }.min()
+        phase = .finished
     }
 
     /// Shows the answer straight away, then saves the review. If saving fails the question is shown again.
-    private func submit(_ question: Question, chosen: UUID?, outcome: ReviewOutcome) async {
+    private func reveal(_ question: Question, chosen: UUID?, outcome: ReviewOutcome) async {
+        phase = .revealed(question, chosen: chosen, outcome: outcome)
+        if await !save(question, outcome: outcome, rating: nil, chosen: chosen, writtenAnswer: nil) {
+            phase = .asking(question)
+        }
+    }
+
+    private func grade(_ question: Question, answer: String) async {
+        phase = .grading(question, answer: answer)
+        let request = GradingRequest(
+            prompt: question.prompt, referenceAnswer: referenceAnswer(for: question),
+            gradingNotes: gradingNotes(for: question),
+            learningOutcomes: question.card.outcomeIDs.compactMap { outcomeTexts[$0] }, answer: answer)
+        do {
+            let grade = try await grader.grade(request)
+            phase = .reviewing(question, WrittenAnswer(text: answer, grade: grade, problem: nil))
+        } catch {
+            phase = .reviewing(question, WrittenAnswer(text: answer, grade: nil, problem: Self.message(for: error)))
+        }
+    }
+
+    private func saveWritten(_ question: Question, _ answer: WrittenAnswer, rating: Rating, overridden: Bool) async {
+        let saved = FreeTextAnswer(text: answer.text, grade: answer.grade, overridden: overridden)
+        let outcome: ReviewOutcome = rating == .again ? .incorrect : .correct
+        if await save(question, outcome: outcome, rating: rating, chosen: nil, writtenAnswer: saved) { showNextCard() }
+    }
+
+    /// Records the review, moves the card's schedule on, and updates the session. Returns false if it could not be
+    /// saved. A nil `rating` means: rate by the outcome and how quickly it was answered (multiple choice).
+    private func save(
+        _ question: Question, outcome: ReviewOutcome, rating: Rating?, chosen: UUID?, writtenAnswer: FreeTextAnswer?
+    ) async -> Bool {
         let card = question.card
         let now = clock.now
-        let rating = outcome.rating(responseTime: now.timeIntervalSince(shownAt))
+        let seconds = now.timeIntervalSince(shownAt)
+        let rating = rating ?? outcome.rating(responseTime: seconds)
         let newState = fsrs.review(states[card.id], rating: rating, at: now)
         let event = ReviewEvent(
             cardID: card.id, deckID: card.deckID, reviewedAt: now, mode: .session, outcome: outcome, rating: rating,
-            responseTime: now.timeIntervalSince(shownAt), selectedOptionID: chosen)
-
-        phase = .revealed(question, chosen: chosen, outcome: outcome)
-        guard await attempt({ try await reviews.record(event, state: newState) }) else {
-            phase = .asking(question)
-            return
-        }
+            responseTime: seconds, selectedOptionID: chosen, freeText: writtenAnswer)
+        guard await attempt({ try await reviews.record(event, state: newState) }) else { return false }
 
         states[card.id] = newState
         answered += 1
@@ -185,5 +277,14 @@ public final class StudySessionViewModel: ErrorReporting {
             queue.append(card)
             totalCards += 1
         }
+        return true
+    }
+
+    private func referenceAnswer(for question: Question) -> String {
+        if case .freeText(let reference) = question.kind { reference } else { "" }
+    }
+
+    private func gradingNotes(for question: Question) -> String? {
+        if case .freeText(_, _, let notes) = question.card.content { notes } else { nil }
     }
 }

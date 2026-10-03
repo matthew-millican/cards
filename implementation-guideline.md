@@ -193,6 +193,7 @@ Each stage ends in a **runnable, usable app on both Mac and iPad**, with green C
 - Cost/safety: retries with backoff, request timeouts, and no card content logged.
 - Free-text mapping to FSRS rating (§4.2). Session mode now mixes both types.
 - **Done when:** a mixed deck can be studied end to end, grading failures degrade gracefully, and grader tests run entirely against mocks and recorded fixtures.
+- **Status: built (2026-10-03).** Written cards are studied and graded (ADR-006). As built: nothing is saved until the user presses Continue or overrides, so the grade can still be changed; ending a session saves a graded answer first. Both the cap and the model are in Settings. The grader has been tested against a scripted network only, not the live API.
 
 ### Stage 4 — Modes: Ambient on Mac
 **Goal:** the three-mode app is real on the Mac.

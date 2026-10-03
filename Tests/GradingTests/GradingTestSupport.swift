@@ -32,20 +32,6 @@ actor ScriptedHTTPClient: HTTPClient {
     }
 }
 
-/// An API key held in memory.
-final class InMemoryKeyStore: APIKeyStore, @unchecked Sendable {
-    private let lock = NSLock()
-    private var key: String?
-
-    init(key: String? = "test-key") {
-        self.key = key
-    }
-
-    func load() throws -> String? { lock.withLock { key } }
-    func save(_ key: String) throws { lock.withLock { self.key = key } }
-    func delete() throws { lock.withLock { key = nil } }
-}
-
 /// A JSON object from `data`; fails the test if it is missing or not an object.
 func jsonObject(_ data: Data?) throws -> [String: Any] {
     let data = try #require(data)

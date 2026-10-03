@@ -1,0 +1,95 @@
+import Domain
+import Grading
+import SwiftUI
+
+struct SettingsView: View {
+    @State private var model: SettingsViewModel
+    @Environment(\.dismiss) private var dismiss
+
+    init(environment: AppEnvironment) {
+        _model = State(initialValue: SettingsViewModel(environment: environment))
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                keySection
+                modelSection
+                spendingSection
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Settings")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+                }
+            }
+            .task { await model.load() }
+            .errorAlert($model.errorMessage)
+        }
+        #if os(macOS)
+            .frame(minWidth: 480, minHeight: 640)
+        #endif
+    }
+
+    private var keySection: some View {
+        Section {
+            Label(
+                model.hasKey ? "A key is saved on this device" : "No key saved",
+                systemImage: model.hasKey ? "checkmark.seal.fill" : "key"
+            )
+            .foregroundStyle(model.hasKey ? Color.green : .secondary)
+            SecureField("API key", text: $model.keyDraft, prompt: Text("Paste your Anthropic API key"))
+                .labelsHidden()
+                .accessibilityIdentifier("apiKeyField")
+            HStack {
+                Button("Check and Save") { Task { await model.saveKey() } }
+                    .disabled(model.keyDraft.isBlank)
+                    .accessibilityIdentifier("saveKeyButton")
+                if model.hasKey {
+                    Button("Remove Key", role: .destructive) { Task { await model.removeKey() } }
+                }
+            }
+            if let notice = model.notice { Text(notice).foregroundStyle(.secondary) }
+        } header: {
+            Text("Anthropic API key")
+        } footer: {
+            Text(
+                """
+                Written answers are graded by Anthropic's AI. The key stays in this device's Keychain and is sent \
+                only to Anthropic. Create a key just for this app at console.anthropic.com, and set a spend limit \
+                there as a safety net.
+                """)
+        }
+    }
+
+    private var modelSection: some View {
+        Section {
+            Picker("Model", selection: $model.model) {
+                ForEach(GradingModel.allCases, id: \.self) { Text($0.displayName) }
+            }
+            LabeledContent("Price") { Text(model.model.priceDescription).foregroundStyle(.secondary) }
+        } header: {
+            Text("Grading model")
+        } footer: {
+            Text("Grading an answer costs a fraction of a cent. A more capable model can judge subtle answers better.")
+        }
+    }
+
+    private var spendingSection: some View {
+        Section {
+            ProgressView(value: min(model.spentThisMonth, model.monthlyCap), total: model.monthlyCap)
+            let dollars = FloatingPointFormatStyle<Double>.Currency(code: "USD")
+            Text("\(model.spentThisMonth, format: dollars) of \(model.monthlyCap, format: dollars) used this month")
+            Stepper("Monthly limit: \(model.monthlyCap, format: dollars)", value: $model.monthlyCap, in: 1...100)
+        } header: {
+            Text("Spending")
+        } footer: {
+            Text(
+                """
+                When the limit is reached, answers are no longer graded and you can mark them yourself. This total \
+                is counted on this device; the limit you set at Anthropic is the one that cannot be bypassed.
+                """)
+        }
+    }
+}

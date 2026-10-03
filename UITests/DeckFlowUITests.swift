@@ -181,4 +181,61 @@ final class DeckFlowUITests: XCTestCase {
         app.buttons["doneButton"].click()
         XCTAssertTrue(app.buttons["newDeckButton"].waitForExistence(timeout: 5))
     }
+
+    @MainActor
+    func testWrittenAnswerIsGradedAndOverridden() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITests"]
+        app.launch()
+        createDeck(app, title: "Algebra")
+
+        // A free-text card
+        app.buttons["addCardButton"].firstMatch.click()
+        app.radioButtons["Free text"].click()
+        let question = app.textViews["editor-Question"]
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        question.click()
+        question.typeText("Define a group.")
+        let reference = app.textViews["editor-Reference answer"]
+        reference.click()
+        reference.typeText("A set with an associative operation, an identity and inverses.")
+        app.buttons["saveButton"].click()
+        XCTAssertFalse(app.buttons["saveButton"].waitForExistence(timeout: 3))
+
+        // Study it
+        app.radioButtons["Session"].click()
+        app.buttons["startSessionButton"].click()
+        let answer = app.textViews["editor-Your answer"]
+        XCTAssertTrue(answer.waitForExistence(timeout: 5))
+        answer.click()
+        answer.typeText("A set with an operation and an identity.")
+        snap(app, "written-1-answer")
+        app.buttons["submitAnswerButton"].click()
+
+        // The grade appears, with a way to disagree
+        XCTAssertTrue(app.descendants(matching: .any)["gradeScore"].firstMatch.waitForExistence(timeout: 10))
+        snap(app, "written-2-graded")
+        app.buttons["overrideButton"].click()
+
+        // Overriding a good grade with "I got this wrong" brings the card back once
+        XCTAssertTrue(app.buttons["submitAnswerButton"].waitForExistence(timeout: 5))
+        app.buttons["dontKnowButton"].click()
+        XCTAssertTrue(app.buttons["continueButton"].waitForExistence(timeout: 5))
+        snap(app, "written-3-dont-know")
+        app.buttons["continueButton"].click()
+        XCTAssertTrue(app.buttons["doneButton"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testSettingsShowKeyModelAndSpending() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITests"]
+        app.launch()
+        app.menuButtons["More"].firstMatch.click()
+        app.menuItems["Settings…"].click()
+        XCTAssertTrue(app.secureTextFields["apiKeyField"].waitForExistence(timeout: 5))
+        snap(app, "settings")
+        app.buttons["Done"].click()
+        XCTAssertFalse(app.secureTextFields["apiKeyField"].waitForExistence(timeout: 2))
+    }
 }

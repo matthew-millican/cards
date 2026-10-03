@@ -8,7 +8,7 @@ import Testing
 @Suite("BackupViewModel")
 struct BackupViewModelTests {
     private func model(_ harness: Harness) -> BackupViewModel {
-        BackupViewModel(environment: harness.environment, changes: harness.changes)
+        BackupViewModel(environment: harness.environment(), changes: harness.changes)
     }
 
     private func file(containing text: String) throws -> URL {

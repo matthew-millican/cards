@@ -1,33 +1,66 @@
 import Domain
 import SwiftUI
 
-/// One multiple-choice card: the question and options, then, once answered, the result and explanation.
-struct QuestionView: View {
+/// What every question screen shares: progress, End Session and the prompt, with the rest below.
+struct QuestionFrame<Content: View>: View {
     let model: StudySessionViewModel
     let question: Question
-    /// What the user answered; nil while the question is still open.
-    let answer: (chosen: UUID?, outcome: ReviewOutcome)?
-
-    private var position: Int { answer == nil ? model.answered + 1 : model.answered }
+    /// True once the answer has been given and counted.
+    var isAnswered = false
+    @ViewBuilder let content: Content
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 HStack {
-                    Text("Card \(position) of \(model.totalCards)").foregroundStyle(.secondary)
+                    Text("Card \(isAnswered ? model.answered : model.answered + 1) of \(model.totalCards)")
+                        .foregroundStyle(.secondary)
                     Spacer()
-                    Button("End Session") { model.finish() }
+                    Button("End Session") { Task { await model.endSession() } }
                 }
                 RichText(question.prompt, size: 22)
-                VStack(spacing: 10) {
-                    ForEach(Array(question.options.enumerated()), id: \.element.id) { index, option in
-                        optionButton(option, number: index + 1)
-                    }
-                }
-                if let answer { result(for: answer.outcome) } else { dontKnowButton }
+                content
             }
             .padding(24)
             .frame(maxWidth: 680)
+        }
+    }
+}
+
+/// The reference answer (written cards) and explanation, shown once the user has answered.
+struct AnswerKey: View {
+    let question: Question
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if case .freeText(let reference) = question.kind { section("Reference answer", reference) }
+            if let explanation = question.card.explanation { section("Explanation", explanation) }
+        }
+    }
+
+    private func section(_ title: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.subheadline).foregroundStyle(.secondary)
+            RichText(text, size: 16)
+        }
+    }
+}
+
+/// A multiple-choice card: the options, then, once answered, the result and explanation.
+struct ChoiceQuestionView: View {
+    let model: StudySessionViewModel
+    let question: Question
+    /// What the user answered; nil while the question is still open.
+    let answer: (chosen: UUID?, outcome: ReviewOutcome)?
+
+    var body: some View {
+        QuestionFrame(model: model, question: question, isAnswered: answer != nil) {
+            VStack(spacing: 10) {
+                ForEach(Array(question.options.enumerated()), id: \.element.id) { index, option in
+                    optionButton(option, number: index + 1)
+                }
+            }
+            if let answer { result(for: answer.outcome) } else { dontKnowButton }
         }
     }
 
@@ -65,18 +98,37 @@ struct QuestionView: View {
 
     private func result(for outcome: ReviewOutcome) -> some View {
         VStack(alignment: .leading, spacing: 12) {
+            ResultLabel(outcome: outcome)
+            AnswerKey(question: question)
+            ContinueButton { model.next() }
+        }
+    }
+}
+
+/// A one-line verdict on an answer.
+struct ResultLabel: View {
+    let outcome: ReviewOutcome
+
+    var body: some View {
+        Group {
             switch outcome {
             case .correct: Label("Correct", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
             case .incorrect: Label("Not quite", systemImage: "xmark.circle.fill").foregroundStyle(.red)
             case .dontKnow:
                 Label("No problem. Here is the answer.", systemImage: "lightbulb.fill").foregroundStyle(.orange)
             }
-            if let explanation = question.card.explanation { RichText(explanation, size: 16) }
-            Button("Continue") { model.next() }
-                .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("continueButton")
         }
         .font(.headline)
+    }
+}
+
+struct ContinueButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button("Continue", action: action)
+            .keyboardShortcut(.defaultAction)
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("continueButton")
     }
 }

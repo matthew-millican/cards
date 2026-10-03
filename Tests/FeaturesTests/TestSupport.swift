@@ -1,5 +1,6 @@
 import Domain
 import Foundation
+import Grading
 
 @testable import Features
 
@@ -38,6 +39,35 @@ actor FailingReviewRepository: ReviewRepository {
     func restore(events: [ReviewEvent], states: [UUID: MemoryState]) async throws { throw AppError.storage("boom") }
 }
 
+/// A grader that gives a scripted result and remembers what it was asked.
+actor FakeGrader: AnswerGrader {
+    static let defaultGrade = Grade(
+        score: 0.8, feedback: "Good.", matchedPoints: ["idea"], missingPoints: ["detail"], model: "fake",
+        promptVersion: 1)
+
+    private var result: Result<Grade, AppError>
+    private var keyProblem: GradingProblem?
+    private(set) var requests: [GradingRequest] = []
+    private(set) var verifiedKeys: [String] = []
+
+    init(result: Result<Grade, AppError> = .success(FakeGrader.defaultGrade)) {
+        self.result = result
+    }
+
+    func respond(with result: Result<Grade, AppError>) { self.result = result }
+    func rejectKeys(because problem: GradingProblem?) { keyProblem = problem }
+
+    func grade(_ request: GradingRequest) async throws -> Grade {
+        requests.append(request)
+        return try result.get()
+    }
+
+    func verifyKey(_ key: String) async throws {
+        verifiedKeys.append(key)
+        if let keyProblem { throw AppError.grading(keyProblem) }
+    }
+}
+
 @MainActor
 struct Harness {
     let clock = TestClock()
@@ -64,8 +94,28 @@ struct Harness {
             outcomeIDs: outcomeIDs, createdAt: clock.now)
     }
 
-    var environment: AppEnvironment {
-        AppEnvironment(decks: store, cards: store, reviews: store, clock: clock)
+    let grader = FakeGrader()
+    let keys = InMemoryKeyStore()
+    let gradingSettings: GradingSettings = {
+        let name = "cards-feature-tests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name) ?? .standard
+        defaults.removePersistentDomain(forName: name)
+        return GradingSettings(defaults: defaults)
+    }()
+
+    func environment(reviews: (any ReviewRepository)? = nil) -> AppEnvironment {
+        AppEnvironment(
+            decks: store, cards: store, reviews: reviews ?? store, grader: grader, apiKeys: keys,
+            gradingSettings: gradingSettings, clock: clock)
+    }
+
+    func freeTextCard(
+        deckID: UUID, prompt: String = "Define it.", reference: String = "The definition.", notes: String? = nil,
+        outcomeIDs: [UUID] = []
+    ) -> Card {
+        Card(
+            deckID: deckID, content: .freeText(prompt: prompt, referenceAnswer: reference, gradingNotes: notes),
+            outcomeIDs: outcomeIDs, createdAt: clock.now)
     }
 
     func library() -> DeckLibraryViewModel {

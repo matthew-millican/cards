@@ -7,12 +7,14 @@ public struct RootView: View {
         case newDeck
         case editDeck(Deck)
         case recentlyDeleted
+        case settings
 
         var id: String {
             switch self {
             case .newDeck: "newDeck"
             case .editDeck(let deck): "edit-\(deck.id)"
             case .recentlyDeleted: "recentlyDeleted"
+            case .settings: "settings"
             }
         }
     }
@@ -44,7 +46,8 @@ public struct RootView: View {
                 onEditDeck: { sheet = .editDeck($0) },
                 onShowDeleted: { sheet = .recentlyDeleted },
                 onExport: { includingHistory in Task { await backup.export(includingHistory: includingHistory) } },
-                onImport: { backup.isImporting = true }
+                onImport: { backup.isImporting = true },
+                onShowSettings: { sheet = .settings }
             )
             .safeAreaInset(edge: .bottom, spacing: 0) { modeBar }
             .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 420)
@@ -92,6 +95,8 @@ public struct RootView: View {
                 DeckEditorView(deck: deck, environment: environment, changes: changes)
             case .recentlyDeleted:
                 RecentlyDeletedView(environment: environment, changes: changes)
+            case .settings:
+                SettingsView(environment: environment)
             }
         }
     }

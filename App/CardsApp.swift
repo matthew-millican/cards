@@ -1,5 +1,6 @@
 import Domain
 import Features
+import Grading
 import Persistence
 import SwiftUI
 
@@ -33,11 +34,17 @@ private enum Startup {
     case failed(String)
 
     static func make() -> Startup {
+        // UI tests launch with -UITests: a throwaway database, no Keychain and a stand-in grader.
+        let isUITest = ProcessInfo.processInfo.arguments.contains("-UITests")
         do {
-            // UI tests launch with -UITests so they run against a throwaway in-memory database.
-            let inMemory = ProcessInfo.processInfo.arguments.contains("-UITests")
-            let store = CardsStore(modelContainer: try PersistenceController.makeContainer(inMemory: inMemory))
-            return .ready(AppEnvironment(decks: store, cards: store, reviews: store))
+            let store = CardsStore(modelContainer: try PersistenceController.makeContainer(inMemory: isUITest))
+            let keys: any APIKeyStore = isUITest ? InMemoryKeyStore() : KeychainKeyStore()
+            let settings = GradingSettings()
+            let grader: any AnswerGrader = isUITest ? UITestGrader() : AnthropicGrader(keys: keys, settings: settings)
+            return .ready(
+                AppEnvironment(
+                    decks: store, cards: store, reviews: store, grader: grader, apiKeys: keys, gradingSettings: settings
+                ))
         } catch {
             return .failed("The database could not be opened (\(String(describing: type(of: error)))).")
         }
