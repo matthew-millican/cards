@@ -35,6 +35,14 @@ struct DeckLibraryView: View {
         .safeAreaInset(edge: .top, spacing: 0) { filterBar }
         .searchable(text: $model.searchText, placement: .sidebar, prompt: "Search decks")
         .navigationTitle("Decks")
+        .background {
+            // The Settings shortcut lives here, since the menu's own button only works while the menu is open.
+            Button("Settings…", action: onShowSettings)
+                .keyboardShortcut(",")
+                .opacity(0)
+                .frame(width: 0, height: 0)
+                .accessibilityHidden(true)
+        }
         .toolbar {
             ToolbarItem {
                 Button(action: onNewDeck) { Label("New Deck", systemImage: "plus") }
@@ -42,7 +50,7 @@ struct DeckLibraryView: View {
                     .accessibilityIdentifier("newDeckButton")
             }
             ToolbarItem {
-                Menu {
+                PopoverMenu(title: "More", systemImage: "ellipsis.circle") {
                     Button("Needs Attention…", action: onShowAttention)
                     Button("Recently Deleted (\(model.deletedCount))", action: onShowDeleted)
                     Divider()
@@ -50,9 +58,7 @@ struct DeckLibraryView: View {
                     Button("Export Library with Review History…") { onExport(true) }
                     Button("Import Library…", action: onImport)
                     Divider()
-                    Button("Settings…", action: onShowSettings).keyboardShortcut(",")
-                } label: {
-                    Label("More", systemImage: "ellipsis.circle")
+                    Button("Settings…", action: onShowSettings)
                 }
             }
         }

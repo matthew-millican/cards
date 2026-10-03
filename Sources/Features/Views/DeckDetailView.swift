@@ -177,7 +177,7 @@ public struct DeckDetailView: View {
                 Button {
                     sheet = .editCard(card)
                 } label: {
-                    CardRow(card: card, model: model)
+                    CardRow(card: card, model: model).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .swipeActions(edge: .trailing) {
@@ -219,14 +219,12 @@ public struct DeckDetailView: View {
             .accessibilityIdentifier("addCardButton")
         }
         ToolbarItem {
-            Menu {
+            PopoverMenu(title: "Deck Actions", systemImage: "ellipsis.circle") {
                 Button("Edit Deck…") { sheet = .editDeck }
                 Divider()
                 DeckStatusActions(status: deck.status) { status in Task { await model.setStatus(status) } }
                 Divider()
                 Button("Delete Deck…", role: .destructive) { confirmDeleteDeck = true }
-            } label: {
-                Label("Deck Actions", systemImage: "ellipsis.circle")
             }
             .accessibilityIdentifier("deckActionsMenu")
         }

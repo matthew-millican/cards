@@ -51,7 +51,7 @@ final class DeckFlowUITests: XCTestCase {
 
         // Delete the deck from the actions menu
         app.descendants(matching: .any)["deckActionsMenu"].firstMatch.click()
-        app.menuItems["Delete Deck…"].firstMatch.click()
+        app.buttons["Delete Deck…"].firstMatch.click()
         app.sheets.firstMatch.buttons["Delete Deck"].click()
 
         // It leaves the library
@@ -231,8 +231,8 @@ final class DeckFlowUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-UITests"]
         app.launch()
-        app.menuButtons["More"].firstMatch.click()
-        app.menuItems["Settings…"].click()
+        app.buttons["More"].firstMatch.click()
+        app.buttons["Settings…"].firstMatch.click()
         XCTAssertTrue(app.secureTextFields["apiKeyField"].waitForExistence(timeout: 5))
         snap(app, "settings")
         app.buttons["Done"].click()

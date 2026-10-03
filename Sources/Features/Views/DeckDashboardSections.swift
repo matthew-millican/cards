@@ -13,7 +13,8 @@ struct NeedsAttentionSection: View {
                 Button {
                     onSelect(health)
                 } label: {
-                    NeedsAttentionRow(health: health).frame(maxWidth: .infinity, alignment: .leading)
+                    NeedsAttentionRow(health: health).frame(maxWidth: .infinity, alignment: .leading).contentShape(
+                        Rectangle())
                 }
                 .buttonStyle(.plain)
             }

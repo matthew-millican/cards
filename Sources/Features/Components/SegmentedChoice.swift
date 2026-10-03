@@ -23,6 +23,7 @@ struct SegmentedChoice<Value: Hashable>: View {
                         .frame(maxWidth: .infinity)
                         .foregroundStyle(isSelected ? Color.white : Color.primary)
                         .background(isSelected ? Color.accentColor : .clear, in: RoundedRectangle(cornerRadius: 6))
+                        .contentShape(RoundedRectangle(cornerRadius: 6))
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])

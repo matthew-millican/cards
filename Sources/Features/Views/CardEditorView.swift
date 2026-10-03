@@ -130,6 +130,7 @@ public struct CardEditorView: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .contentShape(Rectangle())
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         } header: {
