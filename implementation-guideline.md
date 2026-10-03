@@ -83,6 +83,7 @@ Use the **Free Spaced Repetition Scheduler (FSRS)**. It is the current open stan
 - Suspended cards, and cards in completed or archived decks, are never scheduled.
 
 ### 4.2 Turning an answer into a rating
+*(Stage 2 uses fixed multiple-choice speed thresholds: a correct answer within 4 seconds is Easy, 20 seconds or more is Hard, otherwise Good. They are constants in `ReviewOutcome` and are meant to be tuned from real use; the "deck-adaptive" version in the table below needs review history first.)*
 | Card | Signal | FSRS rating |
 |---|---|---|
 | MC | wrong | Again |
@@ -174,10 +175,11 @@ Each stage ends in a **runnable, usable app on both Mac and iPad**, with green C
 - `ReviewEvent` log and FSRS `Scheduler` with reference-vector tests. Card `memoryState` updated via replay-safe pipeline.
 - Study session: choose scope (one deck / tag / all active decks), session length or card count, card flow (question → answer or **I don't know** → reveal answer and explanation), keyboard-driven on Mac, session summary that also shows how many cards were skipped as don't-know.
 - **"I don't know" (§4.2):** button and shortcut on every card; logs `dontKnow`, rates *Again*, and reveals the correct option and explanation. Card editor gains a non-blocking hint when the explanation is empty. Tests: rating is Again, event outcome is `dontKnow`, the answer is revealed, the scheduler treats it identically to a wrong answer, and no grading call is made for free text.
-- Queue builder: due cards by lowest retrievability + capped new cards. Suspended/completed/archived excluded.
-- Mode selector UI with **Off** and **Session** (Ambient shown disabled). `ModeController` and state machine with tests.
+- Queue builder: due cards by lowest retrievability + capped new cards. Suspended/completed/archived excluded. *(As built: due cards first, then new cards, oldest first, capped per session; a card answered wrongly or with "I don't know" comes back once later in the same session.)*
+- Mode selector UI with **Off** and **Session**. `ModeController` remembers the mode; ambient mode cannot be selected until Stage 4. *(As built: the picker lists only Off and Session, with a note that Ambient is coming, because a segmented control cannot disable one segment.)*
 - **JSON export/import** of decks (with or without review history). Includes schema version and import validation and conflict handling. This is a **personal backup and migration** tool only. Deck sharing between users is out of scope.
 - **Done when:** a full study loop works with MC cards, due dates move sensibly, and an exported file re-imports cleanly.
+- **Status: built (2026-10-03).** FSRS-6 scheduler checked against py-fsrs (ADR-005); review log and per-card state in schema v2 (v1 databases open unchanged); session mode with "I don't know"; backup and restore. Free-text cards are skipped in sessions until Stage 3.
 - *(Exam-date scheduling is added in Stage 6, where the analytics needed to show "on track" arrive.)*
 
 ### Stage 3 — Free-text cards and LLM grading

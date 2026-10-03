@@ -33,6 +33,10 @@ public struct CardEditorView: View {
                 MathTextEditor(
                     title: "Explanation (optional)", text: $model.explanation, prompt: "Shown after you answer",
                     minHeight: 50)
+            } footer: {
+                if model.explanation.isBlank {
+                    Text("Worth adding: this is what you see after a wrong answer or \"I don't know\".")
+                }
             }
             if !model.deck.outcomes.isEmpty { outcomesSection }
             if !model.latexWarnings.isEmpty {
