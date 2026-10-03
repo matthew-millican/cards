@@ -1,4 +1,4 @@
-.PHONY: project build build-app test ui-test lint format check
+.PHONY: project build build-app run test ui-test lint format check
 
 # The Xcode project is generated from project.yml (brew install xcodegen).
 project:
@@ -10,6 +10,11 @@ build:
 build-app: project
 	xcodebuild -project Cards.xcodeproj -scheme Cards \
 		-destination 'platform=macOS' build
+
+# Builds the Mac app and opens it, without needing Xcode's Run button.
+run: build-app
+	open "$$(xcodebuild -project Cards.xcodeproj -scheme Cards -destination 'platform=macOS' -showBuildSettings \
+		| awk '/ BUILT_PRODUCTS_DIR/{print $$3}')/Cards.app"
 
 test:
 	swift test

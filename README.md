@@ -9,7 +9,7 @@ See [implementation-guideline.md](implementation-guideline.md) for the staged pl
 - `brew install swiftlint xcodegen`
 
 ## Commands
-`make build` · `make test` · `make lint` · `make check` (everything CI runs) · `make ui-test` (end-to-end UI tests on the Mac; needs a desktop session)
+`make build` · `make run` (build and open the Mac app) · `make test` · `make lint` · `make check` (everything CI runs) · `make ui-test` (end-to-end UI tests on the Mac; needs a desktop session)
 
 The Xcode project is generated: run `make project`, then open `Cards.xcodeproj`. Edit `project.yml`, not the project file.
 iPad builds need the iOS platform installed (Xcode › Settings › Components).
