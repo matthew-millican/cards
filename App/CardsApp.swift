@@ -22,11 +22,21 @@ struct CardsApp: App {
         #endif
     }
 
+    /// With `-DemoData` (see `make demo`), fills the throwaway database with sample decks.
+    private func seedDemoData(_ app: AppParts) async {
+        #if DEBUG
+            guard ProcessInfo.processInfo.arguments.contains("-DemoData") else { return }
+            try? await DemoData.seed(into: app.environment, now: Date())
+            app.changes.didChange()
+        #endif
+    }
+
     @ViewBuilder
     private var content: some View {
         switch startup {
         case .ready(let app):
             RootView(environment: app.environment, changes: app.changes, modes: app.modes, ambient: app.ambient)
+                .task { await seedDemoData(app) }
         case .failed(let message):
             ContentUnavailableView {
                 Label("Cards can't open your library", systemImage: "exclamationmark.triangle")
@@ -66,8 +76,9 @@ private enum Startup {
 
     @MainActor
     static func make() -> Startup {
-        // UI tests launch with -UITests: a throwaway database, no Keychain and a stand-in grader.
-        let isUITest = ProcessInfo.processInfo.arguments.contains("-UITests")
+        // UI tests and demo data launch with a throwaway database, no Keychain and a stand-in grader.
+        let arguments = ProcessInfo.processInfo.arguments
+        let isUITest = arguments.contains("-UITests") || arguments.contains("-DemoData")
         do {
             let store = CardsStore(modelContainer: try PersistenceController.makeContainer(inMemory: isUITest))
             let keys: any APIKeyStore = isUITest ? InMemoryKeyStore() : KeychainKeyStore()
