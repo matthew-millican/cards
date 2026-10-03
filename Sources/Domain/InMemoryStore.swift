@@ -66,6 +66,8 @@ public actor InMemoryStore: DeckRepository, CardRepository, ReviewRepository {
 
     // MARK: CardRepository
 
+    public func card(id: UUID) async throws -> Card? { cardStore[id] }
+
     public func cards(deckID: UUID) async throws -> [Card] {
         cardStore.values.filter { $0.deckID == deckID }.sorted { $0.createdAt < $1.createdAt }
     }

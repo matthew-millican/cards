@@ -25,8 +25,14 @@ struct StudyQueueTests {
 
     private typealias States = [UUID: MemoryState]
 
+    private var utc: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        return calendar
+    }
+
     private func build(_ cards: [Card], _ states: States, limit: Int = 50, newLimit: Int = 50) -> [String] {
-        StudyQueue.build(cards: cards, states: states, at: now, limit: limit, newCardLimit: newLimit)
+        StudyQueue.build(cards: cards, states: states, at: now, limit: limit, newCardLimit: newLimit, calendar: utc)
             .map { $0.content.prompt }
     }
 
@@ -39,6 +45,18 @@ struct StudyQueueTests {
             later.id: state(reviewedDaysAgo: 1, dueInDays: 4),
         ]
         #expect(build([due, later], states) == ["due"])
+    }
+
+    @Test("a card due later today is studied today, and one due tomorrow is not")
+    func dueByDay() {
+        let laterToday = card("later today")
+        let tomorrow = card("tomorrow")
+        // `now` is 08:00 UTC: three hours on is still today, twenty hours on is tomorrow.
+        let states = [
+            laterToday.id: state(reviewedDaysAgo: 1, dueInDays: 3.0 / 24),
+            tomorrow.id: state(reviewedDaysAgo: 1, dueInDays: 20.0 / 24),
+        ]
+        #expect(build([laterToday, tomorrow], states) == ["later today"])
     }
 
     @Test("due cards come lowest recall first")

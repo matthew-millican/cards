@@ -28,6 +28,12 @@ final class BackupViewModel: ViewModel {
         }
     }
 
+    /// Shows an error if the backup file could not be saved. Cancelling the dialog is not a failure.
+    func exported(_ result: Result<URL, any Error>) {
+        guard case .failure(let error) = result, (error as? CocoaError)?.code != .userCancelled else { return }
+        errorMessage = "The backup file could not be saved."
+    }
+
     func restore(from picked: Result<URL, any Error>) async {
         // The file picker reports "Cancel" as a failure, so there is nothing to do for any failure.
         guard case .success(let url) = picked else { return }

@@ -74,7 +74,7 @@ public struct RootView: View {
         .fileExporter(
             isPresented: $backup.isExporting, document: backup.document, contentType: .json,
             defaultFilename: "Cards backup"
-        ) { _ in }
+        ) { backup.exported($0) }
         .fileImporter(isPresented: $backup.isImporting, allowedContentTypes: [.json]) { picked in
             Task { await backup.restore(from: picked) }
         }

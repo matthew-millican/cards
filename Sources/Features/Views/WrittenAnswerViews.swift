@@ -49,7 +49,10 @@ struct ReviewView: View {
 
     var body: some View {
         QuestionFrame(model: model, question: question) {
-            if let grade = answer.grade { graded(grade) } else { ungraded }
+            switch answer {
+            case .graded(_, let grade): graded(grade)
+            case .ungraded(_, let problem): ungraded(problem)
+            }
         }
     }
 
@@ -79,9 +82,9 @@ struct ReviewView: View {
         }
     }
 
-    private var ungraded: some View {
+    private func ungraded(_ problem: String) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label(answer.problem ?? "This answer could not be graded.", systemImage: "exclamationmark.triangle.fill")
+            Label(problem, systemImage: "exclamationmark.triangle.fill")
                 .foregroundStyle(.orange)
                 .accessibilityIdentifier("gradingProblem")
             AnswerKey(question: question)

@@ -20,7 +20,7 @@ struct GradingRuleTests {
     func problemMessages() {
         let problems: [GradingProblem] = [
             .noAPIKey, .invalidAPIKey, .rateLimited, .serviceUnavailable, .offline, .timedOut,
-            .spendLimitReached, .unusableResponse,
+            .spendLimitReached, .requestRejected, .unusableResponse,
         ]
         for problem in problems {
             #expect(!problem.message.isEmpty)

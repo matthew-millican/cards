@@ -65,6 +65,18 @@ struct BackupViewModelTests {
         #expect(backup.notice == nil)
     }
 
+    @Test("a failed export shows an error, but cancelling the save dialog does not")
+    func exportResult() {
+        let backup = model(Harness())
+        backup.exported(.failure(CocoaError(.userCancelled)))
+        #expect(backup.errorMessage == nil)
+        backup.exported(.failure(CocoaError(.fileWriteNoPermission)))
+        #expect(backup.errorMessage == "The backup file could not be saved.")
+        backup.errorMessage = nil
+        backup.exported(.success(URL(fileURLWithPath: "/tmp/backup.json")))
+        #expect(backup.errorMessage == nil)
+    }
+
     @Test("the import summary says what was added and what was left alone")
     func summaries() {
         #expect(RestoreResult(imported: ["A"]).summary == "Added 1 deck.")

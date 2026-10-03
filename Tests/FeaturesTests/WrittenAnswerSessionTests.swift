@@ -4,6 +4,13 @@ import Testing
 
 @testable import Features
 
+extension StudySessionViewModel.Phase {
+    /// The written answer on the review screen, if that is what is showing.
+    fileprivate var writtenAnswer: WrittenAnswer? {
+        if case .reviewing(_, let answer) = self { answer } else { nil }
+    }
+}
+
 @MainActor
 @Suite("Study session: written answers")
 struct WrittenAnswerSessionTests {
@@ -60,8 +67,7 @@ struct WrittenAnswerSessionTests {
             Issue.record("expected the graded answer to be shown, got \(model.phase)")
             return
         }
-        #expect(answer.grade == FakeGrader.defaultGrade)
-        #expect(answer.problem == nil)
+        #expect(answer == .graded(text: "A set with a binary operation.", grade: FakeGrader.defaultGrade))
     }
 
     @Test("a blank answer is not submitted")
@@ -148,13 +154,8 @@ struct WrittenAnswerSessionTests {
         let (harness, model, _) = try await askingWrittenCard()
         await harness.grader.respond(with: rateLimited)
         await model.submitAnswer("my answer")
-        guard case .reviewing(_, let answer) = model.phase else {
-            Issue.record("expected the review screen, got \(model.phase)")
-            return
-        }
-        #expect(answer.grade == nil)
-        #expect(answer.text == "my answer")
-        #expect(answer.problem == GradingProblem.rateLimited.message)
+        #expect(
+            model.phase.writtenAnswer == .ungraded(text: "my answer", problem: GradingProblem.rateLimited.message))
         #expect(model.errorMessage == nil)
     }
 
@@ -165,11 +166,7 @@ struct WrittenAnswerSessionTests {
         await model.submitAnswer("my answer")
         await harness.grader.respond(with: .success(FakeGrader.defaultGrade))
         await model.regrade()
-        guard case .reviewing(_, let answer) = model.phase else {
-            Issue.record("expected the review screen, got \(model.phase)")
-            return
-        }
-        #expect(answer.grade == FakeGrader.defaultGrade)
+        #expect(model.phase.writtenAnswer?.grade == FakeGrader.defaultGrade)
         #expect(await harness.grader.requests.count == 2)
     }
 

@@ -22,6 +22,7 @@ public protocol DeckRepository: Sendable {
 }
 
 public protocol CardRepository: Sendable {
+    func card(id: UUID) async throws -> Card?
     /// Cards in a deck, oldest first.
     func cards(deckID: UUID) async throws -> [Card]
     /// Inserts or updates. Throws `AppError.validation` if the card is invalid.

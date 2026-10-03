@@ -68,6 +68,57 @@ actor FakeGrader: AnswerGrader {
     }
 }
 
+/// Holds a call open until the test lets it go, to test what happens while something is in flight.
+actor Gate {
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+    private var isOpen = false
+
+    func wait() async {
+        if isOpen { return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    /// Releases everyone waiting, and anyone who arrives later.
+    func open() {
+        isOpen = true
+        for waiter in waiters { waiter.resume() }
+        waiters = []
+    }
+
+    /// Returns once something is waiting at the gate.
+    func untilWaiting() async {
+        while waiters.isEmpty { await Task.yield() }
+    }
+}
+
+/// A grader that does not answer until its gate is opened.
+struct GatedGrader: AnswerGrader {
+    let gate = Gate()
+    func grade(_ request: GradingRequest) async throws -> Grade {
+        await gate.wait()
+        return FakeGrader.defaultGrade
+    }
+
+    func verifyKey(_ key: String) async throws {}
+}
+
+/// A review repository whose `record` does not finish until its gate is opened.
+struct GatedReviewRepository: ReviewRepository {
+    let store: InMemoryStore
+    let gate = Gate()
+
+    func record(_ event: ReviewEvent, state: MemoryState) async throws {
+        await gate.wait()
+        try await store.record(event, state: state)
+    }
+
+    func memoryStates() async throws -> [UUID: MemoryState] { try await store.memoryStates() }
+    func events(deckID: UUID) async throws -> [ReviewEvent] { try await store.events(deckID: deckID) }
+    func restore(events: [ReviewEvent], states: [UUID: MemoryState]) async throws {
+        try await store.restore(events: events, states: states)
+    }
+}
+
 @MainActor
 struct Harness {
     let clock = TestClock()
@@ -103,9 +154,11 @@ struct Harness {
         return GradingSettings(defaults: defaults)
     }()
 
-    func environment(reviews: (any ReviewRepository)? = nil) -> AppEnvironment {
+    func environment(
+        reviews: (any ReviewRepository)? = nil, grader: (any AnswerGrader)? = nil
+    ) -> AppEnvironment {
         AppEnvironment(
-            decks: store, cards: store, reviews: reviews ?? store, grader: grader, apiKeys: keys,
+            decks: store, cards: store, reviews: reviews ?? store, grader: grader ?? self.grader, apiKeys: keys,
             gradingSettings: gradingSettings, clock: clock)
     }
 

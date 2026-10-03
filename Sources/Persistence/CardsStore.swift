@@ -38,7 +38,9 @@ public actor CardsStore: DeckRepository, CardRepository {
             try record.update(from: clean)
             let valid = Set(clean.outcomes.map(\.id))
             for card in try cardRecords(deckID: clean.id) {
-                card.outcomeIDs.removeAll { !valid.contains($0) }
+                // Assigning marks the record changed, so only touch cards that actually lose a link.
+                let kept = card.outcomeIDs.filter(valid.contains)
+                if kept.count != card.outcomeIDs.count { card.outcomeIDs = kept }
             }
             try modelContext.save()
         }
@@ -78,7 +80,9 @@ public actor CardsStore: DeckRepository, CardRepository {
 
     public func cardCounts() async throws -> [UUID: Int] {
         try run {
-            try modelContext.fetch(FetchDescriptor<CardRecord>()).reduce(into: [:]) { $0[$1.deckID, default: 0] += 1 }
+            var descriptor = FetchDescriptor<CardRecord>()
+            descriptor.propertiesToFetch = [\.deckID]  // the card content is not needed to count
+            return try modelContext.fetch(descriptor).reduce(into: [:]) { $0[$1.deckID, default: 0] += 1 }
         }
     }
 
@@ -86,6 +90,10 @@ public actor CardsStore: DeckRepository, CardRepository {
 
     public func cards(deckID: UUID) async throws -> [Card] {
         try run { try cardRecords(deckID: deckID).sorted { $0.createdAt < $1.createdAt }.map { try $0.card() } }
+    }
+
+    public func card(id: UUID) async throws -> Card? {
+        try run { try cardRecord(id: id)?.card() }
     }
 
     public func save(_ card: Card) async throws {

@@ -23,12 +23,16 @@ public struct KeychainKeyStore: APIKeyStore {
         }
     }
 
+    /// Replaces the saved key in place, so a failed write never loses the key that was already there.
     public func save(_ key: String) throws {
-        try delete()
-        var item = identity
-        item[kSecValueData as String] = Data(key.utf8)
-        item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        let status = SecItemAdd(item as CFDictionary, nil)
+        let value = Data(key.utf8)
+        var status = SecItemUpdate(identity as CFDictionary, [kSecValueData as String: value] as CFDictionary)
+        if status == errSecItemNotFound {
+            var item = identity
+            item[kSecValueData as String] = value
+            item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            status = SecItemAdd(item as CFDictionary, nil)
+        }
         guard status == errSecSuccess else { throw AppError.storage("Keychain write failed (\(status))") }
     }
 

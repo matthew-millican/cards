@@ -21,6 +21,11 @@ public struct MemoryState: Equatable, Sendable, Codable {
     public var lastReviewedAt: Date
     public var dueAt: Date
 
+    /// False for a state no real review could have produced, such as one from a damaged backup.
+    public var isValid: Bool {
+        stability.isFinite && stability > 0 && difficulty.isFinite && (1...10).contains(difficulty)
+    }
+
     public init(stability: Double, difficulty: Double, lastReviewedAt: Date, dueAt: Date) {
         self.stability = stability
         self.difficulty = difficulty

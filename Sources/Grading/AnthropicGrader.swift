@@ -45,12 +45,15 @@ public struct AnthropicGrader: AnswerGrader {
     // MARK: Request
 
     private func messageRequest(for request: GradingRequest, model: GradingModel, key: String) throws -> URLRequest {
+        var outputConfig: [String: Any] = ["format": ["type": "json_schema", "schema": GradingPrompt.replySchema]]
+        if let effort = model.effort { outputConfig["effort"] = effort }
+        // Room for any thinking the model does before it writes the grade, which counts towards this limit.
         let body: [String: Any] = [
             "model": model.rawValue,
-            "max_tokens": 700,
+            "max_tokens": 4096,
             "system": GradingPrompt.system,
             "messages": [["role": "user", "content": try GradingPrompt.userMessage(for: request)]],
-            "output_config": ["format": ["type": "json_schema", "schema": GradingPrompt.replySchema]],
+            "output_config": outputConfig,
         ]
         var urlRequest = Self.request(to: "/v1/messages", key: key)
         urlRequest.httpMethod = "POST"
@@ -86,13 +89,8 @@ public struct AnthropicGrader: AnswerGrader {
     private func attempt(_ request: URLRequest) async -> Result<Data, GradingProblem> {
         do {
             let (data, response) = try await http.send(request)
-            switch response.statusCode {
-            case 200: return .success(data)
-            case 401, 403: return .failure(.invalidAPIKey)
-            case 429: return .failure(.rateLimited)
-            case 500...599: return .failure(.serviceUnavailable)
-            default: return .failure(.unusableResponse)
-            }
+            if response.statusCode == 200 { return .success(data) }
+            return .failure(Self.problem(forStatus: response.statusCode))
         } catch let error as URLError {
             switch error.code {
             case .timedOut: return .failure(.timedOut)
@@ -101,6 +99,16 @@ public struct AnthropicGrader: AnswerGrader {
             }
         } catch {
             return .failure(.serviceUnavailable)
+        }
+    }
+
+    private static func problem(forStatus status: Int) -> GradingProblem {
+        switch status {
+        case 401, 403: .invalidAPIKey
+        case 429: .rateLimited
+        case 500...599: .serviceUnavailable
+        case 400, 402, 404, 413: .requestRejected
+        default: .unusableResponse
         }
     }
 
@@ -155,7 +163,7 @@ extension GradingProblem {
     fileprivate var isTemporary: Bool {
         switch self {
         case .rateLimited, .serviceUnavailable, .timedOut: true
-        case .noAPIKey, .invalidAPIKey, .offline, .spendLimitReached, .unusableResponse: false
+        case .noAPIKey, .invalidAPIKey, .offline, .spendLimitReached, .requestRejected, .unusableResponse: false
         }
     }
 }

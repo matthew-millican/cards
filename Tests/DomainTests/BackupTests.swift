@@ -211,4 +211,73 @@ struct BackupTests {
         #expect(try await service(target).restore(from: data).imported == ["Maths"])
         #expect(try await target.memoryStates().count == 1)
     }
+
+    @Test("review history with a damaged schedule is refused")
+    func damagedSchedule() async throws {
+        let data = try await editedBackup { deck in
+            guard var history = deck["history"] as? [String: Any],
+                var states = history["states"] as? [[String: Any]],
+                var state = states[0]["state"] as? [String: Any]
+            else { return }
+            state["stability"] = 0
+            states[0]["state"] = state
+            history["states"] = states
+            deck["history"] = history
+        }
+        try await expectRestoreFails(
+            data, message: "\u{201C}Maths\u{201D}: The review history has a damaged schedule for a card.")
+    }
+
+    @Test("a card that already exists in another deck is refused before anything is imported")
+    func cardIDInAnotherDeck() async throws {
+        let library = try await makeLibrary()
+        let data = try await service(library.store).export(includingHistory: false)
+
+        let target = InMemoryStore()
+        let other = Deck(title: "Other", createdAt: now)
+        var clone = library.card
+        clone.deckID = other.id
+        try await target.save(other)
+        try await target.save(clone)
+
+        await #expect(
+            throws: AppError.validation(
+                "\u{201C}Maths\u{201D}: A card in this deck already exists in another deck.")
+        ) { try await service(target).restore(from: data) }
+        #expect(try await target.decks().map(\.title) == ["Other"])
+        #expect(try await target.cards(deckID: other.id).map(\.id) == [clone.id])
+    }
+
+    /// Card storage that fails on its second save.
+    private actor FlakyCards: CardRepository {
+        let base: InMemoryStore
+        private var saves = 0
+        init(base: InMemoryStore) { self.base = base }
+
+        func card(id: UUID) async throws -> Card? { try await base.card(id: id) }
+        func cards(deckID: UUID) async throws -> [Card] { try await base.cards(deckID: deckID) }
+        func delete(id: UUID) async throws { try await base.delete(id: id) }
+        func save(_ card: Card) async throws {
+            saves += 1
+            if saves == 2 { throw AppError.storage("disk full") }
+            try await base.save(card)
+        }
+    }
+
+    @Test("a restore that fails part-way leaves no half-imported deck, so retrying works")
+    func failedRestoreCleansUp() async throws {
+        let library = try await makeLibrary()
+        let extra = Card(deckID: library.deck.id, content: library.card.content, createdAt: now)
+        try await library.store.save(extra)
+        let data = try await service(library.store).export(includingHistory: false)
+
+        let target = InMemoryStore()
+        let flaky = BackupService(decks: target, cards: FlakyCards(base: target), reviews: target, clock: SystemClock())
+        await #expect(throws: AppError.storage("disk full")) { try await flaky.restore(from: data) }
+        #expect(try await target.decks().isEmpty)
+
+        let result = try await service(target).restore(from: data)
+        #expect(result.imported == ["Maths"])
+        #expect(try await target.cards(deckID: library.deck.id).count == 2)
+    }
 }

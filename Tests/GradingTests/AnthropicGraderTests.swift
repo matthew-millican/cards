@@ -165,10 +165,33 @@ struct AnthropicGraderTests {
         #expect(await slow.requests.count == 3)
     }
 
-    @Test("an unexpected status such as 400 is an unusable response")
+    @Test("billing, model and size problems are reported as a refused request, without retrying")
+    func requestRejected() async {
+        for code in [400, 402, 404, 413] {
+            let http = ScriptedHTTPClient([Fixtures.status(code), Fixtures.reply()])
+            await expectProblem(.requestRejected) { try await grader(http).grade(Fixtures.request()) }
+            #expect(await http.requests.count == 1)
+        }
+    }
+
+    @Test("any other unexpected status is an unusable response")
     func unexpectedStatus() async {
-        let http = ScriptedHTTPClient([Fixtures.status(400)])
+        let http = ScriptedHTTPClient([Fixtures.status(418)])
         await expectProblem(.unusableResponse) { try await grader(http).grade(Fixtures.request()) }
+    }
+
+    @Test("the reply limit leaves room for thinking, and only Sonnet is asked for low effort")
+    func replyLimitAndEffort() async throws {
+        for (model, effort) in [(GradingModel.haiku, nil), (.sonnet, "low")] as [(GradingModel, String?)] {
+            let settings = Fixtures.settings()
+            settings.model = model
+            let http = ScriptedHTTPClient([Fixtures.reply()])
+            _ = try await grader(http, settings: settings).grade(Fixtures.request())
+            let body = try jsonObject(await http.requests.first?.httpBody)
+            #expect(body["max_tokens"] as? Int == 4096)
+            let config = try #require(body["output_config"] as? [String: Any])
+            #expect(config["effort"] as? String == effort)
+        }
     }
 
     @Test("replies that are not a valid grade are unusable, but their cost is still counted")

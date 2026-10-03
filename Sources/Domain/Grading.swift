@@ -90,6 +90,7 @@ public enum GradingProblem: Error, Sendable, Equatable {
     case offline
     case timedOut
     case spendLimitReached
+    case requestRejected
     case unusableResponse
 
     public var message: String {
@@ -101,6 +102,8 @@ public enum GradingProblem: Error, Sendable, Equatable {
         case .offline: "You appear to be offline."
         case .timedOut: "Grading took too long."
         case .spendLimitReached: "You have reached this month's grading spend limit. You can raise it in Settings."
+        case .requestRejected:
+            "Anthropic refused the request. Check your account's billing and credit, or try another model in Settings."
         case .unusableResponse: "The grader's reply could not be understood."
         }
     }

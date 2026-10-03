@@ -170,6 +170,25 @@ struct FSRSTests {
         #expect(earlier.stability == first.stability)
     }
 
+    @Test("a damaged previous state is treated as a first review instead of crashing")
+    func damagedStateIsFirstReview() {
+        let fsrs = FSRS()
+        let later = Self.start.addingTimeInterval(3 * 86_400)
+        for stability in [0, -1, .infinity, .nan] as [Double] {
+            let damaged = MemoryState(
+                stability: stability, difficulty: 5, lastReviewedAt: Self.start, dueAt: Self.start)
+            #expect(fsrs.review(damaged, rating: .good, at: later) == fsrs.review(nil, rating: .good, at: later))
+            #expect(fsrs.retrievability(of: damaged, at: later) == 0)
+        }
+    }
+
+    @Test("an enormous but valid stability gives the longest interval instead of overflowing")
+    func hugeStability() {
+        let huge = MemoryState(stability: 1e300, difficulty: 5, lastReviewedAt: Self.start, dueAt: Self.start)
+        let next = FSRS().review(huge, rating: .good, at: Self.start.addingTimeInterval(86_400))
+        #expect(Int(next.dueAt.timeIntervalSince(Self.start.addingTimeInterval(86_400)) / 86_400) == 36_500)
+    }
+
     @Test("a higher desired retention gives shorter intervals")
     func retentionShortensIntervals() {
         let relaxed = FSRS(desiredRetention: 0.8).review(nil, rating: .easy, at: Self.start)

@@ -81,20 +81,41 @@ public struct BackupService: Sendable {
         for item in backup.decks { try Self.validate(item) }
 
         var result = RestoreResult()
+        var newItems: [DeckBackup] = []
         for item in backup.decks {
-            if try await decks.deck(id: item.deck.id) != nil {
+            let isKnown = try await decks.deck(id: item.deck.id) != nil
+            if isKnown || newItems.contains(where: { $0.deck.id == item.deck.id }) {
                 result.skipped.append(item.deck.title)
-                continue
+            } else {
+                newItems.append(item)
             }
-            try await decks.save(item.deck)
-            for card in item.cards { try await cards.save(card) }
-            if let history = item.history {
-                let states = Dictionary(history.states.map { ($0.cardID, $0.state) }) { _, last in last }
-                try await reviews.restore(events: history.reviews, states: states)
+        }
+        for item in newItems { try await checkCardsAreNew(in: item) }
+
+        for item in newItems {
+            do {
+                try await decks.save(item.deck)
+                for card in item.cards { try await cards.save(card) }
+                if let history = item.history {
+                    let states = Dictionary(history.states.map { ($0.cardID, $0.state) }) { _, last in last }
+                    try await reviews.restore(events: history.reviews, states: states)
+                }
+            } catch {
+                // A half-imported deck would be skipped as "already there" on the next try.
+                try? await decks.purge(id: item.deck.id)
+                throw error
             }
             result.imported.append(item.deck.title)
         }
         return result
+    }
+
+    /// Saving a card whose id exists in another deck would move that card, so refuse before changing anything.
+    private func checkCardsAreNew(in item: DeckBackup) async throws {
+        for card in item.cards where try await cards.card(id: card.id) != nil {
+            throw AppError.validation(
+                "\u{201C}\(item.deck.title)\u{201D}: A card in this deck already exists in another deck.")
+        }
     }
 
     // MARK: Format
@@ -125,6 +146,9 @@ public struct BackupService: Sendable {
             for card in item.cards {
                 guard card.deckID == deck.id else { throw AppError.validation("A card belongs to a different deck.") }
                 _ = try card.validatedForSave(in: deck)
+            }
+            guard (item.history?.states ?? []).allSatisfy({ $0.state.isValid }) else {
+                throw AppError.validation("The review history has a damaged schedule for a card.")
             }
             let cardIDs = Set(item.cards.map(\.id))
             let historyCardIDs =

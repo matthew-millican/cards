@@ -10,6 +10,14 @@ public enum GradingModel: String, CaseIterable, Sendable {
         }
     }
 
+    /// How hard the model thinks before answering, where the model takes the setting. Grading needs little.
+    public var effort: String? {
+        switch self {
+        case .haiku: nil
+        case .sonnet: "low"
+        }
+    }
+
     /// US dollars per million input tokens.
     public var inputPrice: Double {
         switch self {

@@ -16,7 +16,7 @@ extension CardsStore: ReviewRepository {
     public func memoryStates() async throws -> [UUID: MemoryState] {
         try run {
             let records = try modelContext.fetch(FetchDescriptor<MemoryStateRecord>())
-            return Dictionary(uniqueKeysWithValues: records.map { ($0.cardID, $0.state()) })
+            return Dictionary(records.map { ($0.cardID, $0.state()) }) { _, latest in latest }
         }
     }
 
@@ -29,7 +29,7 @@ extension CardsStore: ReviewRepository {
             let ids = records.map(\.id)
             let details = try modelContext.fetch(
                 FetchDescriptor(predicate: #Predicate<ReviewDetailRecord> { ids.contains($0.eventID) }))
-            let answers = Dictionary(uniqueKeysWithValues: try details.map { ($0.eventID, try $0.freeText()) })
+            let answers = Dictionary(try details.map { ($0.eventID, try $0.freeText()) }) { _, latest in latest }
             return records.map { $0.event(freeText: answers[$0.id]) }
         }
     }
@@ -46,10 +46,15 @@ extension CardsStore: ReviewRepository {
     }
 
     /// Deletes the scheduling state and review history of cards that are being removed.
+    /// Done as ordinary deletes, not a batch delete, so a failed save rolls them back with the card.
     func removeReviewData(cardIDs: [UUID]) throws {
-        try modelContext.delete(model: ReviewEventRecord.self, where: #Predicate { cardIDs.contains($0.cardID) })
-        try modelContext.delete(model: ReviewDetailRecord.self, where: #Predicate { cardIDs.contains($0.cardID) })
-        try modelContext.delete(model: MemoryStateRecord.self, where: #Predicate { cardIDs.contains($0.cardID) })
+        try deleteAll(matching: #Predicate<ReviewEventRecord> { cardIDs.contains($0.cardID) })
+        try deleteAll(matching: #Predicate<ReviewDetailRecord> { cardIDs.contains($0.cardID) })
+        try deleteAll(matching: #Predicate<MemoryStateRecord> { cardIDs.contains($0.cardID) })
+    }
+
+    private func deleteAll<Record: PersistentModel>(matching predicate: Predicate<Record>) throws {
+        for record in try modelContext.fetch(FetchDescriptor(predicate: predicate)) { modelContext.delete(record) }
     }
 
     private func insertRecords(for event: ReviewEvent) throws {

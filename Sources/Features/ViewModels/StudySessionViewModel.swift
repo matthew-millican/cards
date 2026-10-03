@@ -35,12 +35,20 @@ public struct Question: Equatable, Sendable {
 }
 
 /// A written answer, and how grading it went.
-public struct WrittenAnswer: Equatable, Sendable {
-    public let text: String
-    /// The grader's verdict; nil if the answer could not be graded.
-    public let grade: Grade?
-    /// Why grading failed, when `grade` is nil.
-    public let problem: String?
+public enum WrittenAnswer: Equatable, Sendable {
+    case graded(text: String, grade: Grade)
+    /// Grading failed, for the reason in `problem`.
+    case ungraded(text: String, problem: String)
+
+    public var text: String {
+        switch self {
+        case .graded(let text, _), .ungraded(let text, _): text
+        }
+    }
+
+    public var grade: Grade? {
+        if case .graded(_, let grade) = self { grade } else { nil }
+    }
 }
 
 @MainActor
@@ -99,6 +107,10 @@ public final class StudySessionViewModel: ErrorReporting {
     private var cardIDsInScope: Set<UUID> = []
     private var retried: Set<UUID> = []
     private var shownAt = Date.distantPast
+    /// Seconds from the card appearing to a written answer being submitted (not including grading or reading).
+    private var writtenSeconds = 0.0
+    /// True while a written answer is being saved, so a second click cannot save it twice.
+    private var isSavingWritten = false
 
     public init(environment: AppEnvironment) {
         decks = environment.decks
@@ -137,7 +149,7 @@ public final class StudySessionViewModel: ErrorReporting {
 
     /// Ends the session now. A written answer that has been graded is saved first.
     public func endSession() async {
-        if case .reviewing(_, let answer) = phase, answer.grade != nil { await accept() }
+        if case .reviewing(_, .graded) = phase { await accept() }
         finish()
     }
 
@@ -163,13 +175,14 @@ public final class StudySessionViewModel: ErrorReporting {
 
     public func submitAnswer(_ text: String) async {
         guard case .asking(let question) = phase, case .freeText = question.kind, !text.isBlank else { return }
+        writtenSeconds = clock.now.timeIntervalSince(shownAt)
         await grade(question, answer: text.trimmed)
     }
 
     /// Tries grading again after it failed.
     public func regrade() async {
-        guard case .reviewing(let question, let answer) = phase, answer.grade == nil else { return }
-        await grade(question, answer: answer.text)
+        guard case .reviewing(let question, .ungraded(let text, _)) = phase else { return }
+        await grade(question, answer: text)
     }
 
     /// Keeps the grader's verdict.
@@ -225,10 +238,11 @@ public final class StudySessionViewModel: ErrorReporting {
 
     /// Shows the answer straight away, then saves the review. If saving fails the question is shown again.
     private func reveal(_ question: Question, chosen: UUID?, outcome: ReviewOutcome) async {
-        phase = .revealed(question, chosen: chosen, outcome: outcome)
-        if await !save(question, outcome: outcome, rating: nil, chosen: chosen, writtenAnswer: nil) {
-            phase = .asking(question)
-        }
+        let seconds = clock.now.timeIntervalSince(shownAt)
+        let revealed = Phase.revealed(question, chosen: chosen, outcome: outcome)
+        phase = revealed
+        let saved = await save(question, outcome: outcome, rating: nil, seconds: seconds, chosen: chosen)
+        if !saved, phase == revealed { phase = .asking(question) }
     }
 
     private func grade(_ question: Question, answer: String) async {
@@ -237,28 +251,36 @@ public final class StudySessionViewModel: ErrorReporting {
             prompt: question.prompt, referenceAnswer: referenceAnswer(for: question),
             gradingNotes: gradingNotes(for: question),
             learningOutcomes: question.card.outcomeIDs.compactMap { outcomeTexts[$0] }, answer: answer)
+        let result: WrittenAnswer
         do {
-            let grade = try await grader.grade(request)
-            phase = .reviewing(question, WrittenAnswer(text: answer, grade: grade, problem: nil))
+            result = .graded(text: answer, grade: try await grader.grade(request))
         } catch {
-            phase = .reviewing(question, WrittenAnswer(text: answer, grade: nil, problem: Self.message(for: error)))
+            result = .ungraded(text: answer, problem: Self.message(for: error))
         }
+        // The user may have ended the session while grading was under way.
+        if phase == .grading(question, answer: answer) { phase = .reviewing(question, result) }
     }
 
     private func saveWritten(_ question: Question, _ answer: WrittenAnswer, rating: Rating, overridden: Bool) async {
-        let saved = FreeTextAnswer(text: answer.text, grade: answer.grade, overridden: overridden)
+        guard !isSavingWritten else { return }
+        isSavingWritten = true
+        defer { isSavingWritten = false }
+        let reviewing = Phase.reviewing(question, answer)
+        let written = FreeTextAnswer(text: answer.text, grade: answer.grade, overridden: overridden)
         let outcome: ReviewOutcome = rating == .again ? .incorrect : .correct
-        if await save(question, outcome: outcome, rating: rating, chosen: nil, writtenAnswer: saved) { showNextCard() }
+        let saved = await save(
+            question, outcome: outcome, rating: rating, seconds: writtenSeconds, chosen: nil, writtenAnswer: written)
+        if saved, phase == reviewing { showNextCard() }
     }
 
     /// Records the review, moves the card's schedule on, and updates the session. Returns false if it could not be
     /// saved. A nil `rating` means: rate by the outcome and how quickly it was answered (multiple choice).
     private func save(
-        _ question: Question, outcome: ReviewOutcome, rating: Rating?, chosen: UUID?, writtenAnswer: FreeTextAnswer?
+        _ question: Question, outcome: ReviewOutcome, rating: Rating?, seconds: TimeInterval, chosen: UUID?,
+        writtenAnswer: FreeTextAnswer? = nil
     ) async -> Bool {
         let card = question.card
         let now = clock.now
-        let seconds = now.timeIntervalSince(shownAt)
         let rating = rating ?? outcome.rating(responseTime: seconds)
         let newState = fsrs.review(states[card.id], rating: rating, at: now)
         let event = ReviewEvent(

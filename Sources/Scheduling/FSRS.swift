@@ -42,15 +42,18 @@ public struct FSRS: Sendable {
 
     /// The probability of recalling the card at `date`, from 0 to 1.
     public func retrievability(of state: MemoryState, at date: Date) -> Double {
-        retrievability(stability: state.stability, elapsedDays: Self.wholeDays(from: state.lastReviewedAt, to: date))
+        guard state.isValid else { return 0 }
+        return retrievability(
+            stability: state.stability, elapsedDays: Self.wholeDays(from: state.lastReviewedAt, to: date))
     }
 
-    /// The card's state after being reviewed at `date`. `previous` is nil for a card's first review.
+    /// The card's state after being reviewed at `date`. `previous` is nil for a card's first review; an invalid
+    /// one is treated the same way, so a damaged state cannot crash the scheduler.
     public func review(_ previous: MemoryState?, rating: Rating, at date: Date) -> MemoryState {
         let stability: Double
         let difficulty: Double
 
-        if let previous {
+        if let previous, previous.isValid {
             let elapsedDays = Self.wholeDays(from: previous.lastReviewedAt, to: date)
             difficulty = nextDifficulty(previous.difficulty, rating: rating)
             if elapsedDays < 1 {
@@ -79,7 +82,7 @@ public struct FSRS: Sendable {
     /// Whole days, rounded to at least 1 and at most `maxInterval`, until retrievability falls to `desiredRetention`.
     private func interval(forStability stability: Double) -> Int {
         let days = stability / Self.factor * (pow(desiredRetention, 1 / Self.decay) - 1)
-        return min(max(Int(days.rounded()), 1), Self.maxInterval)
+        return Int(min(max(days.rounded(), 1), Double(Self.maxInterval)))
     }
 
     /// Unclamped, because mean reversion pulls towards the "easy" value.
