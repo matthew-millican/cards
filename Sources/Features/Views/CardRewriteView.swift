@@ -38,7 +38,7 @@ struct CardRewriteView: View {
             .errorAlert($model.errorMessage)
         }
         #if os(macOS)
-            .frame(minWidth: 560, minHeight: 600)
+            .scaledFrame(minWidth: 560, minHeight: 600)
         #endif
     }
 
@@ -82,7 +82,7 @@ struct CardRewriteView: View {
 
     private func difference(_ row: CardDifference) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(row.title).font(.subheadline).foregroundStyle(.secondary)
+            Text(row.title).scaledFont(.subheadline).foregroundStyle(.secondary)
             if row.isChanged {
                 RichText(row.before, size: 14).foregroundStyle(.secondary).strikethrough()
                 RichText(row.after, size: 14)

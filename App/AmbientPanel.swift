@@ -18,9 +18,9 @@
         private let panel: FloatingPanel
         private let hostingView: NSHostingView<AmbientCardView>
 
-        init(model: AmbientViewModel) {
+        init(model: AmbientViewModel, appearance: AppearanceModel) {
             self.model = model
-            hostingView = NSHostingView(rootView: AmbientCardView(model: model))
+            hostingView = NSHostingView(rootView: AmbientCardView(model: model, appearance: appearance))
             panel = FloatingPanel(
                 contentRect: .zero, styleMask: [.nonactivatingPanel, .fullSizeContentView], backing: .buffered,
                 defer: true)

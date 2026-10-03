@@ -9,7 +9,7 @@ public struct RichText: View {
 
     private let source: String
     private let baseSize: CGFloat
-    @ScaledMetric private var scale = 1
+    @Environment(\.textScale) private var scale
 
     public init(_ source: String, size: CGFloat = 17) {
         self.source = source

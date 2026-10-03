@@ -66,7 +66,7 @@ private struct StudySetupView: View {
                 .accessibilityIdentifier("startSessionButton")
         }
         .formStyle(.grouped)
-        .frame(maxWidth: 520)
+        .scaledFrame(maxWidth: 520)
         .task { await model.loadChoices() }
     }
 }
@@ -81,7 +81,7 @@ private struct StudySummaryView: View {
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
             Text(model.results.total == 0 ? "Nothing to study right now" : "Session complete")
-                .font(.title)
+                .scaledFont(.title)
             if model.results.total > 0 {
                 VStack(alignment: .leading, spacing: 6) {
                     Label("\(model.results.correct) correct", systemImage: "checkmark.circle").foregroundStyle(.green)
@@ -97,7 +97,7 @@ private struct StudySummaryView: View {
                 Text("Add multiple-choice cards to a deck, or come back when cards are due.")
                     .foregroundStyle(.secondary)
             }
-            HStack {
+            FittingStack {
                 Button("Study Again") { model.restart() }
                 Button("Done", action: onDone)
                     .keyboardShortcut(.defaultAction)

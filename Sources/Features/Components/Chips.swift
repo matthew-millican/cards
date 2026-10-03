@@ -16,7 +16,7 @@ struct TagChip: View {
                 .accessibilityLabel("Remove tag \(tag)")
             }
         }
-        .font(.caption)
+        .scaledFont(.caption)
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
         .background(.quaternary, in: Capsule())
@@ -46,9 +46,9 @@ struct StatusBadge: View {
         case .active:
             EmptyView()
         case .completed:
-            Label("Completed", systemImage: "checkmark.seal.fill").foregroundStyle(.green).font(.caption)
+            Label("Completed", systemImage: "checkmark.seal.fill").foregroundStyle(.green).scaledFont(.caption)
         case .archived:
-            Label("Archived", systemImage: "archivebox.fill").foregroundStyle(.secondary).font(.caption)
+            Label("Archived", systemImage: "archivebox.fill").foregroundStyle(.secondary).scaledFont(.caption)
         }
     }
 }
@@ -57,7 +57,7 @@ struct ExamBadge: View {
     let days: Int
 
     var body: some View {
-        Label(text, systemImage: "calendar").font(.caption).foregroundStyle(color)
+        Label(text, systemImage: "calendar").scaledFont(.caption).foregroundStyle(color)
     }
 
     private var text: String {

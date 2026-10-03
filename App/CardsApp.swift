@@ -14,6 +14,7 @@ struct CardsApp: App {
         #if os(macOS)
             Window("Cards", id: Self.mainWindowID) { content }
                 .defaultSize(width: 1000, height: 700)
+                .commands { textSizeCommands }
             MenuBarExtra("Cards", systemImage: "rectangle.stack") {
                 if case .ready(let app) = startup { MenuBarContent(modes: app.modes, ambient: app.ambient) }
             }
@@ -36,12 +37,34 @@ struct CardsApp: App {
         #endif
     }
 
+    #if os(macOS)
+        private var appearance: AppearanceModel? {
+            if case .ready(let app) = startup { app.appearance } else { nil }
+        }
+
+        @CommandsBuilder
+        private var textSizeCommands: some Commands {
+            CommandGroup(after: .toolbar) {
+                Button("Make Text Bigger") { appearance?.grow() }
+                    .keyboardShortcut("+", modifiers: .command)
+                    .disabled(appearance?.canGrow != true)
+                Button("Make Text Smaller") { appearance?.shrink() }
+                    .keyboardShortcut("-", modifiers: .command)
+                    .disabled(appearance?.canShrink != true)
+            }
+        }
+    #endif
+
     @ViewBuilder
     private var content: some View {
         switch startup {
         case .ready(let app):
-            RootView(environment: app.environment, changes: app.changes, modes: app.modes, ambient: app.ambient)
-                .task { await seedDemoData(app) }
+            RootView(
+                environment: app.environment, changes: app.changes, modes: app.modes, ambient: app.ambient,
+                appearance: app.appearance
+            )
+            .textSized(by: app.appearance)
+            .task { await seedDemoData(app) }
         case .failed(let message):
             ContentUnavailableView {
                 Label("Cards can't open your library", systemImage: "exclamationmark.triangle")
@@ -60,6 +83,7 @@ private struct AppParts {
     let changes: ChangeTracker
     let ambient: AmbientViewModel
     let modes: ModeController
+    let appearance: AppearanceModel
     #if os(macOS)
         let panel: AmbientPanelController
     #endif
@@ -69,8 +93,9 @@ private struct AppParts {
         changes = ChangeTracker()
         ambient = AmbientViewModel(environment: environment, changes: changes)
         modes = ModeController(ambient: ambient)
+        appearance = AppearanceModel()
         #if os(macOS)
-            panel = AmbientPanelController(model: ambient)
+            panel = AmbientPanelController(model: ambient, appearance: appearance)
         #endif
     }
 }

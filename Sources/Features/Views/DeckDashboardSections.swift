@@ -34,8 +34,8 @@ struct ExamPassedSection: View {
         Section {
             Label("The exam date has passed", systemImage: "calendar.badge.exclamationmark").foregroundStyle(.orange)
             Text("Cards are scheduled normally again. Mark the deck completed, or set a new exam date.")
-                .font(.callout).foregroundStyle(.secondary)
-            HStack {
+                .scaledFont(.callout).foregroundStyle(.secondary)
+            FittingStack {
                 Button("Mark Completed", action: onComplete)
                 Button("Set a New Date", action: onSetDate)
             }
@@ -65,7 +65,7 @@ struct ExamSection: View {
                     \(outlook.notStarted) cards not started yet. Starting about \(outlook.newCardsPerDay) a day \
                     keeps them on pace.
                     """
-                ).font(.callout).foregroundStyle(.secondary)
+                ).scaledFont(.callout).foregroundStyle(.secondary)
             }
         }
     }
@@ -84,8 +84,8 @@ struct LearntSection: View {
                 Every outcome has enough cards and is still remembered, most cards have lasted long gaps, and each \
                 card has been answered correctly in recent sessions.
                 """
-            ).font(.callout).foregroundStyle(.secondary)
-            HStack {
+            ).scaledFont(.callout).foregroundStyle(.secondary)
+            FittingStack {
                 Button("Mark Completed", action: onComplete)
                 Button("Not Yet", action: onNotYet)
             }

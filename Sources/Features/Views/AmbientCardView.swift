@@ -8,13 +8,15 @@ public struct AmbientCardView: View {
     private static let answerTime = Duration.seconds(6)
     private static let dontKnowAnswerTime = Duration.seconds(15)
 
-    /// The width the card is laid out at.
-    public static let width: CGFloat = 420
+    /// The width the card is laid out at, before the text size is applied.
+    private static let width: CGFloat = 420
 
     let model: AmbientViewModel
+    let appearance: AppearanceModel
 
-    public init(model: AmbientViewModel) {
+    public init(model: AmbientViewModel, appearance: AppearanceModel) {
         self.model = model
+        self.appearance = appearance
     }
 
     public var body: some View {
@@ -37,9 +39,10 @@ public struct AmbientCardView: View {
             }
         }
         .padding(16)
-        .frame(width: Self.width, alignment: .leading)
+        .scaledFrame(minWidth: Self.width, maxWidth: Self.width)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
         .task(id: model.phase) { await dismissAfterTimeout() }
+        .textSized(by: appearance)
     }
 
     private var header: some View {

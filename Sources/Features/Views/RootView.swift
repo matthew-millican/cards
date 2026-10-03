@@ -25,16 +25,22 @@ public struct RootView: View {
     private let changes: ChangeTracker
     private let modes: ModeController
     private let ambient: AmbientViewModel
+    private let appearance: AppearanceModel
+    @Environment(\.textScale) private var textScale
     @State private var library: DeckLibraryViewModel
     @State private var selection: UUID?
     @State private var sheet: Sheet?
     @State private var backup: BackupViewModel
 
-    public init(environment: AppEnvironment, changes: ChangeTracker, modes: ModeController, ambient: AmbientViewModel) {
+    public init(
+        environment: AppEnvironment, changes: ChangeTracker, modes: ModeController, ambient: AmbientViewModel,
+        appearance: AppearanceModel
+    ) {
         self.environment = environment
         self.changes = changes
         self.modes = modes
         self.ambient = ambient
+        self.appearance = appearance
         _backup = State(initialValue: BackupViewModel(environment: environment, changes: changes))
         _library = State(
             initialValue: DeckLibraryViewModel(decks: environment.decks, changes: changes, clock: environment.clock))
@@ -55,7 +61,7 @@ public struct RootView: View {
                 onShowSettings: { sheet = .settings }
             )
             .safeAreaInset(edge: .bottom, spacing: 0) { modeBar }
-            .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 420)
+            .navigationSplitViewColumnWidth(min: 260 * textScale, ideal: 300 * textScale, max: 420 * textScale)
         } detail: {
             if modes.mode == .session {
                 NavigationStack {
@@ -103,7 +109,7 @@ public struct RootView: View {
             case .needsAttention:
                 NeedsAttentionView(environment: environment, changes: changes)
             case .settings:
-                SettingsView(environment: environment, ambient: ambient)
+                SettingsView(environment: environment, ambient: ambient, appearance: appearance)
             }
         }
     }

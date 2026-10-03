@@ -25,9 +25,9 @@ public struct RecentlyDeletedView: View {
                     List(model.rows) { row in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(row.deck.title).font(.headline)
+                                Text(row.deck.title).scaledFont(.headline)
                                 Text(row.daysRemaining == 1 ? "1 day left" : "\(row.daysRemaining) days left")
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .scaledFont(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
                             Button("Restore") { Task { await model.restore(row.deck) } }
@@ -57,7 +57,7 @@ public struct RecentlyDeletedView: View {
             .errorAlert($model.errorMessage)
         }
         #if os(macOS)
-            .frame(minWidth: 480, minHeight: 360)
+            .scaledFrame(minWidth: 480, minHeight: 360)
         #endif
     }
 }

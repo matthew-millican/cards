@@ -43,9 +43,9 @@ struct DeckActivityView: View {
 
     private func chart(_ title: String, caption: String, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.subheadline).foregroundStyle(.secondary)
+            Text(title).scaledFont(.subheadline).foregroundStyle(.secondary)
             content().frame(height: Self.chartHeight)
-            Text(caption).font(.caption).foregroundStyle(.secondary)
+            Text(caption).scaledFont(.caption).foregroundStyle(.secondary)
         }
     }
 

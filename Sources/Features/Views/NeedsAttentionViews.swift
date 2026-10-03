@@ -42,7 +42,7 @@ struct NeedsAttentionRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(health.card.content.prompt).lineLimit(2)
-            Text(health.concerns.map(\.title).joined(separator: " · ")).font(.caption).foregroundStyle(.orange)
+            Text(health.concerns.map(\.title).joined(separator: " · ")).scaledFont(.caption).foregroundStyle(.orange)
         }
         .accessibilityElement(children: .combine)
     }
@@ -100,7 +100,7 @@ struct CardHealthDetailView: View {
             .errorAlert($model.errorMessage)
         }
         #if os(macOS)
-            .frame(minWidth: 480, minHeight: 560)
+            .scaledFrame(minWidth: 480, minHeight: 560)
         #endif
     }
 
@@ -180,7 +180,7 @@ struct NeedsAttentionView: View {
             .errorAlert($model.errorMessage)
         }
         #if os(macOS)
-            .frame(minWidth: 480, minHeight: 480)
+            .scaledFrame(minWidth: 480, minHeight: 480)
         #endif
     }
 }

@@ -5,9 +5,11 @@ import SwiftUI
 struct SettingsView: View {
     @State private var model: SettingsViewModel
     @Bindable private var ambient: AmbientViewModel
+    private let appearance: AppearanceModel
     @Environment(\.dismiss) private var dismiss
 
-    init(environment: AppEnvironment, ambient: AmbientViewModel) {
+    init(environment: AppEnvironment, ambient: AmbientViewModel, appearance: AppearanceModel) {
+        self.appearance = appearance
         _model = State(initialValue: SettingsViewModel(environment: environment))
         self.ambient = ambient
     }
@@ -15,6 +17,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                appearanceSection
                 keySection
                 ambientSection
                 modelSection
@@ -34,8 +37,30 @@ struct SettingsView: View {
             .errorAlert($model.errorMessage)
         }
         #if os(macOS)
-            .frame(minWidth: 480, minHeight: 640)
+            .scaledFrame(minWidth: 480, minHeight: 640)
         #endif
+    }
+
+    private var appearanceSection: some View {
+        let textSize = Binding(
+            get: { Double(appearance.textSize.rawValue) },
+            set: { appearance.textSize = TextSize(rawValue: Int($0.rounded())) ?? .standard })
+        return Section {
+            HStack {
+                Image(systemName: "textformat.size.smaller")
+                Slider(value: textSize, in: 0...Double(TextSize.allCases.count - 1), step: 1)
+                    .accessibilityLabel("Text size")
+                    .accessibilityValue(appearance.textSize.percent)
+                Image(systemName: "textformat.size.larger")
+            }
+            Text("The quick brown fox jumps over the lazy dog.").foregroundStyle(.secondary)
+            Button("Reset to Standard") { appearance.textSize = .standard }
+                .disabled(appearance.textSize == .standard)
+        } header: {
+            Text("Text size")
+        } footer: {
+            Text("Changes the size of text throughout the app. Now \(appearance.textSize.percent).")
+        }
     }
 
     private var keySection: some View {
@@ -48,7 +73,7 @@ struct SettingsView: View {
             SecureField("API key", text: $model.keyDraft, prompt: Text("Paste your Anthropic API key"))
                 .labelsHidden()
                 .accessibilityIdentifier("apiKeyField")
-            HStack {
+            FittingStack {
                 Button("Check and Save") { Task { await model.saveKey() } }
                     .disabled(model.keyDraft.isBlank)
                     .accessibilityIdentifier("saveKeyButton")

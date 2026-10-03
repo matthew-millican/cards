@@ -103,7 +103,7 @@ struct DeckLibraryView: View {
                                 model.selectedTag = isSelected ? nil : tag
                             } label: {
                                 Text(tag)
-                                    .font(.caption)
+                                    .scaledFont(.caption)
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 3)
                                     .background(
@@ -159,16 +159,16 @@ private struct DeckRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(row.deck.title).font(.headline).lineLimit(2)
+            Text(row.deck.title).scaledFont(.headline).lineLimit(2)
             HStack(spacing: 8) {
                 Text(row.cardCount == 1 ? "1 card" : "\(row.cardCount) cards")
                 if let days = row.deck.daysUntilExam(now: now) { ExamBadge(days: days) }
             }
-            .font(.caption)
+            .scaledFont(.caption)
             .foregroundStyle(.secondary)
             if !row.deck.tags.isEmpty {
                 Text(row.deck.tags.map { "#\($0)" }.joined(separator: " "))
-                    .font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
+                    .scaledFont(.caption2).foregroundStyle(.tertiary).lineLimit(1)
             }
         }
         .padding(.vertical, 2)

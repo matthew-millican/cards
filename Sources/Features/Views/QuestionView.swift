@@ -12,7 +12,7 @@ struct QuestionFrame<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                HStack {
+                FittingStack {
                     Text("Card \(isAnswered ? model.answered : model.answered + 1) of \(model.totalCards)")
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -22,7 +22,7 @@ struct QuestionFrame<Content: View>: View {
                 content
             }
             .padding(24)
-            .frame(maxWidth: 680)
+            .scaledFrame(maxWidth: 680)
         }
     }
 }
@@ -40,7 +40,7 @@ struct AnswerKey: View {
 
     private func section(_ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.subheadline).foregroundStyle(.secondary)
+            Text(title).scaledFont(.subheadline).foregroundStyle(.secondary)
             RichText(text, size: 16)
         }
     }
@@ -67,7 +67,7 @@ struct OptionList: View {
             onChoose(option)
         } label: {
             HStack(alignment: .top, spacing: 12) {
-                Text("\(number)").font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                Text("\(number)").scaledFont(.callout).monospacedDigit().foregroundStyle(.secondary)
                 RichText(option.text)
             }
             .padding(12)
@@ -136,7 +136,7 @@ struct ResultLabel: View {
                 Label("No problem. Here is the answer.", systemImage: "lightbulb.fill").foregroundStyle(.orange)
             }
         }
-        .font(.headline)
+        .scaledFont(.headline)
     }
 }
 

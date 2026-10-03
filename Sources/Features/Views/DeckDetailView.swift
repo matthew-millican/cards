@@ -112,14 +112,14 @@ public struct DeckDetailView: View {
     private func headerSection(_ deck: Deck) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 12) {
+                FittingStack(spacing: 12) {
                     StatusBadge(status: deck.status)
                     if let days = deck.daysUntilExam(now: environment.clock.now) { ExamBadge(days: days) }
                 }
                 if !deck.tags.isEmpty { TagList(tags: deck.tags) }
                 if let completedAt = deck.completedAt, deck.status == .completed {
                     Text("Completed \(completedAt.formatted(date: .abbreviated, time: .omitted))")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .scaledFont(.caption).foregroundStyle(.secondary)
                 }
             }
         }
@@ -152,12 +152,13 @@ public struct DeckDetailView: View {
     @ViewBuilder
     private func coverageLabel(_ item: OutcomeProgress) -> some View {
         if item.cardCount == 0 {
-            Label("No cards", systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.orange)
+            Label("No cards", systemImage: "exclamationmark.triangle.fill").scaledFont(.caption).foregroundStyle(
+                .orange)
         } else if item.cardCount < model.cardsPerOutcome {
             Label("Add \(model.cardsPerOutcome - item.cardCount) more", systemImage: "plus.circle")
-                .font(.caption).foregroundStyle(.orange)
+                .scaledFont(.caption).foregroundStyle(.orange)
         } else {
-            Text("\(item.cardCount) cards").font(.caption).foregroundStyle(.secondary)
+            Text("\(item.cardCount) cards").scaledFont(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -240,7 +241,7 @@ private struct CardRow: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: card.content.kind == .multipleChoice ? "list.bullet.circle" : "text.alignleft")
                 .foregroundStyle(.secondary)
-                .frame(width: 24)
+                .scaledFrame(minWidth: 24, maxWidth: 24)
                 .accessibilityLabel(card.content.kind == .multipleChoice ? "Multiple choice" : "Free text")
             VStack(alignment: .leading, spacing: 4) {
                 RichText(card.content.prompt, size: 15)
@@ -257,7 +258,7 @@ private struct CardRow: View {
                             .lineLimit(1).foregroundStyle(.secondary)
                     }
                 }
-                .font(.caption)
+                .scaledFont(.caption)
             }
         }
         .contentShape(Rectangle())

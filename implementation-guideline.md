@@ -264,6 +264,17 @@ Ambient on the iPad is now part of **Stage 9**, after the Mac app is complete.
 - Stretch: widgets or a Lock Screen card, and Focus filters.
 - **Done when (whole stage):** the iPad runs the same app as the Mac, with ambient notifications answered from the notification, and the release checklist passes on both devices.
 
+### Bonus stage — Accessibility, text size and responsive layouts
+**Goal:** the app is comfortable to use whatever the user's eyesight, window size or device. The first two items are built; the rest are checked in the Stage 8 audit.
+- **Text size (built, 2026-10-04).** Settings has a Text size slider with seven steps from 80% to 175%, a live preview and a reset. On the Mac, View > Make Text Bigger / Smaller (⌘+ and ⌘−) does the same. The choice is kept on the device. It applies to all text, maths, buttons, window and sheet sizes, and the floating ambient card. macOS has no Dynamic Type, so the Mac scales text itself; on the iPad the same setting maps onto Dynamic Type sizes, and Stage 9 should also make it follow the system's text size until the user picks one. Native window chrome (the title bar, toolbar and system menus) does not scale on the Mac.
+- **Responsive layouts (built, 2026-10-04).** Nothing relies on a fixed width: content flexes with the window, and rows of buttons and labels wrap onto separate lines when they no longer fit, as happens at large text sizes or in a narrow window. Sidebar, sheet and ambient card sizes grow with the text. On the iPad, layouts must also adapt to Split View and Stage Manager (Stage 9).
+- **VoiceOver.** Every control has a label, a value where it has one, a sensible reading order and grouping. Charts get a spoken summary. The floating ambient card must be announced without taking the keyboard from the app in use.
+- **Keyboard.** Every action is reachable without a mouse, with a visible focus ring.
+- **Contrast and motion.** Every theme meets WCAG AA contrast (4.5:1 for text), tested. The app honours Increase Contrast, Reduce Transparency (the ambient card's material) and Reduce Motion.
+- **Colour is never the only signal.** On track and behind, correct and wrong options, and the review calendar's intensity each carry an icon, text or a pattern as well as colour.
+- **Targets.** Touch targets are at least 44 points on the iPad, and controls have names that Voice Control and Switch Control can use.
+- **Done when:** the whole app is usable at the largest text size in a narrow window, a VoiceOver pass covers every screen, and the contrast test passes for every theme.
+
 ---
 
 ## 7. Cross-cutting definition of done (every stage)

@@ -1,0 +1,140 @@
+public import Foundation
+public import Observation
+public import SwiftUI
+
+extension EnvironmentValues {
+    /// How much to scale text and the sizes that depend on it, from the user's text size. 1 is standard.
+    @Entry var textScale: CGFloat = 1
+}
+
+/// The user's choices about how the app looks, remembered between launches. Kept on this device.
+@MainActor
+@Observable
+public final class AppearanceModel {
+    public var textSize: TextSize {
+        didSet { defaults.set(textSize.rawValue, forKey: Self.textSizeKey) }
+    }
+
+    private static let textSizeKey = "appearance.textSize"
+    private let defaults: UserDefaults
+
+    public init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        textSize = defaults.object(forKey: Self.textSizeKey).flatMap { $0 as? Int }.flatMap(TextSize.init) ?? .standard
+    }
+
+    public var canGrow: Bool { textSize != TextSize.allCases.last }
+    public var canShrink: Bool { textSize != TextSize.allCases.first }
+
+    public func grow() {
+        if let bigger = TextSize(rawValue: textSize.rawValue + 1) { textSize = bigger }
+    }
+
+    public func shrink() {
+        if let smaller = TextSize(rawValue: textSize.rawValue - 1) { textSize = smaller }
+    }
+}
+
+extension View {
+    /// Shows this view, and everything in it, at the user's chosen text size.
+    public func textSized(by appearance: AppearanceModel) -> some View {
+        modifier(TextSizing(textSize: appearance.textSize))
+    }
+}
+
+private struct TextSizing: ViewModifier {
+    let textSize: TextSize
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.textScale, textSize.scale)
+            .dynamicTypeSize(textSize.dynamicTypeSize)
+            .controlSize(textSize.controlSize)
+            #if os(macOS)
+                .font(.system(size: ScaledFont.macOSSize(for: .body) * textSize.scale))
+                .buttonStyle(ScaledButtonStyle())
+            #endif
+    }
+}
+
+/// Text in one of the standard styles, at the user's text size. The Mac has no Dynamic Type, so there the size is
+/// worked out here; on the iPad the system scales the style.
+private struct ScaledFont: ViewModifier {
+    let style: Font.TextStyle
+    let weight: Font.Weight?
+    @Environment(\.textScale) private var scale
+
+    func body(content: Content) -> some View {
+        #if os(macOS)
+            content.font(
+                .system(size: Self.macOSSize(for: style) * scale, weight: weight ?? Self.macOSWeight(for: style)))
+        #else
+            content.font(.system(style, weight: weight))
+        #endif
+    }
+
+    /// The point sizes macOS gives each text style.
+    static func macOSSize(for style: Font.TextStyle) -> CGFloat {
+        switch style {
+        case .largeTitle: 26
+        case .title: 22
+        case .title2: 17
+        case .title3: 15
+        case .headline, .body: 13
+        case .callout: 12
+        case .subheadline: 11
+        default: 10
+        }
+    }
+
+    private static func macOSWeight(for style: Font.TextStyle) -> Font.Weight {
+        style == .headline ? .bold : .regular
+    }
+}
+
+#if os(macOS)
+    /// The Mac's standard buttons, with their label at the user's text size. A button ignores the font set around it,
+    /// so the label's font is set here.
+    private struct ScaledButtonStyle: PrimitiveButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            Button(role: configuration.role, action: configuration.trigger) {
+                configuration.label.scaledFont(.body)
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+#endif
+
+extension View {
+    /// Like `.font(style)`, but follows the user's text size on the Mac as well.
+    func scaledFont(_ style: Font.TextStyle, weight: Font.Weight? = nil) -> some View {
+        modifier(ScaledFont(style: style, weight: weight))
+    }
+
+    /// A width limit or window size that grows with the text size, so more text still fits.
+    func scaledFrame(
+        minWidth: CGFloat? = nil, idealWidth: CGFloat? = nil, maxWidth: CGFloat? = nil, minHeight: CGFloat? = nil,
+        idealHeight: CGFloat? = nil
+    ) -> some View {
+        modifier(
+            ScaledFrame(
+                minWidth: minWidth, idealWidth: idealWidth, maxWidth: maxWidth, minHeight: minHeight,
+                idealHeight: idealHeight))
+    }
+}
+
+private struct ScaledFrame: ViewModifier {
+    let minWidth: CGFloat?
+    let idealWidth: CGFloat?
+    let maxWidth: CGFloat?
+    let minHeight: CGFloat?
+    let idealHeight: CGFloat?
+    @Environment(\.textScale) private var scale
+
+    func body(content: Content) -> some View {
+        content.frame(
+            minWidth: minWidth.map { $0 * scale }, idealWidth: idealWidth.map { $0 * scale },
+            maxWidth: maxWidth.map { $0 * scale }, minHeight: minHeight.map { $0 * scale },
+            idealHeight: idealHeight.map { $0 * scale })
+    }
+}

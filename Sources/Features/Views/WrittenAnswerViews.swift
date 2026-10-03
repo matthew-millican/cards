@@ -10,7 +10,7 @@ struct WrittenQuestionView: View {
     var body: some View {
         QuestionFrame(model: model, question: question) {
             MathTextEditor(title: "Your answer", text: $text, prompt: "Type your answer", minHeight: 110)
-            HStack {
+            FittingStack {
                 Button("Submit Answer") { Task { await model.submitAnswer(text) } }
                     .keyboardShortcut(.return, modifiers: .command)
                     .buttonStyle(.borderedProminent)
@@ -60,8 +60,8 @@ struct ReviewView: View {
         let rating = Rating(score: grade.score)
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
-                Text("\(Int((grade.score * 100).rounded()))%").font(.title.bold().monospacedDigit())
-                Text(rating.verdict).font(.headline).foregroundStyle(.secondary)
+                Text("\(Int((grade.score * 100).rounded()))%").scaledFont(.title, weight: .bold).monospacedDigit()
+                Text(rating.verdict).scaledFont(.headline).foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("gradeScore")
@@ -69,7 +69,7 @@ struct ReviewView: View {
             PointList(title: "You covered", points: grade.matchedPoints, systemImage: "checkmark.circle", color: .green)
             PointList(title: "You missed", points: grade.missingPoints, systemImage: "xmark.circle", color: .orange)
             AnswerKey(question: question)
-            HStack {
+            FittingStack {
                 ContinueButton { Task { await model.accept() } }
                 if rating >= .good {
                     Button("I got this wrong") { Task { await model.override(knewIt: false) } }
@@ -88,8 +88,8 @@ struct ReviewView: View {
                 .foregroundStyle(.orange)
                 .accessibilityIdentifier("gradingProblem")
             AnswerKey(question: question)
-            Text("How did you do?").font(.headline)
-            HStack {
+            Text("How did you do?").scaledFont(.headline)
+            FittingStack {
                 Button("I got it") { Task { await model.selfGrade(.good) } }
                     .accessibilityIdentifier("selfGradeGood")
                 Button("Partly") { Task { await model.selfGrade(.hard) } }
@@ -126,7 +126,7 @@ private struct PointList: View {
     var body: some View {
         if !points.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.subheadline).foregroundStyle(.secondary)
+                Text(title).scaledFont(.subheadline).foregroundStyle(.secondary)
                 ForEach(points, id: \.self) { point in
                     Label {
                         RichText(point, size: 15)

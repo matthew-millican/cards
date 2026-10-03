@@ -18,9 +18,9 @@ struct MathTextEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.subheadline).foregroundStyle(.secondary)
+            Text(title).scaledFont(.subheadline).foregroundStyle(.secondary)
             TextEditor(text: $text)
-                .font(.body)
+                .scaledFont(.body)
                 .frame(minHeight: minHeight)
                 .scrollContentBackground(.hidden)
                 .overlay(alignment: .topLeading) {
@@ -38,7 +38,7 @@ struct MathTextEditor: View {
                 .accessibilityIdentifier("editor-\(title)")
             if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Preview").font(.caption).foregroundStyle(.tertiary)
+                    Text("Preview").scaledFont(.caption).foregroundStyle(.tertiary)
                     RichText(text)
                 }
                 .padding(8)
@@ -52,7 +52,7 @@ struct MathTextEditor: View {
 struct FormattingHelp: View {
     var body: some View {
         Text("Use $…$ for inline maths and $$…$$ for display maths. **bold**, *italic* and `code` also work.")
-            .font(.caption)
+            .scaledFont(.caption)
             .foregroundStyle(.secondary)
     }
 }
@@ -66,7 +66,7 @@ struct IssueList: View {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(messages, id: \.self) { message in
                     Label(message, systemImage: "exclamationmark.triangle.fill")
-                        .font(.callout)
+                        .scaledFont(.callout)
                         .foregroundStyle(color)
                 }
             }
