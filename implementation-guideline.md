@@ -2,7 +2,7 @@
 
 **Targets:** macOS (Matthew's laptop) and iPadOS (partner's iPad)
 **Stack:** Swift 6, SwiftUI multiplatform, SwiftData, Xcode
-**Decisions made:** native SwiftUI · local-only data (no sync, no deck sharing) · direct-to-LLM with per-user API key in Keychain · Sonnet-tier model for grading (default `claude-sonnet-5-5`, configurable) · ambient mode = floating panel/notifications on Mac, interactive notifications on iPad · Markdown + LaTeX in cards · single-correct MC only · optional exam target dates per deck · ambient answers are lighter evidence
+**Decisions made:** native SwiftUI · local-only data (no sync, no deck sharing) · direct-to-LLM with per-user API key in Keychain · cheapest model for grading (default `claude-haiku-4-5`, configurable) with an in-app monthly spend cap · ambient mode = floating panel/notifications on Mac, interactive notifications on iPad · Markdown + LaTeX in cards · single-correct MC only · optional exam target dates per deck · ambient answers are lighter evidence
 
 ---
 
@@ -185,11 +185,12 @@ Each stage ends in a **runnable, usable app on both Mac and iPad**, with green C
 ### Stage 3 — Free-text cards and LLM grading
 **Goal:** free-text cards are studyable and graded.
 - `Grading` module: `AnswerGrader` protocol, `AnthropicGrader` implementation using the Messages API over `URLSession` (streaming not needed), and a `FakeGrader` for tests.
-- Settings: API key entry (Keychain, masked, "test connection"), model selection (default `claude-sonnet-5-5`, and configurable).
+- Settings: API key entry (Keychain, masked, "test connection"), model selection (default `claude-haiku-4-5`, the cheapest current model at $1 / $5 per million input / output tokens; configurable, e.g. `claude-sonnet-5-5` at $2 / $10), and the monthly spend cap. The app calls the Messages API over HTTPS with `URLSession`, since Swift has no official SDK. Haiku 4.5 takes no `effort` parameter and thinking stays off.
 - Structured output: the model must return JSON `{score: 0…1, verdict, matchedPoints[], missingPoints[], feedback}`, validated against a schema, with a retry or fallback on a malformed response. A versioned prompt (`gradingPromptVersion` stored in each event). The prompt includes the card prompt, reference answer, grading notes, and the deck's learning outcomes for context. The prompt is maths-aware (accepts equivalent forms and notation, and judges reasoning rather than exact wording). It treats the user's answer as **untrusted data** (prompt-injection defence: delimiters plus an instruction that the answer is never a command).
 - **I don't know** on free-text cards skips grading entirely: no LLM call, reveal reference answer and explanation, log `dontKnow` as incorrect (§4.2). Also available while a grading request is slow or has failed, so the user is never stuck. *(Stretch: on-demand "Explain this" LLM button for cards that have no written explanation.)*
 - UX: answer box → grading spinner → score, feedback, missing points, **override buttons**. Handles offline, timeout, rate limit, invalid key, each with a clear message and a **self-grade fallback** so a session is never blocked.
-- Cost/safety: per-day call cap setting, retries with backoff, request timeouts, and no card content logged.
+- **Spend cap (decided):** every response reports its token usage; the app converts it to dollars with the model's price, keeps a running total for the calendar month in the local database, and shows it in Settings. The cap defaults to **$5 a month** and is editable. At 80% the user is warned; at 100% grading stops and cards fall back to self-grading, so studying never stops. The in-app cap is a convenience, not a guarantee (it is per device and local), so the **real limit is a spend limit set in the Anthropic Console** on a workspace and key used only by this app, which the Settings screen explains.
+- Cost/safety: retries with backoff, request timeouts, and no card content logged.
 - Free-text mapping to FSRS rating (§4.2). Session mode now mixes both types.
 - **Done when:** a mixed deck can be studied end to end, grading failures degrade gracefully, and grader tests run entirely against mocks and recorded fixtures.
 
@@ -264,7 +265,9 @@ Each stage ends in a **runnable, usable app on both Mac and iPad**, with green C
 - Multiple choice: **single correct answer** only.
 - Exam target dates: **yes, optional** per deck (§4.3a).
 - Deck sharing: **none**. Export/import is for personal backup only.
-- Grading model: **Sonnet-tier** (`claude-sonnet-5-5` default, configurable in Settings).
+- Grading model: **the cheapest model**, `claude-haiku-4-5`, configurable in Settings. A grading call is roughly 1,000 input and 200 output tokens, about $0.002, so 100 graded answers a day is around $6 a month. The gap to Sonnet 5.5 is only 2x, so it can be switched on if Haiku grades technical answers poorly.
+- API key storage: **the Keychain**, per user and per device, never synced.
+- Spend cap: **in-app monthly cap, $5 by default**, plus a spend limit in the Anthropic Console (Stage 3).
 - Ambient evidence: **lighter** (§4.2).
 - **"I don't know" on every card:** scored as incorrect (*Again*), logged as its own `dontKnow` outcome, immediately reveals the answer and explanation, and skips the LLM for free-text cards (§4.2, §4.4).
 
