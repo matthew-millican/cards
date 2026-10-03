@@ -37,4 +37,6 @@ public protocol ReviewRepository: Sendable {
     func memoryStates() async throws -> [UUID: MemoryState]
     /// A deck's review history, oldest first.
     func events(deckID: UUID) async throws -> [ReviewEvent]
+    /// Adds previously recorded history, such as from a backup, without recomputing anything.
+    func restore(events: [ReviewEvent], states: [UUID: MemoryState]) async throws
 }

@@ -9,6 +9,8 @@ struct DeckLibraryView: View {
     let onNewDeck: () -> Void
     let onEditDeck: (Deck) -> Void
     let onShowDeleted: () -> Void
+    let onExport: (_ includingHistory: Bool) -> Void
+    let onImport: () -> Void
 
     @State private var deckPendingDelete: Deck?
 
@@ -40,6 +42,10 @@ struct DeckLibraryView: View {
             ToolbarItem {
                 Menu {
                     Button("Recently Deleted (\(model.deletedCount))", action: onShowDeleted)
+                    Divider()
+                    Button("Export Library…") { onExport(false) }
+                    Button("Export Library with Review History…") { onExport(true) }
+                    Button("Import Library…", action: onImport)
                 } label: {
                     Label("More", systemImage: "ellipsis.circle")
                 }

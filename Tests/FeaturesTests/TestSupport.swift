@@ -35,6 +35,7 @@ actor FailingReviewRepository: ReviewRepository {
     func record(_ event: ReviewEvent, state: MemoryState) async throws { throw AppError.storage("boom") }
     func memoryStates() async throws -> [UUID: MemoryState] { [:] }
     func events(deckID: UUID) async throws -> [ReviewEvent] { [] }
+    func restore(events: [ReviewEvent], states: [UUID: MemoryState]) async throws { throw AppError.storage("boom") }
 }
 
 @MainActor

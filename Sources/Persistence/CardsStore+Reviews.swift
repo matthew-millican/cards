@@ -29,6 +29,17 @@ extension CardsStore: ReviewRepository {
         }
     }
 
+    public func restore(events: [ReviewEvent], states: [UUID: MemoryState]) async throws {
+        try run {
+            for event in events { modelContext.insert(ReviewEventRecord(event)) }
+            for (cardID, state) in states {
+                let record = try memoryStateRecord(cardID: cardID) ?? insert(MemoryStateRecord(cardID: cardID))
+                record.update(from: state)
+            }
+            try modelContext.save()
+        }
+    }
+
     /// Deletes the scheduling state and review history of cards that are being removed.
     func removeReviewData(cardIDs: [UUID]) throws {
         try modelContext.delete(model: ReviewEventRecord.self, where: #Predicate { cardIDs.contains($0.cardID) })

@@ -96,6 +96,11 @@ public actor InMemoryStore: DeckRepository, CardRepository, ReviewRepository {
         eventStore.filter { $0.deckID == deckID }.sorted { $0.reviewedAt < $1.reviewedAt }
     }
 
+    public func restore(events: [ReviewEvent], states: [UUID: MemoryState]) async throws {
+        eventStore += events
+        stateStore.merge(states) { _, restored in restored }
+    }
+
     // MARK: Helpers
 
     private func update(_ id: UUID, _ change: (inout Deck) -> Void) throws {

@@ -23,11 +23,13 @@ public struct RootView: View {
     @State private var selection: UUID?
     @State private var sheet: Sheet?
     @State private var modes = ModeController()
+    @State private var backup: BackupViewModel
 
     public init(environment: AppEnvironment) {
         self.environment = environment
         let tracker = ChangeTracker()
         _changes = State(initialValue: tracker)
+        _backup = State(initialValue: BackupViewModel(environment: environment, changes: tracker))
         _library = State(
             initialValue: DeckLibraryViewModel(decks: environment.decks, changes: tracker, clock: environment.clock))
     }
@@ -40,7 +42,9 @@ public struct RootView: View {
                 now: environment.clock.now,
                 onNewDeck: { sheet = .newDeck },
                 onEditDeck: { sheet = .editDeck($0) },
-                onShowDeleted: { sheet = .recentlyDeleted }
+                onShowDeleted: { sheet = .recentlyDeleted },
+                onExport: { includingHistory in Task { await backup.export(includingHistory: includingHistory) } },
+                onImport: { backup.isImporting = true }
             )
             .safeAreaInset(edge: .bottom, spacing: 0) { modeBar }
             .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 420)
@@ -63,6 +67,19 @@ public struct RootView: View {
         .task(id: changes.revision) {
             await library.load()
             if let selection, !library.rows.contains(where: { $0.id == selection }) { self.selection = nil }
+        }
+        .fileExporter(
+            isPresented: $backup.isExporting, document: backup.document, contentType: .json,
+            defaultFilename: "Cards backup"
+        ) { _ in }
+        .fileImporter(isPresented: $backup.isImporting, allowedContentTypes: [.json]) { picked in
+            Task { await backup.restore(from: picked) }
+        }
+        .errorAlert($backup.errorMessage)
+        .alert("Import complete", isPresented: $backup.notice.isPresent()) {
+            Button("OK") {}
+        } message: {
+            Text(backup.notice ?? "")
         }
         .onChange(of: selection) { _, newSelection in
             if newSelection != nil { modes.select(.off) }
