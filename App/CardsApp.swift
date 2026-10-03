@@ -22,11 +22,16 @@ struct CardsApp: App {
         #endif
     }
 
-    /// With `-DemoData` (see `make demo`), fills the throwaway database with sample decks.
+    /// Debug builds only: `-DemoData` fills a throwaway database with sample decks, `-SeedDemoData` adds them to the
+    /// real library, and `-RemoveDemoData` takes them out again (see the Makefile).
     private func seedDemoData(_ app: AppParts) async {
         #if DEBUG
-            guard ProcessInfo.processInfo.arguments.contains("-DemoData") else { return }
-            try? await DemoData.seed(into: app.environment, now: Date())
+            let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("-RemoveDemoData") {
+                try? await DemoData.remove(from: app.environment)
+            } else if arguments.contains("-DemoData") || arguments.contains("-SeedDemoData") {
+                try? await DemoData.seed(into: app.environment, now: Date())
+            }
             app.changes.didChange()
         #endif
     }

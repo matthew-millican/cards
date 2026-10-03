@@ -4,7 +4,8 @@
     import Foundation
     import Scheduling
 
-    /// Sample decks with weeks of study history, for looking at the app without real data. Start it with `make demo`.
+    /// Sample decks with weeks of study history, for looking at the app without real data. Every sample deck has the
+    /// tag `demoTag`, which is how they are found again to be removed. See `make demo`, `make seed` and `make unseed`.
     enum DemoData {
         private struct Question {
             let prompt: String
@@ -25,6 +26,7 @@
             let accuracy: Double
         }
 
+        private static let demoTag = "demo"
         private static let historyDays = 45
         private static let newCardsPerDay = 3
         private static let skippedDayChance = 0.2
@@ -78,15 +80,24 @@
                 explanation: "Count on from \(first).")
         }
 
+        /// Permanently deletes the sample decks, with their cards and history, and nothing else.
+        static func remove(from environment: AppEnvironment) async throws {
+            for deck in try await environment.decks.decks() where deck.tags.contains(demoTag) {
+                try await environment.decks.purge(id: deck.id)
+            }
+        }
+
         /// Saves the sample decks and replays their study history, so progress, charts and exam dates have data.
+        /// Does nothing if the sample decks are already there.
         static func seed(into environment: AppEnvironment, now: Date) async throws {
+            guard try await environment.decks.decks().allSatisfy({ !$0.tags.contains(demoTag) }) else { return }
             var random = SeededGenerator(state: 2026)
             for template in templates {
                 let created = now.addingTimeInterval(-Double(historyDays + 1) * 86_400)
                 let outcomes = template.outcomes.map { LearningOutcome(text: $0) }
                 let examDate = template.examInDays.map { now.addingTimeInterval(Double($0) * 86_400) }
                 let deck = Deck(
-                    title: template.title, tags: template.tags, outcomes: outcomes, examDate: examDate,
+                    title: template.title, tags: template.tags + [demoTag], outcomes: outcomes, examDate: examDate,
                     createdAt: created)
                 try await environment.decks.save(deck)
 

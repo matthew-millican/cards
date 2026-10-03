@@ -114,7 +114,7 @@ struct ExamPlanTests {
         let outlook = try #require(
             ExamOutlook.evaluate(deck: deck, cards: [card], states: [card.id: state], now: now, calendar: utc))
         let recall = try #require(outlook.predictedRecall)
-        #expect(recall > 0.85 && recall <= 1)
+        #expect(recall > 0.85 && recall < 1)
         #expect(outlook.notStarted == 0)
     }
 }

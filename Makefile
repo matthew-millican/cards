@@ -1,4 +1,4 @@
-.PHONY: project build build-app run demo test ui-test lint format check
+.PHONY: project build build-app run demo seed unseed test ui-test lint format check
 
 # The Xcode project is generated from project.yml (brew install xcodegen).
 project:
@@ -17,6 +17,25 @@ APP = $$(xcodebuild -project Cards.xcodeproj -scheme Cards -destination 'platfor
 # Builds the Mac app and opens it, without needing Xcode's Run button.
 run: build-app
 	open "$(APP)"
+
+LIBRARY = $$HOME/Library/Containers/com.mdm.Cards/Data/Library/Application\ Support
+
+# Quit Cards before these two, so only one copy has the library open.
+define require_quit
+	@if pgrep -x Cards >/dev/null; then echo "Quit Cards first."; exit 1; fi
+endef
+
+# Adds the sample decks to your real library, after copying the library to ~/Cards-library-backups.
+seed: build-app
+	$(require_quit)
+	backup="$$HOME/Cards-library-backups/$$(date +%Y%m%d-%H%M%S)"; mkdir -p "$$backup" \
+		&& cp $(LIBRARY)/default.store* "$$backup" && echo "Library backed up to $$backup"
+	open "$(APP)" --args -SeedDemoData
+
+# Removes the sample decks from your real library. Your own decks are not touched.
+unseed: build-app
+	$(require_quit)
+	open "$(APP)" --args -RemoveDemoData
 
 # Opens a separate copy filled with sample decks and study history. Nothing is saved, and your real library is untouched.
 demo: build-app

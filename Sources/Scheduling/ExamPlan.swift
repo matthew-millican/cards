@@ -62,8 +62,8 @@ public struct ExamOutlook: Equatable, Sendable {
     public let daysRemaining: Int
     public let notStarted: Int
     public let newCardsPerDay: Int
-    /// The average chance of recalling the cards already started on exam day, if every review is done on the day it
-    /// falls due and answered well. Nil when no card has been started.
+    /// The average chance of recalling the cards already started on exam day, if every review before then is done on
+    /// the day it falls due and answered well. Nil when no card has been started.
     public let predictedRecall: Double?
 
     public var isOnTrack: Bool {
@@ -83,7 +83,7 @@ public struct ExamOutlook: Equatable, Sendable {
 
         func recallOnExamDay(_ start: MemoryState) -> Double {
             var state = start
-            while calendar.startOfDay(for: state.dueAt) <= examDay {
+            while calendar.startOfDay(for: state.dueAt) < examDay {
                 state = fsrs.review(
                     state, rating: .good, at: max(state.dueAt, now), examDate: examDate, calendar: calendar)
             }
