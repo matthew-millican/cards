@@ -36,7 +36,34 @@ actor FailingReviewRepository: ReviewRepository {
     func record(_ event: ReviewEvent, state: MemoryState) async throws { throw AppError.storage("boom") }
     func memoryStates() async throws -> [UUID: MemoryState] { [:] }
     func events(deckID: UUID) async throws -> [ReviewEvent] { [] }
+    func resetSchedule(cardID: UUID) async throws { throw AppError.storage("boom") }
     func restore(events: [ReviewEvent], states: [UUID: MemoryState]) async throws { throw AppError.storage("boom") }
+}
+
+/// An improver that gives a scripted result and remembers what it was asked.
+actor FakeImprover: CardImprover {
+    private var result: Result<CardRewrite?, AppError>
+    private(set) var requests: [RewriteRequest] = []
+
+    /// A nil result means: reword the card by adding "Better: " to its question.
+    init(result: Result<CardRewrite?, AppError> = .success(nil)) {
+        self.result = result
+    }
+
+    func respond(with result: Result<CardRewrite?, AppError>) { self.result = result }
+
+    func suggestRewrite(for request: RewriteRequest) async throws -> CardRewrite {
+        requests.append(request)
+        if let rewrite = try result.get() { return rewrite }
+        var card = request.card
+        switch card.content {
+        case .multipleChoice(let prompt, let options, let correct):
+            card.content = .multipleChoice(prompt: "Better: " + prompt, options: options, correctOptionID: correct)
+        case .freeText(let prompt, let reference, let notes):
+            card.content = .freeText(prompt: "Better: " + prompt, referenceAnswer: reference, gradingNotes: notes)
+        }
+        return CardRewrite(card: card, rationale: "Clearer.", changesMeaning: false, model: "fake", promptVersion: 1)
+    }
 }
 
 /// A grader that gives a scripted result and remembers what it was asked.
@@ -114,6 +141,7 @@ struct GatedReviewRepository: ReviewRepository {
 
     func memoryStates() async throws -> [UUID: MemoryState] { try await store.memoryStates() }
     func events(deckID: UUID) async throws -> [ReviewEvent] { try await store.events(deckID: deckID) }
+    func resetSchedule(cardID: UUID) async throws { try await store.resetSchedule(cardID: cardID) }
     func restore(events: [ReviewEvent], states: [UUID: MemoryState]) async throws {
         try await store.restore(events: events, states: states)
     }
@@ -146,6 +174,7 @@ struct Harness {
     }
 
     let grader = FakeGrader()
+    let improver = FakeImprover()
     let keys = InMemoryKeyStore()
     /// Settings storage that starts empty and is not shared with other tests or the real app.
     static func freshDefaults() -> UserDefaults {
@@ -167,10 +196,12 @@ struct Harness {
     }
 
     func environment(
-        reviews: (any ReviewRepository)? = nil, grader: (any AnswerGrader)? = nil
+        reviews: (any ReviewRepository)? = nil, grader: (any AnswerGrader)? = nil,
+        improver: (any CardImprover)? = nil
     ) -> AppEnvironment {
         AppEnvironment(
-            decks: store, cards: store, reviews: reviews ?? store, grader: grader ?? self.grader, apiKeys: keys,
+            decks: store, cards: store, reviews: reviews ?? store, grader: grader ?? self.grader,
+            improver: improver ?? self.improver, apiKeys: keys,
             gradingSettings: gradingSettings, clock: clock)
     }
 
@@ -204,7 +235,9 @@ extension Harness {
     /// A deck with one card that has been answered wrongly five times in a row, so it needs attention.
     func deckWithProblemCard(_ title: String = "Hard") async throws -> (deck: Deck, card: Card) {
         let deck = self.deck(title)
-        let card = mcCard(deckID: deck.id, prompt: "Hard one?")
+        var card = mcCard(deckID: deck.id, prompt: "Hard one?")
+        card.createdAt = clock.now.addingTimeInterval(-30 * 86_400)
+        card.updatedAt = card.createdAt
         try await store.save(deck)
         try await store.save(card)
         for daysAgo in [5.0, 4, 3, 2, 1] { try await recordReview(card, .incorrect, daysAgo: daysAgo) }

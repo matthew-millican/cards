@@ -52,6 +52,7 @@ struct NeedsAttentionRow: View {
 struct CardHealthDetailView: View {
     @State private var model: CardHealthViewModel
     @State private var isEditing = false
+    @State private var isRewriting = false
     @Environment(\.dismiss) private var dismiss
 
     private let environment: AppEnvironment
@@ -76,6 +77,7 @@ struct CardHealthDetailView: View {
                 evidence
                 Section("Suggestion") { Text(model.health.adviceText) }
                 Section {
+                    Button("Suggest a Rewrite…") { isRewriting = true }
                     Button("Edit Card…") { isEditing = true }
                     Button("Suspend Card") { Task { await model.suspend() } }
                     Button("Dismiss") { model.dismiss() }
@@ -87,6 +89,11 @@ struct CardHealthDetailView: View {
             .navigationTitle("Needs attention")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .onChange(of: model.isHandled) { _, handled in if handled { dismiss() } }
+            .sheet(isPresented: $isRewriting) {
+                CardRewriteView(
+                    health: model.health, deck: model.deck, environment: environment, changes: changes,
+                    onApplied: { dismiss() })
+            }
             .sheet(isPresented: $isEditing) {
                 CardEditorView(deck: model.deck, card: model.health.card, environment: environment, changes: changes)
             }

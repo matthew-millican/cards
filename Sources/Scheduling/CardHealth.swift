@@ -55,14 +55,18 @@ public struct CardHealth: Identifiable, Equatable, Sendable {
     public let advice: Advice
     public var id: UUID { card.id }
 
-    /// The cards that need attention, the worst first. `events` are reviews oldest first. Suspended cards and cards
-    /// never reviewed are left out.
+    /// The cards that need attention, the worst first. `events` are reviews oldest first. Only reviews since a card
+    /// was last edited count, so a reworded card is judged on how it does afterwards. Suspended cards and cards not
+    /// reviewed since their last edit are left out.
     public static func flagged(
         cards: [Card], events: [ReviewEvent], thresholds: CardHealthThresholds = CardHealthThresholds()
     ) -> [CardHealth] {
         let eventsByCard = Dictionary(grouping: events, by: \.cardID)
         return cards.filter { !$0.suspended }
-            .compactMap { card in eventsByCard[card.id].flatMap { evaluate(card, reviews: $0, thresholds) } }
+            .compactMap { card in
+                let reviews = (eventsByCard[card.id] ?? []).filter { $0.reviewedAt >= card.updatedAt }
+                return reviews.isEmpty ? nil : evaluate(card, reviews: reviews, thresholds)
+            }
             .sorted { ($0.accuracy, -$0.lapses) < ($1.accuracy, -$1.lapses) }
     }
 

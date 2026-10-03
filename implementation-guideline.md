@@ -228,6 +228,7 @@ Ambient on the iPad is now part of **Stage 9**, after the Mac app is complete.
 - "Suggest rewrite" via LLM (new `CardImprover` protocol, versioned prompt, structured output), with a diff-style accept/reject flow. Nothing is changed without confirmation.
 - Optional: "suggest additional cards for an under-covered outcome".
 - **Done when:** repeatedly failing a card raises the flag, the rewrite flow works, and accepted rewrites reset or retain memory state per an explicit choice (edit-wording keeps history, meaning-change resets it).
+- **Status: built (2026-10-03), see ADR-007.** Problem cards are flagged (leech, often wrong, trap option, repeated mistake) with their evidence and different advice for "mostly wrong" and "mostly I don't know". They are listed on each deck's screen and in More > Needs Attention. A card opens to Suggest a Rewrite, Edit, Suspend or Dismiss. A rewrite is shown against the current card, and the user chooses to keep the progress or start over, with the AI's view of whether the meaning changed as the default. Cards are judged only on reviews since they were last edited. "Suggest additional cards for an under-covered outcome" is not built. The rewrite has been tested against a scripted network, not the live API.
 
 ### Stage 8 — Hardening and release readiness (final app)
 **Goal:** a finished app you trust with your degree.

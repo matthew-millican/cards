@@ -38,6 +38,9 @@ public protocol ReviewRepository: Sendable {
     func memoryStates() async throws -> [UUID: MemoryState]
     /// A deck's review history, oldest first.
     func events(deckID: UUID) async throws -> [ReviewEvent]
+    /// Forgets a card's schedule, so it is studied as a new card again. Its review history is kept.
+    /// Throws `AppError.notFound` if the card does not exist.
+    func resetSchedule(cardID: UUID) async throws
     /// Adds previously recorded history, such as from a backup, without recomputing anything.
     func restore(events: [ReviewEvent], states: [UUID: MemoryState]) async throws
 }

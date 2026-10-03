@@ -89,10 +89,12 @@ private enum Startup {
             let keys: any APIKeyStore = isUITest ? InMemoryKeyStore() : KeychainKeyStore()
             let settings = GradingSettings()
             let grader: any AnswerGrader = isUITest ? UITestGrader() : AnthropicGrader(keys: keys, settings: settings)
+            let improver: any CardImprover =
+                isUITest ? UITestImprover() : AnthropicCardImprover(keys: keys, settings: settings)
             return .ready(
                 AppParts(
                     environment: AppEnvironment(
-                        decks: store, cards: store, reviews: store, grader: grader, apiKeys: keys,
+                        decks: store, cards: store, reviews: store, grader: grader, improver: improver, apiKeys: keys,
                         gradingSettings: settings)))
         } catch {
             return .failed("The database could not be opened (\(String(describing: type(of: error)))).")

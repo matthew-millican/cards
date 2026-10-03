@@ -98,6 +98,11 @@ public actor InMemoryStore: DeckRepository, CardRepository, ReviewRepository {
         eventStore.filter { $0.deckID == deckID }.sorted { $0.reviewedAt < $1.reviewedAt }
     }
 
+    public func resetSchedule(cardID: UUID) async throws {
+        guard cardStore[cardID] != nil else { throw AppError.notFound }
+        stateStore[cardID] = nil
+    }
+
     public func restore(events: [ReviewEvent], states: [UUID: MemoryState]) async throws {
         eventStore += events
         stateStore.merge(states) { _, restored in restored }

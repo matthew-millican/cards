@@ -34,6 +34,14 @@ extension CardsStore: ReviewRepository {
         }
     }
 
+    public func resetSchedule(cardID: UUID) async throws {
+        try run {
+            guard try cardRecord(id: cardID) != nil else { throw AppError.notFound }
+            if let record = try memoryStateRecord(cardID: cardID) { modelContext.delete(record) }
+            try modelContext.save()
+        }
+    }
+
     public func restore(events: [ReviewEvent], states: [UUID: MemoryState]) async throws {
         try run {
             for event in events { try insertRecords(for: event) }

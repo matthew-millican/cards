@@ -81,7 +81,7 @@ public protocol APIKeyStore: Sendable {
     func delete() throws
 }
 
-/// Why an answer could not be graded.
+/// Why a request to the AI, such as grading an answer or suggesting a rewrite, could not be completed.
 public enum GradingProblem: Error, Sendable, Equatable {
     case noAPIKey
     case invalidAPIKey
@@ -95,16 +95,17 @@ public enum GradingProblem: Error, Sendable, Equatable {
 
     public var message: String {
         switch self {
-        case .noAPIKey: "Add your Anthropic API key in Settings to have answers graded."
+        case .noAPIKey:
+            "Add your Anthropic API key in Settings to use the AI features, such as grading written answers."
         case .invalidAPIKey: "Your API key was not accepted. Check it in Settings."
         case .rateLimited: "Anthropic is limiting requests right now. Try again in a moment."
-        case .serviceUnavailable: "The grading service is busy. Try again in a moment."
+        case .serviceUnavailable: "The AI service is busy. Try again in a moment."
         case .offline: "You appear to be offline."
-        case .timedOut: "Grading took too long."
-        case .spendLimitReached: "You have reached this month's grading spend limit. You can raise it in Settings."
+        case .timedOut: "The request took too long."
+        case .spendLimitReached: "You have reached this month's AI spend limit. You can raise it in Settings."
         case .requestRejected:
             "Anthropic refused the request. Check your account's billing and credit, or try another model in Settings."
-        case .unusableResponse: "The grader's reply could not be understood."
+        case .unusableResponse: "The AI's reply could not be understood."
         }
     }
 }
