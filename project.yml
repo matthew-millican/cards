@@ -25,6 +25,8 @@ targets:
       - package: CardsKit
         product: Persistence
       - package: CardsKit
+        product: Scheduling
+      - package: CardsKit
         product: Features
     settings:
       base:

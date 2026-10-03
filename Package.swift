@@ -12,6 +12,7 @@ let package = Package(
     products: [
         .library(name: "Domain", targets: ["Domain"]),
         .library(name: "Persistence", targets: ["Persistence"]),
+        .library(name: "Scheduling", targets: ["Scheduling"]),
         .library(name: "Features", targets: ["Features"]),
     ],
     dependencies: [
@@ -21,6 +22,7 @@ let package = Package(
         // Pure Swift: models, rules, protocols. Depends on nothing.
         .target(name: "Domain", swiftSettings: strict),
         .target(name: "Persistence", dependencies: ["Domain"], swiftSettings: strict),
+        .target(name: "Scheduling", dependencies: ["Domain"], swiftSettings: strict),
         // SwiftUI screens, view models and rich-text rendering shared by the Mac and iPad apps.
         .target(
             name: "Features",
@@ -29,6 +31,7 @@ let package = Package(
 
         .testTarget(name: "DomainTests", dependencies: ["Domain"], swiftSettings: strict),
         .testTarget(name: "FeaturesTests", dependencies: ["Features", "Domain"], swiftSettings: strict),
+        .testTarget(name: "SchedulingTests", dependencies: ["Scheduling", "Domain"], swiftSettings: strict),
         .testTarget(name: "PersistenceTests", dependencies: ["Persistence", "Domain"], swiftSettings: strict),
     ]
 )
