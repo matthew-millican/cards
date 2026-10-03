@@ -10,11 +10,14 @@ struct DeckActivityView: View {
     /// A day with this many reviews is drawn at full strength in the calendar.
     private static let busyDay = 20.0
     private static let quietDayStrength = 0.25
+    private static let squareSize: CGFloat = 14
+    private static let squareGap: CGFloat = 2
+    private static let squareCorner: CGFloat = 3
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             Label(streakText, systemImage: "flame.fill").foregroundStyle(activity.streak > 0 ? .orange : .secondary)
-            chart("Reviews") { calendar }
+            chart("Reviews") { reviewCalendar }
             chart("Accuracy") { accuracy }
             chart("Coming up") { forecast }
         }
@@ -36,19 +39,24 @@ struct DeckActivityView: View {
         }
     }
 
-    /// One square per day, in weeks, darker the more was reviewed.
-    private var calendar: some View {
-        Chart(activity.history) { day in
-            RectangleMark(
-                x: .value("Week", day.date, unit: .weekOfYear), y: .value("Day", day.date, unit: .weekday)
-            )
-            .foregroundStyle(Color.accentColor.opacity(strength(of: day)))
-            .accessibilityLabel(day.date.formatted(date: .abbreviated, time: .omitted))
-            .accessibilityValue("\(day.reviews) reviews")
+    /// One square per day, a column per week, darker the more was reviewed.
+    private var reviewCalendar: some View {
+        let calendar = Calendar.current
+        // Empty squares before the first day, so the columns line up with real weeks.
+        let leadingDays = (calendar.component(.weekday, from: activity.history[0].date) - calendar.firstWeekday + 7) % 7
+        return LazyHGrid(
+            rows: Array(repeating: GridItem(.fixed(Self.squareSize), spacing: Self.squareGap), count: 7),
+            spacing: Self.squareGap
+        ) {
+            ForEach(0..<leadingDays, id: \.self) { _ in Color.clear }
+            ForEach(activity.history) { day in
+                RoundedRectangle(cornerRadius: Self.squareCorner)
+                    .fill(Color.accentColor.opacity(strength(of: day)))
+                    .accessibilityLabel(day.date.formatted(date: .abbreviated, time: .omitted))
+                    .accessibilityValue("\(day.reviews) reviews")
+            }
         }
-        .chartYScale(domain: .automatic(reversed: true))
-        .chartXAxis(.hidden)
-        .chartYAxis(.hidden)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func strength(of day: DeckActivity.Day) -> Double {
