@@ -40,6 +40,7 @@ public final class AmbientViewModel: ViewModel {
     private var lastShown: Date?
     private var shownAt = Date.distantPast
     private var states: [UUID: MemoryState] = [:]
+    private var examDates: [UUID: Date] = [:]
     /// Cards already shown since every card in scope last had a turn, so a card the user ignores is not repeated.
     private var alreadyShown: Set<UUID> = []
 
@@ -111,6 +112,7 @@ public final class AmbientViewModel: ViewModel {
         await attempt {
             var candidates: [Card] = []
             for deck in try await decks.decks() where deck.status == .active && config.scope.includes(deck) {
+                examDates[deck.id] = deck.examDate
                 candidates += try await cards.cards(deckID: deck.id).filter { $0.content.kind == .multipleChoice }
             }
             states = try await reviews.memoryStates()
@@ -153,7 +155,8 @@ public final class AmbientViewModel: ViewModel {
         let now = clock.now
         let seconds = now.timeIntervalSince(shownAt)
         let rating = outcome.rating(responseTime: seconds, mode: .ambient)
-        let state = fsrs.review(states[question.card.id], rating: rating, at: now)
+        let state = fsrs.review(
+            states[question.card.id], rating: rating, at: now, examDate: examDates[question.card.deckID])
         let event = ReviewEvent(
             cardID: question.card.id, deckID: question.card.deckID, reviewedAt: now, mode: .ambient, outcome: outcome,
             rating: rating, responseTime: seconds, selectedOptionID: chosen)

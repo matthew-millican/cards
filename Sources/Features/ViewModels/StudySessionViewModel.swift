@@ -99,6 +99,8 @@ public final class StudySessionViewModel: ErrorReporting {
     private var states: [UUID: MemoryState] = [:]
     private var outcomeTexts: [UUID: String] = [:]
     private var cardIDsInScope: Set<UUID> = []
+    private var scopedDecks: [Deck] = []
+    private var examDates: [UUID: Date] = [:]
     private var retried: Set<UUID> = []
     private var shownAt = Date.distantPast
     /// Seconds from the card appearing to a written answer being submitted (not including grading or reading).
@@ -127,7 +129,10 @@ public final class StudySessionViewModel: ErrorReporting {
             states = try await reviews.memoryStates()
             cardIDsInScope = Set(studyable.map(\.id))
             queue = StudyQueue.build(
-                cards: studyable, states: states, at: clock.now, limit: sessionSize, newCardLimit: newCardLimit,
+                cards: studyable, states: states, at: clock.now, limit: sessionSize,
+                newCardLimit: max(
+                    newCardLimit,
+                    ExamPlan.newCardsNeeded(decks: scopedDecks, cards: studyable, states: states, now: clock.now)),
                 fsrs: fsrs)
             results = Results()
             retried = []
@@ -205,6 +210,8 @@ public final class StudySessionViewModel: ErrorReporting {
 
     private func studyableCards() async throws -> [Card] {
         let inScope = try await activeDecks().filter(scope.includes)
+        scopedDecks = inScope
+        examDates = Dictionary(uniqueKeysWithValues: inScope.compactMap { deck in deck.examDate.map { (deck.id, $0) } })
         outcomeTexts = Dictionary(
             inScope.flatMap(\.outcomes).map { ($0.id, $0.text) }, uniquingKeysWith: { first, _ in first })
         var result: [Card] = []
@@ -270,7 +277,7 @@ public final class StudySessionViewModel: ErrorReporting {
         let card = question.card
         let now = clock.now
         let rating = rating ?? outcome.rating(responseTime: seconds)
-        let newState = fsrs.review(states[card.id], rating: rating, at: now)
+        let newState = fsrs.review(states[card.id], rating: rating, at: now, examDate: examDates[card.deckID])
         let event = ReviewEvent(
             cardID: card.id, deckID: card.deckID, reviewedAt: now, mode: .session, outcome: outcome, rating: rating,
             responseTime: seconds, selectedOptionID: chosen, freeText: writtenAnswer)

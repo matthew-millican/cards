@@ -174,4 +174,37 @@ struct DeckDetailViewModelTests {
         await detail.load()
         #expect(!detail.isSuggestingCompletion)
     }
+
+    @Test("a deck with an upcoming exam has an outlook, and one whose exam has passed asks what to do")
+    func exams() async throws {
+        let harness = Harness()
+        var deck = harness.deck("Exam")
+        deck.examDate = harness.clock.now.addingTimeInterval(10 * 86_400)
+        try await harness.store.save(deck)
+        let detail = model(harness, deck: deck)
+        await detail.load()
+        #expect(detail.examOutlook?.daysRemaining == 10)
+        #expect(!detail.examHasPassed)
+
+        harness.clock.advance(days: 20)
+        await detail.load()
+        #expect(detail.examOutlook == nil)
+        #expect(detail.examHasPassed)
+
+        await detail.setStatus(.completed)
+        await detail.load()
+        #expect(!detail.examHasPassed)
+    }
+
+    @Test("activity shows reviews done and the cards coming up")
+    func activity() async throws {
+        let harness = Harness()
+        let deck = try await learntDeck(harness)
+        let detail = model(harness, deck: deck)
+        await detail.load()
+        let activity = try #require(detail.activity)
+        #expect(activity.hasHistory)
+        #expect(activity.history.dropLast().last?.reviews == 3)
+        #expect(activity.streak == 1)
+    }
 }

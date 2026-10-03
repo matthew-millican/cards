@@ -49,7 +49,9 @@ public struct FSRS: Sendable {
 
     /// The card's state after being reviewed at `date`. `previous` is nil for a card's first review; an invalid
     /// one is treated the same way, so a damaged state cannot crash the scheduler.
-    public func review(_ previous: MemoryState?, rating: Rating, at date: Date) -> MemoryState {
+    public func review(
+        _ previous: MemoryState?, rating: Rating, at date: Date, maxIntervalDays: Int? = nil
+    ) -> MemoryState {
         let stability: Double
         let difficulty: Double
 
@@ -67,10 +69,22 @@ public struct FSRS: Sendable {
             difficulty = min(max(initialDifficulty(for: rating), 1), 10)
         }
 
-        let days = Double(interval(forStability: stability))
+        let days = Double(min(interval(forStability: stability), maxIntervalDays ?? Self.maxInterval))
         return MemoryState(
             stability: stability, difficulty: difficulty, lastReviewedAt: date,
             dueAt: date.addingTimeInterval(days * 86_400))
+    }
+
+    /// Like `review`, for a card in a deck with an exam on `examDate`: the next review is held back no more than a
+    /// share of the time left, and the target recall rises as the exam nears. Without an upcoming exam it is the same.
+    public func review(
+        _ previous: MemoryState?, rating: Rating, at date: Date, examDate: Date?, calendar: Calendar = .current
+    ) -> MemoryState {
+        guard let plan = ExamPlan(examDate: examDate, now: date, calendar: calendar) else {
+            return review(previous, rating: rating, at: date)
+        }
+        return FSRS(desiredRetention: plan.desiredRetention(base: desiredRetention))
+            .review(previous, rating: rating, at: date, maxIntervalDays: plan.maxIntervalDays)
     }
 
     // MARK: Formulas

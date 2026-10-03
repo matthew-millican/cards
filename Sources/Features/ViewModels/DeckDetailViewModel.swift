@@ -11,6 +11,12 @@ public final class DeckDetailViewModel: ViewModel {
     public private(set) var isMissing = false
     /// How well each outcome is known, and whether the deck looks learnt.
     public private(set) var progress: DeckProgress?
+    /// Whether the deck is on course for its exam. Nil without an upcoming exam date.
+    public private(set) var examOutlook: ExamOutlook?
+    /// The exam date has passed and the deck is still active, so it is time to complete it or set a new date.
+    public private(set) var examHasPassed = false
+    /// Study history and the reviews coming up.
+    public private(set) var activity: DeckActivity?
     /// True while the deck looks learnt, the user has not said "Not yet" since their last review, and it is active.
     public private(set) var isSuggestingCompletion = false
     public var errorMessage: String?
@@ -62,8 +68,11 @@ public final class DeckDetailViewModel: ViewModel {
 
     private func updateProgress(for deck: Deck) async throws {
         let events = try await reviews.events(deckID: deckID)
-        progress = DeckProgress.evaluate(
-            deck: deck, cards: cards, states: try await reviews.memoryStates(), events: events, now: clock.now)
+        let states = try await reviews.memoryStates()
+        progress = DeckProgress.evaluate(deck: deck, cards: cards, states: states, events: events, now: clock.now)
+        examOutlook = ExamOutlook.evaluate(deck: deck, cards: cards, states: states, now: clock.now)
+        examHasPassed = deck.status == .active && (deck.daysUntilExam(now: clock.now) ?? 0) < 0
+        activity = DeckActivity.evaluate(cards: cards, states: states, events: events, now: clock.now)
         let dismissedAt = suggestions.dismissedAt(deckID)
         let reviewedSince = dismissedAt.map { dismissed in events.contains { $0.reviewedAt > dismissed } } ?? true
         isSuggestingCompletion = deck.status == .active && progress?.isLearnt == true && reviewedSince

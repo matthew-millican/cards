@@ -286,3 +286,39 @@ struct StudySessionScopeTests {
         #expect(limitedBySize.totalCards == 4)
     }
 }
+
+@MainActor
+@Suite("Study session: exam dates")
+struct StudySessionExamTests {
+    private func examDeck(_ harness: Harness, inDays days: Double, cards: Int) async throws -> Deck {
+        var deck = harness.deck("Exam")
+        deck.examDate = harness.clock.now.addingTimeInterval(days * 86_400)
+        try await harness.store.save(deck)
+        for _ in 0..<cards { try await harness.store.save(harness.mcCard(deckID: deck.id)) }
+        return deck
+    }
+
+    @Test("a deck behind on introducing its cards gets more new cards than the usual limit")
+    func pacedNewCards() async throws {
+        let harness = Harness()
+        _ = try await examDeck(harness, inDays: 12, cards: 30)
+        let model = session(harness)
+        model.sessionSize = 50
+        model.newCardLimit = 10
+        await model.start()
+        #expect(model.totalCards == 15)
+    }
+
+    @Test("a review close to the exam is scheduled no further out than the time left allows")
+    func cappedInterval() async throws {
+        let harness = Harness()
+        let deck = try await examDeck(harness, inDays: 2, cards: 1)
+        let model = session(harness)
+        await model.start()
+        try await model.choose(correctOption(#require(currentQuestion(model))))
+
+        let card = try #require(try await harness.store.cards(deckID: deck.id).first)
+        let state = try #require(try await harness.store.memoryStates()[card.id])
+        #expect(state.dueAt.timeIntervalSince(state.lastReviewedAt) == 86_400)
+    }
+}

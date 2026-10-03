@@ -51,8 +51,16 @@ public struct DeckDetailView: View {
     private func content(for deck: Deck) -> some View {
         List {
             headerSection(deck)
+            if model.examHasPassed {
+                examPassedSection
+            } else if let outlook = model.examOutlook {
+                examSection(outlook)
+            }
             if model.isSuggestingCompletion { learntSection }
             outcomesSection(deck)
+            if let activity = model.activity, activity.hasHistory {
+                Section("Activity") { DeckActivityView(activity: activity) }
+            }
             cardsSection(deck)
         }
         .navigationTitle(deck.title)
@@ -136,6 +144,41 @@ public struct DeckDetailView: View {
                 .font(.caption).foregroundStyle(.orange)
         } else {
             Text("\(item.cardCount) cards").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var examPassedSection: some View {
+        Section {
+            Label("The exam date has passed", systemImage: "calendar.badge.exclamationmark").foregroundStyle(.orange)
+            Text("Cards are scheduled normally again. Mark the deck completed, or set a new exam date.")
+                .font(.callout).foregroundStyle(.secondary)
+            HStack {
+                Button("Mark Completed") { Task { await model.setStatus(.completed) } }
+                Button("Set a New Date") { sheet = .editDeck }
+            }
+        }
+    }
+
+    private func examSection(_ outlook: ExamOutlook) -> some View {
+        Section("Exam") {
+            if outlook.isOnTrack {
+                Label("On track", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+            } else {
+                Label("Behind", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            }
+            if let recall = outlook.predictedRecall {
+                LabeledContent("Expected recall on the day") {
+                    Text(recall, format: .percent.precision(.fractionLength(0)))
+                }
+            }
+            if outlook.notStarted > 0 {
+                Text(
+                    """
+                    \(outlook.notStarted) cards not started yet. Starting about \(outlook.newCardsPerDay) a day \
+                    keeps them on pace.
+                    """
+                ).font(.callout).foregroundStyle(.secondary)
+            }
         }
     }
 
