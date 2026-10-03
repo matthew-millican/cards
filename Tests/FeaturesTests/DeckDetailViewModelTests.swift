@@ -9,7 +9,9 @@ import Testing
 struct DeckDetailViewModelTests {
     private func model(_ harness: Harness, deck: Deck) -> DeckDetailViewModel {
         DeckDetailViewModel(
-            deckID: deck.id, decks: harness.store, cards: harness.store, changes: harness.changes, clock: harness.clock)
+            deckID: deck.id, decks: harness.store, cards: harness.store, reviews: harness.store,
+            changes: harness.changes, clock: harness.clock,
+            suggestions: LearntSuggestions(defaults: Harness.freshDefaults()))
     }
 
     @Test("loads the deck and its cards")
@@ -47,7 +49,7 @@ struct DeckDetailViewModelTests {
         try await harness.store.save(harness.mcCard(deckID: deck.id, outcomeIDs: [deck.outcomes[0].id]))
         let detail = model(harness, deck: deck)
         await detail.load()
-        #expect(detail.outcomeCoverage.map(\.cardCount) == [2, 0])
+        #expect(detail.progress?.outcomes.map(\.cardCount) == [2, 0])
         #expect(detail.outcomeText(for: deck.outcomes[1].id) == "uncovered")
         #expect(detail.outcomeText(for: UUID()) == nil)
     }
@@ -105,5 +107,71 @@ struct DeckDetailViewModelTests {
         await detail.toggleSuspended(detail.cards[0])
         await detail.load()
         #expect(detail.cards.first?.suspended == false)
+    }
+
+    /// A deck with no outcomes and three cards, each answered correctly in three sessions over nine days.
+    private func learntDeck(_ harness: Harness) async throws -> Deck {
+        let deck = harness.deck("Learnt")
+        try await harness.store.save(deck)
+        for _ in 0..<3 {
+            let card = harness.mcCard(deckID: deck.id)
+            try await harness.store.save(card)
+            for daysAgo in [9.0, 5, 1] { try await review(harness, card, daysAgo: daysAgo) }
+        }
+        return deck
+    }
+
+    private func review(_ harness: Harness, _ card: Card, daysAgo: Double) async throws {
+        let reviewedAt = harness.clock.now.addingTimeInterval(-daysAgo * 86_400)
+        let event = ReviewEvent(
+            cardID: card.id, deckID: card.deckID, reviewedAt: reviewedAt, mode: .session, outcome: .correct,
+            rating: .good,
+            responseTime: 5, selectedOptionID: nil)
+        let state = MemoryState(
+            stability: 60, difficulty: 5, lastReviewedAt: reviewedAt, dueAt: reviewedAt.addingTimeInterval(86_400))
+        try await harness.store.record(event, state: state)
+    }
+
+    @Test("a deck that looks learnt is suggested for completion, unless it is already completed")
+    func suggestsCompletion() async throws {
+        let harness = Harness()
+        let deck = try await learntDeck(harness)
+        let detail = model(harness, deck: deck)
+        await detail.load()
+        #expect(detail.progress?.isLearnt == true)
+        #expect(detail.isSuggestingCompletion)
+
+        await detail.setStatus(.completed)
+        await detail.load()
+        #expect(!detail.isSuggestingCompletion)
+    }
+
+    @Test("'Not yet' hides the suggestion until the deck is reviewed again")
+    func notYet() async throws {
+        let harness = Harness()
+        let deck = try await learntDeck(harness)
+        let detail = model(harness, deck: deck)
+        await detail.load()
+        detail.dismissSuggestion()
+        #expect(!detail.isSuggestingCompletion)
+        await detail.load()
+        #expect(!detail.isSuggestingCompletion)
+
+        harness.clock.advance(seconds: 60)
+        let card = try #require(try await harness.store.cards(deckID: deck.id).first)
+        try await review(harness, card, daysAgo: 0)
+        await detail.load()
+        #expect(detail.isSuggestingCompletion)
+    }
+
+    @Test("a deck with unreviewed cards is not suggested")
+    func notSuggestedEarly() async throws {
+        let harness = Harness()
+        let deck = harness.deck("New")
+        try await harness.store.save(deck)
+        for _ in 0..<3 { try await harness.store.save(harness.mcCard(deckID: deck.id)) }
+        let detail = model(harness, deck: deck)
+        await detail.load()
+        #expect(!detail.isSuggestingCompletion)
     }
 }

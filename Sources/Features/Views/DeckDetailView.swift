@@ -1,4 +1,5 @@
 import Domain
+import Scheduling
 public import SwiftUI
 
 public struct DeckDetailView: View {
@@ -29,8 +30,8 @@ public struct DeckDetailView: View {
         self.changes = changes
         _model = State(
             initialValue: DeckDetailViewModel(
-                deckID: deckID, decks: environment.decks, cards: environment.cards, changes: changes,
-                clock: environment.clock))
+                deckID: deckID, decks: environment.decks, cards: environment.cards, reviews: environment.reviews,
+                changes: changes, clock: environment.clock))
     }
 
     public var body: some View {
@@ -50,6 +51,7 @@ public struct DeckDetailView: View {
     private func content(for deck: Deck) -> some View {
         List {
             headerSection(deck)
+            if model.isSuggestingCompletion { learntSection }
             outcomesSection(deck)
             cardsSection(deck)
         }
@@ -106,22 +108,50 @@ public struct DeckDetailView: View {
             if deck.outcomes.isEmpty {
                 Text("No learning outcomes yet. Edit the deck to add some.").foregroundStyle(.secondary)
             }
-            ForEach(model.outcomeCoverage) { item in
-                HStack(alignment: .firstTextBaseline) {
-                    Text(item.outcome.text)
-                    Spacer()
-                    if item.cardCount == 0 {
-                        Label("No cards", systemImage: "exclamationmark.triangle.fill")
-                            .font(.caption).foregroundStyle(.orange)
-                    } else {
-                        Text(item.cardCount == 1 ? "1 card" : "\(item.cardCount) cards")
-                            .font(.caption).foregroundStyle(.secondary)
+            ForEach(model.progress?.outcomes ?? []) { item in
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(item.outcome.text)
+                        Spacer()
+                        coverageLabel(item)
+                    }
+                    if let recall = item.recall {
+                        ProgressView(value: recall).accessibilityLabel("Remembered").accessibilityValue(
+                            recall.formatted(.percent.precision(.fractionLength(0))))
                     }
                 }
                 .accessibilityElement(children: .combine)
             }
         } header: {
             Text("Learning outcomes")
+        }
+    }
+
+    @ViewBuilder
+    private func coverageLabel(_ item: OutcomeProgress) -> some View {
+        if item.cardCount == 0 {
+            Label("No cards", systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.orange)
+        } else if item.cardCount < model.cardsPerOutcome {
+            Label("Add \(model.cardsPerOutcome - item.cardCount) more", systemImage: "plus.circle")
+                .font(.caption).foregroundStyle(.orange)
+        } else {
+            Text("\(item.cardCount) cards").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var learntSection: some View {
+        Section {
+            Label("This deck looks learnt", systemImage: "checkmark.seal.fill").foregroundStyle(.green)
+            Text(
+                """
+                Every outcome has enough cards and is still remembered, most cards have lasted long gaps, and each \
+                card has been answered correctly in recent sessions.
+                """
+            ).font(.callout).foregroundStyle(.secondary)
+            HStack {
+                Button("Mark Completed") { Task { await model.setStatus(.completed) } }
+                Button("Not Yet") { model.dismissSuggestion() }
+            }
         }
     }
 
