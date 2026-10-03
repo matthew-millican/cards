@@ -101,6 +101,7 @@ public actor CardsStore: DeckRepository, CardRepository {
     public func delete(id: UUID) async throws {
         try run {
             guard let record = try cardRecord(id: id) else { throw AppError.notFound }
+            try removeReviewData(cardIDs: [id])
             modelContext.delete(record)
             try modelContext.save()
         }
@@ -112,11 +113,11 @@ public actor CardsStore: DeckRepository, CardRepository {
         try modelContext.fetch(FetchDescriptor(predicate: #Predicate<DeckRecord> { $0.id == id })).first
     }
 
-    private func cardRecord(id: UUID) throws -> CardRecord? {
+    func cardRecord(id: UUID) throws -> CardRecord? {
         try modelContext.fetch(FetchDescriptor(predicate: #Predicate<CardRecord> { $0.id == id })).first
     }
 
-    private func cardRecords(deckID: UUID) throws -> [CardRecord] {
+    func cardRecords(deckID: UUID) throws -> [CardRecord] {
         try modelContext.fetch(FetchDescriptor(predicate: #Predicate<CardRecord> { $0.deckID == deckID }))
     }
 
@@ -124,14 +125,16 @@ public actor CardsStore: DeckRepository, CardRepository {
         try modelContext.fetch(FetchDescriptor(predicate: #Predicate<DeckRecord> { $0.deletedAt != nil }))
     }
 
-    private func insert<Record: PersistentModel>(_ record: Record) -> Record {
+    func insert<Record: PersistentModel>(_ record: Record) -> Record {
         modelContext.insert(record)
         return record
     }
 
     /// Deletes a deck and its cards.
     private func remove(_ deck: DeckRecord) throws {
-        for card in try cardRecords(deckID: deck.id) { modelContext.delete(card) }
+        let cards = try cardRecords(deckID: deck.id)
+        try removeReviewData(cardIDs: cards.map(\.id))
+        for card in cards { modelContext.delete(card) }
         modelContext.delete(deck)
     }
 
@@ -144,7 +147,7 @@ public actor CardsStore: DeckRepository, CardRepository {
     }
 
     /// Runs a unit of work, mapping unexpected failures to `AppError.storage` without leaking content.
-    private func run<T>(_ work: () throws -> T) throws -> T {
+    func run<T>(_ work: () throws -> T) throws -> T {
         do {
             return try work()
         } catch let error as AppError {

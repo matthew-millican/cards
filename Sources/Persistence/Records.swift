@@ -79,6 +79,60 @@ final class CardRecord {
     }
 }
 
+@Model
+final class ReviewEventRecord {
+    @Attribute(.unique) var id: UUID
+    var cardID: UUID
+    var deckID: UUID
+    var reviewedAt: Date
+    var mode: ReviewMode
+    var outcome: ReviewOutcome
+    var rating: Rating
+    var responseTime: TimeInterval
+    var selectedOptionID: UUID?
+
+    init(_ event: ReviewEvent) {
+        id = event.id
+        cardID = event.cardID
+        deckID = event.deckID
+        reviewedAt = event.reviewedAt
+        mode = event.mode
+        outcome = event.outcome
+        rating = event.rating
+        responseTime = event.responseTime
+        selectedOptionID = event.selectedOptionID
+    }
+
+    func event() -> ReviewEvent {
+        ReviewEvent(
+            id: id, cardID: cardID, deckID: deckID, reviewedAt: reviewedAt, mode: mode, outcome: outcome,
+            rating: rating, responseTime: responseTime, selectedOptionID: selectedOptionID)
+    }
+}
+
+/// A card's latest scheduling state; one per reviewed card.
+@Model
+final class MemoryStateRecord {
+    @Attribute(.unique) var cardID: UUID
+    var stability = 0.0
+    var difficulty = 0.0
+    var lastReviewedAt = Date.distantPast
+    var dueAt = Date.distantPast
+
+    init(cardID: UUID) { self.cardID = cardID }
+
+    func state() -> MemoryState {
+        MemoryState(stability: stability, difficulty: difficulty, lastReviewedAt: lastReviewedAt, dueAt: dueAt)
+    }
+
+    func update(from state: MemoryState) {
+        stability = state.stability
+        difficulty = state.difficulty
+        lastReviewedAt = state.lastReviewedAt
+        dueAt = state.dueAt
+    }
+}
+
 private enum JSON {
     static let encoder = JSONEncoder()
     static let decoder = JSONDecoder()

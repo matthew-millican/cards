@@ -28,3 +28,13 @@ public protocol CardRepository: Sendable {
     func save(_ card: Card) async throws
     func delete(id: UUID) async throws
 }
+
+public protocol ReviewRepository: Sendable {
+    /// Appends the event and replaces the card's memory state, together or not at all.
+    /// Throws `AppError.notFound` if the card does not exist.
+    func record(_ event: ReviewEvent, state: MemoryState) async throws
+    /// The memory state of every card that has been reviewed, by card id.
+    func memoryStates() async throws -> [UUID: MemoryState]
+    /// A deck's review history, oldest first.
+    func events(deckID: UUID) async throws -> [ReviewEvent]
+}

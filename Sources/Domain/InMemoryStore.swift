@@ -2,9 +2,11 @@ public import Foundation
 
 /// A dictionary-backed implementation of both repositories with the same rules as the real store.
 /// For SwiftUI previews and unit tests; nothing is persisted.
-public actor InMemoryStore: DeckRepository, CardRepository {
+public actor InMemoryStore: DeckRepository, CardRepository, ReviewRepository {
     private var deckStore: [UUID: Deck] = [:]
     private var cardStore: [UUID: Card] = [:]
+    private var stateStore: [UUID: MemoryState] = [:]
+    private var eventStore: [ReviewEvent] = []
 
     public init(decks: [Deck] = [], cards: [Card] = []) {
         deckStore = Dictionary(uniqueKeysWithValues: decks.map { ($0.id, $0) })
@@ -76,6 +78,22 @@ public actor InMemoryStore: DeckRepository, CardRepository {
 
     public func delete(id: UUID) async throws {
         guard cardStore.removeValue(forKey: id) != nil else { throw AppError.notFound }
+        stateStore[id] = nil
+        eventStore.removeAll { $0.cardID == id }
+    }
+
+    // MARK: ReviewRepository
+
+    public func record(_ event: ReviewEvent, state: MemoryState) async throws {
+        guard cardStore[event.cardID] != nil else { throw AppError.notFound }
+        eventStore.append(event)
+        stateStore[event.cardID] = state
+    }
+
+    public func memoryStates() async throws -> [UUID: MemoryState] { stateStore }
+
+    public func events(deckID: UUID) async throws -> [ReviewEvent] {
+        eventStore.filter { $0.deckID == deckID }.sorted { $0.reviewedAt < $1.reviewedAt }
     }
 
     // MARK: Helpers
@@ -88,6 +106,8 @@ public actor InMemoryStore: DeckRepository, CardRepository {
 
     private func remove(deckID: UUID) {
         deckStore[deckID] = nil
+        for card in cardStore.values where card.deckID == deckID { stateStore[card.id] = nil }
         cardStore = cardStore.filter { $0.value.deckID != deckID }
+        eventStore.removeAll { $0.deckID == deckID }
     }
 }
