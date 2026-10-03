@@ -17,9 +17,18 @@ struct DeckActivityView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             Label(streakText, systemImage: "flame.fill").foregroundStyle(activity.streak > 0 ? .orange : .secondary)
-            chart("Reviews") { reviewCalendar }
-            chart("Accuracy") { accuracy }
-            chart("Coming up") { forecast }
+            chart(
+                "Reviews",
+                caption: "Each square is a day over the last 12 weeks. Darker means more cards reviewed."
+            ) { reviewCalendar }
+            chart(
+                "Accuracy",
+                caption: "The share of answers you got right each day. Days without reviews are left out."
+            ) { accuracy }
+            chart(
+                "Coming up",
+                caption: "Cards due for review each day over the next two weeks. Overdue cards count as today."
+            ) { forecast }
         }
         .padding(.vertical, 8)
     }
@@ -32,10 +41,11 @@ struct DeckActivityView: View {
         }
     }
 
-    private func chart(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+    private func chart(_ title: String, caption: String, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.subheadline).foregroundStyle(.secondary)
             content().frame(height: Self.chartHeight)
+            Text(caption).font(.caption).foregroundStyle(.secondary)
         }
     }
 
