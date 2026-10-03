@@ -8,8 +8,8 @@ struct FittingStack<Content: View>: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: spacing) { content }
-            VStack(alignment: .leading, spacing: spacing) { content }
+            ScaledHStack(spacing: spacing ?? 8) { content }
+            ScaledVStack(alignment: .leading, spacing: spacing ?? 8) { content }
         }
     }
 }

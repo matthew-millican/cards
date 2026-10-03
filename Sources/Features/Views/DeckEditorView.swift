@@ -15,9 +15,9 @@ public struct DeckEditorView: View {
     public var body: some View {
         Form {
             if !model.visibleIssues.isEmpty {
-                Section { IssueList(messages: model.visibleIssues.map(\.message)) }
+                ScaledSection { IssueList(messages: model.visibleIssues.map(\.message)) }
             }
-            Section("Title") {
+            ScaledSection("Title") {
                 TextField("Title", text: $model.draft.title, prompt: Text("e.g. Linear Algebra: Eigenvalues"))
                     .labelsHidden()
                     .accessibilityIdentifier("deckTitleField")
@@ -36,7 +36,7 @@ public struct DeckEditorView: View {
     }
 
     private var tagsSection: some View {
-        Section {
+        ScaledSection {
             if !model.draft.tags.isEmpty {
                 FlowLayout {
                     ForEach(model.draft.tags, id: \.self) { tag in
@@ -59,7 +59,7 @@ public struct DeckEditorView: View {
     }
 
     private var outcomesSection: some View {
-        Section {
+        ScaledSection {
             ForEach($model.draft.outcomes) { $outcome in
                 HStack {
                     TextField(
@@ -92,7 +92,7 @@ public struct DeckEditorView: View {
     }
 
     private var examSection: some View {
-        Section {
+        ScaledSection {
             Toggle("Set an exam date", isOn: Binding(get: { model.hasExamDate }, set: { model.hasExamDate = $0 }))
             if let date = model.draft.examDate {
                 DatePicker(

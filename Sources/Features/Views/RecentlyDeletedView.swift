@@ -24,7 +24,7 @@ public struct RecentlyDeletedView: View {
                 } else {
                     List(model.rows) { row in
                         HStack {
-                            VStack(alignment: .leading, spacing: 2) {
+                            ScaledVStack(alignment: .leading, spacing: 2) {
                                 Text(row.deck.title).scaledFont(.headline)
                                 Text(row.daysRemaining == 1 ? "1 day left" : "\(row.daysRemaining) days left")
                                     .scaledFont(.caption).foregroundStyle(.secondary)
@@ -41,7 +41,7 @@ public struct RecentlyDeletedView: View {
             }
             .navigationTitle("Recently Deleted")
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { ToolbarButton("Done") { dismiss() } }
             }
             .task(id: changes.revision) { await model.load() }
             .confirmationDialog(

@@ -11,7 +11,7 @@ struct QuestionFrame<Content: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            ScaledVStack(alignment: .leading, spacing: 20) {
                 FittingStack {
                     Text("Card \(isAnswered ? model.answered : model.answered + 1) of \(model.totalCards)")
                         .foregroundStyle(.secondary)
@@ -21,7 +21,7 @@ struct QuestionFrame<Content: View>: View {
                 RichText(question.prompt, size: 22)
                 content
             }
-            .padding(24)
+            .scaledPadding(24)
             .scaledFrame(maxWidth: 680)
         }
     }
@@ -32,14 +32,14 @@ struct AnswerKey: View {
     let question: Question
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        ScaledVStack(alignment: .leading, spacing: 12) {
             if case .freeText(let reference) = question.kind { section("Reference answer", reference) }
             if let explanation = question.card.explanation { section("Explanation", explanation) }
         }
     }
 
     private func section(_ title: String, _ text: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        ScaledVStack(alignment: .leading, spacing: 4) {
             Text(title).scaledFont(.subheadline).foregroundStyle(.secondary)
             RichText(text, size: 16)
         }
@@ -55,7 +55,7 @@ struct OptionList: View {
     let onChoose: (ChoiceOption) -> Void
 
     var body: some View {
-        VStack(spacing: 10) {
+        ScaledVStack(spacing: 10) {
             ForEach(Array(question.options.enumerated()), id: \.element.id) { index, option in
                 optionButton(option, number: index + 1)
             }
@@ -66,11 +66,11 @@ struct OptionList: View {
         Button {
             onChoose(option)
         } label: {
-            HStack(alignment: .top, spacing: 12) {
+            ScaledHStack(alignment: .top, spacing: 12) {
                 Text("\(number)").scaledFont(.callout).monospacedDigit().foregroundStyle(.secondary)
                 RichText(option.text)
             }
-            .padding(12)
+            .scaledPadding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(color(for: option), in: RoundedRectangle(cornerRadius: 10))
         }
@@ -115,7 +115,7 @@ struct ChoiceQuestionView: View {
     }
 
     private func result(for outcome: ReviewOutcome) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        ScaledVStack(alignment: .leading, spacing: 12) {
             ResultLabel(outcome: outcome)
             AnswerKey(question: question)
             ContinueButton { model.next() }

@@ -8,7 +8,7 @@ struct NeedsAttentionSection: View {
     let onSelect: (CardHealth) -> Void
 
     var body: some View {
-        Section {
+        ScaledSection {
             ForEach(items) { health in
                 Button {
                     onSelect(health)
@@ -31,7 +31,7 @@ struct ExamPassedSection: View {
     let onSetDate: () -> Void
 
     var body: some View {
-        Section {
+        ScaledSection {
             Label("The exam date has passed", systemImage: "calendar.badge.exclamationmark").foregroundStyle(.orange)
             Text("Cards are scheduled normally again. Mark the deck completed, or set a new exam date.")
                 .scaledFont(.callout).foregroundStyle(.secondary)
@@ -48,7 +48,7 @@ struct ExamSection: View {
     let outlook: ExamOutlook
 
     var body: some View {
-        Section("Exam") {
+        ScaledSection("Exam") {
             if outlook.isOnTrack {
                 Label("On track", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
             } else {
@@ -77,7 +77,7 @@ struct LearntSection: View {
     let onNotYet: () -> Void
 
     var body: some View {
-        Section {
+        ScaledSection {
             Label("This deck looks learnt", systemImage: "checkmark.seal.fill").foregroundStyle(.green)
             Text(
                 """

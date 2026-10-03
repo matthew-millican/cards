@@ -68,7 +68,7 @@ public struct DeckDetailView: View {
                 NeedsAttentionSection(items: model.needsAttention) { sheet = .health($0) }
             }
             if let activity = model.activity, activity.hasHistory {
-                Section("Activity") { DeckActivityView(activity: activity) }
+                ScaledSection("Activity") { DeckActivityView(activity: activity) }
             }
             cardsSection(deck)
         }
@@ -110,8 +110,8 @@ public struct DeckDetailView: View {
     // MARK: Sections
 
     private func headerSection(_ deck: Deck) -> some View {
-        Section {
-            VStack(alignment: .leading, spacing: 8) {
+        ScaledSection {
+            ScaledVStack(alignment: .leading, spacing: 8) {
                 FittingStack(spacing: 12) {
                     StatusBadge(status: deck.status)
                     if let days = deck.daysUntilExam(now: environment.clock.now) { ExamBadge(days: days) }
@@ -126,12 +126,12 @@ public struct DeckDetailView: View {
     }
 
     private func outcomesSection(_ deck: Deck) -> some View {
-        Section {
+        ScaledSection {
             if deck.outcomes.isEmpty {
                 Text("No learning outcomes yet. Edit the deck to add some.").foregroundStyle(.secondary)
             }
             ForEach(model.progress?.outcomes ?? []) { item in
-                VStack(alignment: .leading, spacing: 6) {
+                ScaledVStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .firstTextBaseline) {
                         Text(item.outcome.text)
                         Spacer()
@@ -163,7 +163,7 @@ public struct DeckDetailView: View {
     }
 
     private func cardsSection(_ deck: Deck) -> some View {
-        Section {
+        ScaledSection {
             if model.cards.isEmpty {
                 ContentUnavailableView {
                     Label("No cards yet", systemImage: "rectangle.on.rectangle.slash")
@@ -238,16 +238,16 @@ private struct CardRow: View {
     let model: DeckDetailViewModel
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        ScaledHStack(alignment: .top, spacing: 10) {
             Image(systemName: card.content.kind == .multipleChoice ? "list.bullet.circle" : "text.alignleft")
                 .foregroundStyle(.secondary)
                 .scaledFrame(minWidth: 24, maxWidth: 24)
                 .accessibilityLabel(card.content.kind == .multipleChoice ? "Multiple choice" : "Free text")
-            VStack(alignment: .leading, spacing: 4) {
+            ScaledVStack(alignment: .leading, spacing: 4) {
                 RichText(card.content.prompt, size: 15)
                     .frame(maxHeight: 64, alignment: .top)
                     .clipped()
-                HStack(spacing: 8) {
+                ScaledHStack(spacing: 8) {
                     if card.suspended {
                         Label("Suspended", systemImage: "pause.circle.fill").foregroundStyle(.orange)
                     }

@@ -158,7 +158,7 @@ final class DeckFlowUITests: XCTestCase {
         addMultipleChoiceCard(app, question: "Capital of France?", correct: "Paris", wrong: "Lyon")
 
         // Start a session in Session mode
-        app.radioButtons["Session"].click()
+        app.buttons["Session"].click()
         app.buttons["startSessionButton"].click()
         let dontKnow = app.buttons["dontKnowButton"]
         XCTAssertTrue(dontKnow.waitForExistence(timeout: 5))
@@ -191,7 +191,7 @@ final class DeckFlowUITests: XCTestCase {
 
         // A free-text card
         app.buttons["addCardButton"].firstMatch.click()
-        app.radioButtons["Free text"].click()
+        app.buttons["Free text"].click()
         let question = app.textViews["editor-Question"]
         XCTAssertTrue(question.waitForExistence(timeout: 5))
         question.click()
@@ -203,7 +203,7 @@ final class DeckFlowUITests: XCTestCase {
         XCTAssertFalse(app.buttons["saveButton"].waitForExistence(timeout: 3))
 
         // Study it
-        app.radioButtons["Session"].click()
+        app.buttons["Session"].click()
         app.buttons["startSessionButton"].click()
         let answer = app.textViews["editor-Your answer"]
         XCTAssertTrue(answer.waitForExistence(timeout: 5))

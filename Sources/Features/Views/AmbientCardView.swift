@@ -20,7 +20,7 @@ public struct AmbientCardView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        ScaledVStack(alignment: .leading, spacing: 12) {
             switch model.phase {
             case .idle:
                 EmptyView()
@@ -38,7 +38,7 @@ public struct AmbientCardView: View {
                 AnswerKey(question: question)
             }
         }
-        .padding(16)
+        .scaledPadding(16)
         .scaledFrame(minWidth: Self.width, maxWidth: Self.width)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
         .task(id: model.phase) { await dismissAfterTimeout() }

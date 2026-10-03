@@ -6,7 +6,7 @@ struct TagChip: View {
     var onRemove: (() -> Void)?
 
     var body: some View {
-        HStack(spacing: 4) {
+        ScaledHStack(spacing: 4) {
             Text(tag)
             if let onRemove {
                 Button(action: onRemove) {
@@ -17,8 +17,8 @@ struct TagChip: View {
             }
         }
         .scaledFont(.caption)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
+        .scaledPadding(.horizontal, 8)
+        .scaledPadding(.vertical, 3)
         .background(.quaternary, in: Capsule())
         .accessibilityElement(children: onRemove == nil ? .combine : .contain)
     }

@@ -14,22 +14,22 @@ public struct CardEditorView: View {
     public var body: some View {
         Form {
             if !model.visibleIssues.isEmpty {
-                Section { IssueList(messages: model.visibleIssues.map(\.message)) }
+                ScaledSection { IssueList(messages: model.visibleIssues.map(\.message)) }
             }
-            Section {
-                Picker("Card type", selection: $model.kind) {
-                    Text("Multiple choice").tag(CardKind.multipleChoice)
-                    Text("Free text").tag(CardKind.freeText)
-                }
-                .pickerStyle(.segmented)
+            ScaledSection {
+                SegmentedChoice(
+                    selection: $model.kind, options: CardKind.allCases,
+                    title: { $0 == .multipleChoice ? "Multiple choice" : "Free text" }
+                )
+                .accessibilityLabel("Card type")
                 .accessibilityIdentifier("cardKindPicker")
             }
-            Section {
+            ScaledSection {
                 MathTextEditor(title: "Question", text: $model.prompt, prompt: "Write the question")
                 FormattingHelp()
             }
             if model.kind == .multipleChoice { optionsSection } else { freeTextSection }
-            Section {
+            ScaledSection {
                 MathTextEditor(
                     title: "Explanation (optional)", text: $model.explanation, prompt: "Shown after you answer",
                     minHeight: 50)
@@ -40,7 +40,7 @@ public struct CardEditorView: View {
             }
             if !model.deck.outcomes.isEmpty { outcomesSection }
             if !model.latexWarnings.isEmpty {
-                Section("LaTeX problems") { IssueList(messages: model.latexWarnings, color: .orange) }
+                ScaledSection("LaTeX problems") { IssueList(messages: model.latexWarnings, color: .orange) }
             }
         }
         .editorChrome(
@@ -53,10 +53,10 @@ public struct CardEditorView: View {
     }
 
     private var optionsSection: some View {
-        Section {
+        ScaledSection {
             ForEach(Array($model.options.enumerated()), id: \.element.id) { index, $option in
                 let isCorrect = model.correctOptionID == option.id
-                VStack(alignment: .leading, spacing: 4) {
+                ScaledVStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Button {
                             model.correctOptionID = option.id
@@ -83,7 +83,7 @@ public struct CardEditorView: View {
                             .accessibilityLabel("Remove option \(index + 1)")
                         }
                     }
-                    if option.text.contains("$") { RichText(option.text, size: 15).padding(.leading, 28) }
+                    if option.text.contains("$") { RichText(option.text, size: 15).scaledPadding(.leading, 28) }
                 }
             }
             .onMove { model.options.move(fromOffsets: $0, toOffset: $1) }
@@ -102,7 +102,7 @@ public struct CardEditorView: View {
     }
 
     private var freeTextSection: some View {
-        Section {
+        ScaledSection {
             MathTextEditor(
                 title: "Reference answer", text: $model.referenceAnswer, prompt: "What a full, correct answer says")
             MathTextEditor(
@@ -116,7 +116,7 @@ public struct CardEditorView: View {
     }
 
     private var outcomesSection: some View {
-        Section {
+        ScaledSection {
             ForEach(model.deck.outcomes) { outcome in
                 let isSelected = model.selectedOutcomeIDs.contains(outcome.id)
                 Button {

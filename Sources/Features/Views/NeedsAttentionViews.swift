@@ -40,7 +40,7 @@ struct NeedsAttentionRow: View {
     let health: CardHealth
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        ScaledVStack(alignment: .leading, spacing: 4) {
             Text(health.card.content.prompt).lineLimit(2)
             Text(health.concerns.map(\.title).joined(separator: " · ")).scaledFont(.caption).foregroundStyle(.orange)
         }
@@ -68,15 +68,15 @@ struct CardHealthDetailView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Card") { RichText(model.health.card.content.prompt, size: 16) }
-                Section("What is happening") {
+                ScaledSection("Card") { RichText(model.health.card.content.prompt, size: 16) }
+                ScaledSection("What is happening") {
                     ForEach(model.health.concerns, id: \.self) {
                         Label($0.title, systemImage: "exclamationmark.triangle")
                     }
                 }
                 evidence
-                Section("Suggestion") { Text(model.health.adviceText) }
-                Section {
+                ScaledSection("Suggestion") { Text(model.health.adviceText) }
+                ScaledSection {
                     Button("Suggest a Rewrite…") { isRewriting = true }
                     Button("Edit Card…") { isEditing = true }
                     Button("Suspend Card") { Task { await model.suspend() } }
@@ -87,7 +87,7 @@ struct CardHealthDetailView: View {
             }
             .formStyle(.grouped)
             .navigationTitle("Needs attention")
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { ToolbarButton("Done") { dismiss() } } }
             .onChange(of: model.isHandled) { _, handled in if handled { dismiss() } }
             .sheet(isPresented: $isRewriting) {
                 CardRewriteView(
@@ -107,7 +107,7 @@ struct CardHealthDetailView: View {
     private var evidence: some View {
         let health = model.health
         let percent = FloatingPointFormatStyle<Double>.Percent().precision(.fractionLength(0))
-        return Section("Evidence") {
+        return ScaledSection("Evidence") {
             LabeledContent("Reviews", value: "\(health.reviews)")
             LabeledContent("Right in the last reviews", value: health.accuracy.formatted(percent))
             LabeledContent("Lapses", value: "\(health.lapses)")
@@ -155,7 +155,7 @@ struct NeedsAttentionView: View {
                 } else {
                     List {
                         ForEach(model.groups) { group in
-                            Section(group.deck.title) {
+                            ScaledSection(group.deck.title) {
                                 ForEach(group.cards) { health in
                                     Button {
                                         selection = Selection(health: health, deck: group.deck)
@@ -171,7 +171,7 @@ struct NeedsAttentionView: View {
                 }
             }
             .navigationTitle("Needs attention")
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { ToolbarButton("Done") { dismiss() } } }
             .task(id: changes.revision) { await model.load() }
             .sheet(item: $selection) { selected in
                 CardHealthDetailView(

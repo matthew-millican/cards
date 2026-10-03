@@ -27,7 +27,7 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+                    ToolbarButton("Done") { dismiss() }.keyboardShortcut(.defaultAction)
                 }
             }
             .task {
@@ -45,13 +45,13 @@ struct SettingsView: View {
         let textSize = Binding(
             get: { Double(appearance.textSize.rawValue) },
             set: { appearance.textSize = TextSize(rawValue: Int($0.rounded())) ?? .standard })
-        return Section {
+        return ScaledSection {
             HStack {
-                Image(systemName: "textformat.size.smaller")
+                Image(systemName: "textformat.size.smaller").scaledFont(.title3)
                 Slider(value: textSize, in: 0...Double(TextSize.allCases.count - 1), step: 1)
                     .accessibilityLabel("Text size")
                     .accessibilityValue(appearance.textSize.percent)
-                Image(systemName: "textformat.size.larger")
+                Image(systemName: "textformat.size.larger").scaledFont(.title3)
             }
             Text("The quick brown fox jumps over the lazy dog.").foregroundStyle(.secondary)
             Button("Reset to Standard") { appearance.textSize = .standard }
@@ -64,7 +64,7 @@ struct SettingsView: View {
     }
 
     private var keySection: some View {
-        Section {
+        ScaledSection {
             Label(
                 model.hasKey ? "A key is saved on this device" : "No key saved",
                 systemImage: model.hasKey ? "checkmark.seal.fill" : "key"
@@ -95,16 +95,18 @@ struct SettingsView: View {
     }
 
     private var ambientSection: some View {
-        Section {
+        ScaledSection {
             Stepper(
                 "A card every \(ambient.config.intervalMinutes) minutes", value: $ambient.config.intervalMinutes,
                 in: 5...120, step: 5)
-            Picker("From", selection: $ambient.config.activeFromHour) {
-                ForEach(0..<ambient.config.activeUntilHour, id: \.self) { Text(Self.hourName($0)).tag($0) }
-            }
-            Picker("Until", selection: $ambient.config.activeUntilHour) {
-                ForEach((ambient.config.activeFromHour + 1)...24, id: \.self) { Text(Self.hourName($0)).tag($0) }
-            }
+            MenuPicker(
+                title: "From", selection: $ambient.config.activeFromHour,
+                options: (0..<ambient.config.activeUntilHour).map { PickerOption(value: $0, title: Self.hourName($0)) })
+            MenuPicker(
+                title: "Until", selection: $ambient.config.activeUntilHour,
+                options: ((ambient.config.activeFromHour + 1)...24).map {
+                    PickerOption(value: $0, title: Self.hourName($0))
+                })
             Stepper("At most \(ambient.config.dailyCap) cards a day", value: $ambient.config.dailyCap, in: 1...100)
             ScopePicker(scope: $ambient.config.scope, decks: ambient.availableDecks)
             #if os(macOS)
@@ -113,10 +115,10 @@ struct SettingsView: View {
             if ambient.isPaused {
                 Button("Resume Now") { ambient.resume() }
             } else {
-                Menu("Pause") {
-                    Button("For 1 hour") { ambient.pause(hours: 1) }
-                    Button("For 4 hours") { ambient.pause(hours: 4) }
-                    Button("For 24 hours") { ambient.pause(hours: 24) }
+                FittingStack {
+                    Button("Pause for 1 Hour") { ambient.pause(hours: 1) }
+                    Button("4 Hours") { ambient.pause(hours: 4) }
+                    Button("24 Hours") { ambient.pause(hours: 24) }
                 }
             }
         } header: {
@@ -137,10 +139,10 @@ struct SettingsView: View {
     }
 
     private var modelSection: some View {
-        Section {
-            Picker("Model", selection: $model.model) {
-                ForEach(GradingModel.allCases, id: \.self) { Text($0.displayName) }
-            }
+        ScaledSection {
+            MenuPicker(
+                title: "Model", selection: $model.model,
+                options: GradingModel.allCases.map { PickerOption(value: $0, title: $0.displayName) })
             LabeledContent("Price") { Text(model.model.priceDescription).foregroundStyle(.secondary) }
         } header: {
             Text("Grading model")
@@ -150,7 +152,7 @@ struct SettingsView: View {
     }
 
     private var spendingSection: some View {
-        Section {
+        ScaledSection {
             ProgressView(value: min(model.spentThisMonth, model.monthlyCap), total: model.monthlyCap)
             let dollars = FloatingPointFormatStyle<Double>.Currency(code: "USD")
             Text("\(model.spentThisMonth, format: dollars) of \(model.monthlyCap, format: dollars) used this month")

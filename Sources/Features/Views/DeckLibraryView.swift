@@ -88,15 +88,12 @@ struct DeckLibraryView: View {
     }
 
     private var filterBar: some View {
-        VStack(spacing: 8) {
-            Picker("Status", selection: $model.statusFilter) {
-                ForEach(DeckStatus.allCases, id: \.self) { Text($0.title) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+        ScaledVStack(spacing: 8) {
+            SegmentedChoice(selection: $model.statusFilter, options: DeckStatus.allCases, title: \.title)
+                .accessibilityLabel("Status")
             if !model.availableTags.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
+                    ScaledHStack(spacing: 6) {
                         ForEach(model.availableTags, id: \.self) { tag in
                             let isSelected = model.selectedTag == tag
                             Button {
@@ -104,8 +101,8 @@ struct DeckLibraryView: View {
                             } label: {
                                 Text(tag)
                                     .scaledFont(.caption)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 3)
+                                    .scaledPadding(.horizontal, 8)
+                                    .scaledPadding(.vertical, 3)
                                     .background(
                                         isSelected ? Color.accentColor : .secondary.opacity(0.15), in: Capsule()
                                     )
@@ -119,8 +116,8 @@ struct DeckLibraryView: View {
                 }
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .scaledPadding(.horizontal, 12)
+        .scaledPadding(.vertical, 8)
         .background(.bar)
     }
 
@@ -158,9 +155,9 @@ private struct DeckRow: View {
     let now: Date
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        ScaledVStack(alignment: .leading, spacing: 4) {
             Text(row.deck.title).scaledFont(.headline).lineLimit(2)
-            HStack(spacing: 8) {
+            ScaledHStack(spacing: 8) {
                 Text(row.cardCount == 1 ? "1 card" : "\(row.cardCount) cards")
                 if let days = row.deck.daysUntilExam(now: now) { ExamBadge(days: days) }
             }
@@ -171,7 +168,7 @@ private struct DeckRow: View {
                     .scaledFont(.caption2).foregroundStyle(.tertiary).lineLimit(1)
             }
         }
-        .padding(.vertical, 2)
+        .scaledPadding(.vertical, 2)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("deckRow")
     }

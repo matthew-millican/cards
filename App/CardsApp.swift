@@ -23,6 +23,21 @@ struct CardsApp: App {
         #endif
     }
 
+    /// Debug builds only: `-OpenDeck <title>`, `-OpenSettings`, `-OpenNeedsAttention` or `-OpenNewDeck`
+    /// start on that screen.
+    private var startScreen: StartScreen? {
+        #if DEBUG
+            let arguments = ProcessInfo.processInfo.arguments
+            if let index = arguments.firstIndex(of: "-OpenDeck"), arguments.indices.contains(index + 1) {
+                return .deck(titled: arguments[index + 1])
+            }
+            if arguments.contains("-OpenSettings") { return .settings }
+            if arguments.contains("-OpenNeedsAttention") { return .needsAttention }
+            if arguments.contains("-OpenNewDeck") { return .newDeck }
+        #endif
+        return nil
+    }
+
     /// Debug builds only: `-DemoData` fills a throwaway database with sample decks, `-SeedDemoData` adds them to the
     /// real library, and `-RemoveDemoData` takes them out again (see the Makefile).
     private func seedDemoData(_ app: AppParts) async {
@@ -61,7 +76,7 @@ struct CardsApp: App {
         case .ready(let app):
             RootView(
                 environment: app.environment, changes: app.changes, modes: app.modes, ambient: app.ambient,
-                appearance: app.appearance
+                appearance: app.appearance, start: startScreen
             )
             .textSized(by: app.appearance)
             .task { await seedDemoData(app) }

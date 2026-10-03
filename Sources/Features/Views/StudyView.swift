@@ -48,10 +48,10 @@ private struct StudySetupView: View {
 
     var body: some View {
         Form {
-            Section("What to study") {
+            ScaledSection("What to study") {
                 ScopePicker(scope: $model.scope, decks: model.availableDecks)
             }
-            Section {
+            ScaledSection {
                 Stepper("Cards per session: \(model.sessionSize)", value: $model.sessionSize, in: 5...100, step: 5)
                 Stepper("New cards at most: \(model.newCardLimit)", value: $model.newCardLimit, in: 0...50, step: 5)
             } footer: {
@@ -76,14 +76,14 @@ private struct StudySummaryView: View {
     let onDone: () -> Void
 
     var body: some View {
-        VStack(spacing: 20) {
+        ScaledVStack(spacing: 20) {
             Image(systemName: model.results.total == 0 ? "checkmark.circle" : "flag.checkered")
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
             Text(model.results.total == 0 ? "Nothing to study right now" : "Session complete")
                 .scaledFont(.title)
             if model.results.total > 0 {
-                VStack(alignment: .leading, spacing: 6) {
+                ScaledVStack(alignment: .leading, spacing: 6) {
                     Label("\(model.results.correct) correct", systemImage: "checkmark.circle").foregroundStyle(.green)
                     Label("\(model.results.incorrect) incorrect", systemImage: "xmark.circle").foregroundStyle(.red)
                     Label("\(model.results.dontKnow) marked \"I don't know\"", systemImage: "questionmark.circle")
@@ -104,6 +104,6 @@ private struct StudySummaryView: View {
                     .accessibilityIdentifier("doneButton")
             }
         }
-        .padding(24)
+        .scaledPadding(24)
     }
 }

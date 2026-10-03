@@ -27,7 +27,7 @@ struct CardRewriteView: View {
                 }
             }
             .navigationTitle("Suggested rewrite")
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { ToolbarButton("Close") { dismiss() } } }
             .task { await model.suggest() }
             .onChange(of: model.isApplied) { _, applied in
                 if applied {
@@ -54,23 +54,22 @@ struct CardRewriteView: View {
 
     private func proposal(_ rewrite: CardRewrite) -> some View {
         Form {
-            Section("Why") { Text(rewrite.rationale) }
-            Section("Changes") {
+            ScaledSection("Why") { Text(rewrite.rationale) }
+            ScaledSection("Changes") {
                 ForEach(CardDifference.between(model.health.card, rewrite.card)) { row in difference(row) }
             }
-            Section {
-                Picker("Your progress on this card", selection: $model.startsOver) {
-                    Text("Keep it").tag(false)
-                    Text("Start over").tag(true)
-                }
-                .pickerStyle(.segmented)
+            ScaledSection {
+                SegmentedChoice(
+                    selection: $model.startsOver, options: [false, true], title: { $0 ? "Start over" : "Keep it" }
+                )
+                .accessibilityLabel("Your progress on this card")
             } footer: {
                 Text(
                     model.startsOver
                         ? "The meaning changed, so the card will be studied as new. Its earlier answers are kept."
                         : "Only the wording changed, so what you have already learned still counts.")
             }
-            Section {
+            ScaledSection {
                 Button("Use This Version") { Task { await model.apply() } }
                     .keyboardShortcut(.defaultAction)
                 Button("Try Again") { Task { await model.suggest() } }
@@ -81,12 +80,12 @@ struct CardRewriteView: View {
     }
 
     private func difference(_ row: CardDifference) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        ScaledVStack(alignment: .leading, spacing: 6) {
             Text(row.title).scaledFont(.subheadline).foregroundStyle(.secondary)
             if row.isChanged {
                 RichText(row.before, size: 14).foregroundStyle(.secondary).strikethrough()
                 RichText(row.after, size: 14)
-                    .padding(6)
+                    .scaledPadding(6)
                     .background(.green.opacity(0.18), in: RoundedRectangle(cornerRadius: 6))
             } else {
                 RichText(row.after, size: 14)

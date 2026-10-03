@@ -31,7 +31,7 @@ struct GradingView: View {
 
     var body: some View {
         QuestionFrame(model: model, question: question) {
-            HStack(spacing: 12) {
+            ScaledHStack(spacing: 12) {
                 ProgressView()
                 Text("Grading your answer…").foregroundStyle(.secondary)
             }
@@ -58,8 +58,8 @@ struct ReviewView: View {
 
     private func graded(_ grade: Grade) -> some View {
         let rating = Rating(score: grade.score)
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
+        return ScaledVStack(alignment: .leading, spacing: 14) {
+            ScaledHStack(spacing: 10) {
                 Text("\(Int((grade.score * 100).rounded()))%").scaledFont(.title, weight: .bold).monospacedDigit()
                 Text(rating.verdict).scaledFont(.headline).foregroundStyle(.secondary)
             }
@@ -83,7 +83,7 @@ struct ReviewView: View {
     }
 
     private func ungraded(_ problem: String) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        ScaledVStack(alignment: .leading, spacing: 14) {
             Label(problem, systemImage: "exclamationmark.triangle.fill")
                 .foregroundStyle(.orange)
                 .accessibilityIdentifier("gradingProblem")
@@ -125,7 +125,7 @@ private struct PointList: View {
 
     var body: some View {
         if !points.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
+            ScaledVStack(alignment: .leading, spacing: 4) {
                 Text(title).scaledFont(.subheadline).foregroundStyle(.secondary)
                 ForEach(points, id: \.self) { point in
                     Label {

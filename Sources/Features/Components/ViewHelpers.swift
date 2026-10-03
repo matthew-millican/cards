@@ -50,13 +50,13 @@ private struct EditorChrome: ViewModifier {
                 #endif
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") {
+                        ToolbarButton("Cancel") {
                             if isDirty { confirmDiscard = true } else { dismiss() }
                         }
                         .keyboardShortcut(.cancelAction)
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Save") {
+                        ToolbarButton("Save") {
                             Task { if await save() { dismiss() } }
                         }
                         .keyboardShortcut("s", modifiers: .command)

@@ -36,7 +36,7 @@ public struct RichText: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        ScaledVStack(alignment: .leading, spacing: 8) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
                 switch block {
                 case .paragraph(let segments):

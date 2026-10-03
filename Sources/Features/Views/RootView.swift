@@ -1,6 +1,14 @@
 import Domain
 public import SwiftUI
 
+/// Where the app opens when it is told to, for development and UI tests. Normally it opens on the library.
+public enum StartScreen: Equatable, Sendable {
+    case deck(titled: String)
+    case settings
+    case needsAttention
+    case newDeck
+}
+
 /// The app's main screen: deck library on the left, selected deck on the right.
 public struct RootView: View {
     private enum Sheet: Identifiable {
@@ -26,7 +34,9 @@ public struct RootView: View {
     private let modes: ModeController
     private let ambient: AmbientViewModel
     private let appearance: AppearanceModel
+    private let start: StartScreen?
     @Environment(\.textScale) private var textScale
+    @State private var hasStarted = false
     @State private var library: DeckLibraryViewModel
     @State private var selection: UUID?
     @State private var sheet: Sheet?
@@ -34,13 +44,14 @@ public struct RootView: View {
 
     public init(
         environment: AppEnvironment, changes: ChangeTracker, modes: ModeController, ambient: AmbientViewModel,
-        appearance: AppearanceModel
+        appearance: AppearanceModel, start: StartScreen? = nil
     ) {
         self.environment = environment
         self.changes = changes
         self.modes = modes
         self.ambient = ambient
         self.appearance = appearance
+        self.start = start
         _backup = State(initialValue: BackupViewModel(environment: environment, changes: changes))
         _library = State(
             initialValue: DeckLibraryViewModel(decks: environment.decks, changes: changes, clock: environment.clock))
@@ -80,6 +91,7 @@ public struct RootView: View {
         }
         .task(id: changes.revision) {
             await library.load()
+            openStartScreen()
             if let selection, !library.rows.contains(where: { $0.id == selection }) { self.selection = nil }
         }
         .fileExporter(
@@ -114,14 +126,25 @@ public struct RootView: View {
         }
     }
 
-    private var modeBar: some View {
-        Picker("Mode", selection: Binding(get: { modes.mode }, set: { modes.select($0) })) {
-            ForEach(ModeController.available, id: \.self) { Text($0.rawValue.capitalized) }
+    /// Opens the screen the app was told to start on, once the library has loaded.
+    private func openStartScreen() {
+        guard let start, !hasStarted else { return }
+        hasStarted = true
+        switch start {
+        case .deck(let title): selection = library.rows.first { $0.deck.title == title }?.id
+        case .settings: sheet = .settings
+        case .needsAttention: sheet = .needsAttention
+        case .newDeck: sheet = .newDeck
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
+    }
+
+    private var modeBar: some View {
+        SegmentedChoice(
+            selection: Binding(get: { modes.mode }, set: { modes.select($0) }), options: ModeController.available,
+            title: { $0.rawValue.capitalized }
+        )
         .accessibilityLabel("Study mode")
         .accessibilityIdentifier("modePicker")
-        .padding(12)
+        .scaledPadding(12)
     }
 }

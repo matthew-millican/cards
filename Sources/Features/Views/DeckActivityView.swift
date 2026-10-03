@@ -15,7 +15,7 @@ struct DeckActivityView: View {
     private static let squareCorner: CGFloat = 3
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
+        ScaledVStack(alignment: .leading, spacing: 24) {
             Label(streakText, systemImage: "flame.fill").foregroundStyle(activity.streak > 0 ? .orange : .secondary)
             chart(
                 "Reviews",
@@ -30,7 +30,7 @@ struct DeckActivityView: View {
                 caption: "Cards due for review each day over the next two weeks. Overdue cards count as today."
             ) { forecast }
         }
-        .padding(.vertical, 8)
+        .scaledPadding(.vertical, 8)
     }
 
     private var streakText: String {
@@ -42,7 +42,7 @@ struct DeckActivityView: View {
     }
 
     private func chart(_ title: String, caption: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        ScaledVStack(alignment: .leading, spacing: 8) {
             Text(title).scaledFont(.subheadline).foregroundStyle(.secondary)
             content().frame(height: Self.chartHeight)
             Text(caption).scaledFont(.caption).foregroundStyle(.secondary)
@@ -91,11 +91,13 @@ struct DeckActivityView: View {
         }
         .chartYScale(domain: 0...1)
         .chartYAxis { AxisMarks(format: FloatingPointFormatStyle<Double>.Percent()) }
+        .scaledFont(.caption2)
     }
 
     private var forecast: some View {
         Chart(activity.forecast) { day in
             BarMark(x: .value("Day", day.date, unit: .day), y: .value("Cards due", day.due))
         }
+        .scaledFont(.caption2)
     }
 }

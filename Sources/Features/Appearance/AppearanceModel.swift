@@ -5,6 +5,8 @@ public import SwiftUI
 extension EnvironmentValues {
     /// How much to scale text and the sizes that depend on it, from the user's text size. 1 is standard.
     @Entry var textScale: CGFloat = 1
+    /// How much to scale gaps and padding: they grow with the text, but more gently, so layouts do not balloon.
+    @Entry var spacingScale: CGFloat = 1
 }
 
 /// The user's choices about how the app looks, remembered between launches. Kept on this device.
@@ -43,11 +45,15 @@ extension View {
 }
 
 private struct TextSizing: ViewModifier {
+    /// The share of the text's growth that gaps and padding follow.
+    static let spacingGrowth: CGFloat = 0.6
+
     let textSize: TextSize
 
     func body(content: Content) -> some View {
         content
             .environment(\.textScale, textSize.scale)
+            .environment(\.spacingScale, 1 + (textSize.scale - 1) * TextSizing.spacingGrowth)
             .dynamicTypeSize(textSize.dynamicTypeSize)
             .controlSize(textSize.controlSize)
             #if os(macOS)
@@ -95,7 +101,7 @@ private struct ScaledFont: ViewModifier {
 #if os(macOS)
     /// The Mac's standard buttons, with their label at the user's text size. A button ignores the font set around it,
     /// so the label's font is set here.
-    private struct ScaledButtonStyle: PrimitiveButtonStyle {
+    struct ScaledButtonStyle: PrimitiveButtonStyle {
         func makeBody(configuration: Configuration) -> some View {
             Button(role: configuration.role, action: configuration.trigger) {
                 configuration.label.scaledFont(.body)
@@ -114,12 +120,12 @@ extension View {
     /// A width limit or window size that grows with the text size, so more text still fits.
     func scaledFrame(
         minWidth: CGFloat? = nil, idealWidth: CGFloat? = nil, maxWidth: CGFloat? = nil, minHeight: CGFloat? = nil,
-        idealHeight: CGFloat? = nil
+        idealHeight: CGFloat? = nil, maxHeight: CGFloat? = nil
     ) -> some View {
         modifier(
             ScaledFrame(
                 minWidth: minWidth, idealWidth: idealWidth, maxWidth: maxWidth, minHeight: minHeight,
-                idealHeight: idealHeight))
+                idealHeight: idealHeight, maxHeight: maxHeight))
     }
 }
 
@@ -129,12 +135,13 @@ private struct ScaledFrame: ViewModifier {
     let maxWidth: CGFloat?
     let minHeight: CGFloat?
     let idealHeight: CGFloat?
+    let maxHeight: CGFloat?
     @Environment(\.textScale) private var scale
 
     func body(content: Content) -> some View {
         content.frame(
             minWidth: minWidth.map { $0 * scale }, idealWidth: idealWidth.map { $0 * scale },
             maxWidth: maxWidth.map { $0 * scale }, minHeight: minHeight.map { $0 * scale },
-            idealHeight: idealHeight.map { $0 * scale })
+            idealHeight: idealHeight.map { $0 * scale }, maxHeight: maxHeight.map { $0 * scale })
     }
 }

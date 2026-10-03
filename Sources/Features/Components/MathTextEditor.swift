@@ -17,7 +17,7 @@ struct MathTextEditor: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        ScaledVStack(alignment: .leading, spacing: 6) {
             Text(title).scaledFont(.subheadline).foregroundStyle(.secondary)
             TextEditor(text: $text)
                 .scaledFont(.body)
@@ -32,16 +32,16 @@ struct MathTextEditor: View {
                             .allowsHitTesting(false)
                     }
                 }
-                .padding(6)
+                .scaledPadding(6)
                 .background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
                 .accessibilityLabel(title)
                 .accessibilityIdentifier("editor-\(title)")
             if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
+                ScaledVStack(alignment: .leading, spacing: 4) {
                     Text("Preview").scaledFont(.caption).foregroundStyle(.tertiary)
                     RichText(text)
                 }
-                .padding(8)
+                .scaledPadding(8)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
             }
@@ -63,7 +63,7 @@ struct IssueList: View {
 
     var body: some View {
         if !messages.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
+            ScaledVStack(alignment: .leading, spacing: 4) {
                 ForEach(messages, id: \.self) { message in
                     Label(message, systemImage: "exclamationmark.triangle.fill")
                         .scaledFont(.callout)
