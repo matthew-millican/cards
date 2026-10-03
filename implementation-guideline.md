@@ -150,14 +150,14 @@ Surface it in a "Needs attention" list with the evidence (accuracy, lapse count,
 
 ## 6. Stages
 
-Each stage ends in a **runnable, usable app on both Mac and iPad**, with green CI and updated docs. Later stages only add.
+Each stage ends in a **runnable, usable app on the Mac**, with green CI and updated docs. Later stages only add. **The iPad is built last, in Stage 9**, once the Mac app is complete. Until then, code that will be shared with the iPad stays free of Mac-only APIs (Mac-only code sits behind `#if os(macOS)`), and once the iOS platform is installed a compile-only iOS build joins `make check`, so drift is caught as it happens.
 
 ### Stage 0 — Foundations
 **Goal:** an empty but production-shaped app running on Mac and iPad.
 - Create the multiplatform Xcode project and local package modules (§2). Bundle IDs, app icon placeholder, sandbox entitlements (macOS App Sandbox with outgoing network only).
 - Add SwiftLint/swift-format, `Makefile`/scripts for `build`, `test`, `lint`, CI workflow, ADR-001 (stack), ADR-002 (architecture).
 - Logging, error-type conventions (typed `throws`, user-facing vs. internal errors), and a `Clock` protocol.
-- Run on the Mac, in the iPad Simulator and on the physical iPad (see open decision on signing, §9).
+- Run on the Mac. (Runs in the iPad Simulator and on the physical iPad moved to Stage 9; see the open decision on signing, §9.)
 - **Done when:** app launches on all three, `make check` passes, a placeholder root view is navigable.
 
 ### Stage 1 — Deck and card management (the first useful app)
@@ -208,13 +208,8 @@ Each stage ends in a **runnable, usable app on both Mac and iPad**, with green C
   - *Decision 2, notifications as an alternative to the panel:* not built. Say if you want it on the Mac.
   - *Decision 3, "don't interrupt in full screen or Do Not Disturb":* not built. macOS has no public way to ask whether Do Not Disturb is on, and the panel is designed to appear over full-screen apps without leaving them. Pause covers the need for now.
 
-### Stage 5 — Ambient on iPad
-**Goal:** the three-mode app is real on the iPad too.
-- `UNUserNotificationCenter` categories with answer actions (≤3 options **plus an "I don't know" action**; cards with more options are shown as tap-to-open or excluded, recorded in an ADR), and notification permission flow.
-- Queue planner that fills up to the pending-notification limit (using a safe cap below 64), re-plans on launch, foreground, and on each answered action. Handles the notification response in the background to log the `ReviewEvent` (including `dontKnow`). Because a notification action can't show the answer inline, the correct answer and explanation for **any** answer, and especially I don't know, are delivered as a follow-up notification and in an in-app "recent ambient" list.
-- Feedback after answering (a follow-up notification or an in-app "recent ambient" summary, since actions can't show a result inline; decision recorded in an ADR).
-- iPad-specific polish: mode switcher in the main UI, Split View/Stage Manager layouts, a Focus-filter integration if worthwhile.
-- **Done when:** on the physical iPad, ambient notifications arrive, are answered from the notification, and show up in review history and scheduling.
+### Stage 5 — moved
+Ambient on the iPad is now part of **Stage 9**, after the Mac app is complete.
 
 ### Stage 6 — Progress, outcome mastery and "deck learnt" suggestions
 **Goal:** the app tells you how you are doing and when to stop.
@@ -241,8 +236,8 @@ Each stage ends in a **runnable, usable app on both Mac and iPad**, with green C
 - Performance: large-deck test (5k cards), launch time, and queue-building time.
 - Accessibility audit (VoiceOver, Dynamic Type, contrast, reduced motion), and localisation-ready strings.
 - Privacy: privacy manifest, a documented list of what is sent to the LLM (only the card text, reference answer and the user's answer), and an in-app disclosure.
-- Real icon, onboarding, and empty states. Release build, notarised for the Mac, and distribution to the iPad (see §9).
-- Stretch: LLM "outcome check" exam before completion, widgets/Lock Screen card on the iPad, Shortcuts/App Intents.
+- Real icon, onboarding, and empty states. Release build, notarised for the Mac (the iPad follows in Stage 9).
+- Stretch: LLM "outcome check" exam before completion, Shortcuts/App Intents.
 - **Done when:** the release checklist passes, all stages' tests are green in CI, and the app has been used for a week of real study without data or scheduling issues.
 
 ### Bonus stage — Colour themes
@@ -255,14 +250,26 @@ Each stage ends in a **runnable, usable app on both Mac and iPad**, with green C
 - **Light and Dark are themes too.** Two themes are always present: **Light** and **Dark**. The colourful variants sit between them in the list, ordered from lightest to darkest. Themes replace the system Light/Dark setting once one is chosen. **Until the user picks a theme, the app follows the Mac or iPad's own appearance**: Light when the device is in light mode, Dark when it is in dark mode, and it switches with the device. Choosing a theme in Settings overrides this, and a "Match device" choice in the picker returns to it.
 - **Done when:** a fresh install follows the device's light or dark mode, the themes can be switched in Settings on Mac and iPad, the choice survives relaunch, and the contrast test passes for every theme.
 
+### Stage 9 — The iPad
+**Goal:** the app, finished on the Mac, runs on the iPad with all three modes.
+- `UNUserNotificationCenter` categories with answer actions (≤3 options **plus an "I don't know" action**; cards with more options are shown as tap-to-open or excluded, recorded in an ADR), and notification permission flow.
+- Queue planner that fills up to the pending-notification limit (using a safe cap below 64), re-plans on launch, foreground, and on each answered action. Handles the notification response in the background to log the `ReviewEvent` (including `dontKnow`). Because a notification action can't show the answer inline, the correct answer and explanation for **any** answer, and especially I don't know, are delivered as a follow-up notification and in an in-app "recent ambient" list.
+- Feedback after answering (a follow-up notification or an in-app "recent ambient" summary, since actions can't show a result inline; decision recorded in an ADR).
+- iPad-specific polish: mode switcher in the main UI, Split View/Stage Manager layouts, a Focus-filter integration if worthwhile.
+- **Done when:** on the physical iPad, ambient notifications arrive, are answered from the notification, and show up in review history and scheduling.
+- **First, a port check:** install the iOS platform, build the whole app for the iPad, and fix anything the Mac-first work let slip. Run it in the iPad Simulator and on the physical iPad.
+- iPad release: signing and distribution to the partner's iPad (see §9, the Apple Developer Program decision), and the iPad half of the accessibility, performance and privacy checks from Stage 8.
+- Stretch: widgets or a Lock Screen card, and Focus filters.
+- **Done when (whole stage):** the iPad runs the same app as the Mac, with ambient notifications answered from the notification, and the release checklist passes on both devices.
+
 ---
 
 ## 7. Cross-cutting definition of done (every stage)
-- Builds and passes tests for **macOS and iPad**, with lint clean and no warnings.
+- Builds and passes tests for **macOS** (and, once the iOS platform is installed, compiles for iOS), with lint clean and no warnings.
 - New logic has unit tests, and new user flows have a UI test where feasible.
 - Schema changes ship with a migration and a migration test.
 - ADR written for each significant decision, and README/CLAUDE.md updated.
-- Manually verified on the Mac and the physical iPad before the stage is closed.
+- Manually verified on the Mac before the stage is closed (the physical iPad joins in Stage 9).
 
 ## 8. Risks
 
@@ -288,5 +295,5 @@ Each stage ends in a **runnable, usable app on both Mac and iPad**, with green C
 - **"I don't know" on every card:** scored as incorrect (*Again*), logged as its own `dontKnow` outcome, immediately reveals the answer and explanation, and skips the LLM for free-text cards (§4.2, §4.4).
 
 **Still open**
-1. **Apple Developer Program ($99/yr)?** Without it, apps installed on the iPad via Xcode expire after 7 days and need reinstalling. With it you get 1-year installs, TestFlight for her iPad, and notarised Mac builds. This can wait until Stage 0's device-run step, but it must be settled before Stage 5 (iPad notifications) is used day to day.
+1. **Apple Developer Program ($99/yr)?** Without it, apps installed on the iPad via Xcode expire after 7 days and need reinstalling. With it you get 1-year installs, TestFlight for her iPad, and notarised Mac builds. This can wait until Stage 0's device-run step, but it must be settled before Stage 9 (the iPad) is used day to day.
 2. **Thresholds** for "deck learnt" (§4.3) and "problem card" (§4.4) ship with sensible defaults and are editable in Settings. Revisit after real use.
