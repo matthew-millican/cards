@@ -35,12 +35,14 @@ public struct ReviewEvent: Identifiable, Equatable, Sendable, Codable {
     public var rating: Rating
     /// Seconds from the card appearing to the answer.
     public var responseTime: TimeInterval
-    /// The option chosen; nil when the user chose "I don't know".
+    /// The option chosen; nil when the user chose "I don't know" or the card is free text.
     public var selectedOptionID: UUID?
+    /// The written answer and its grade; nil for multiple choice and for "I don't know".
+    public var freeText: FreeTextAnswer?
 
     public init(
         id: UUID = UUID(), cardID: UUID, deckID: UUID, reviewedAt: Date, mode: ReviewMode, outcome: ReviewOutcome,
-        rating: Rating, responseTime: TimeInterval, selectedOptionID: UUID?
+        rating: Rating, responseTime: TimeInterval, selectedOptionID: UUID?, freeText: FreeTextAnswer? = nil
     ) {
         self.id = id
         self.cardID = cardID
@@ -51,5 +53,6 @@ public struct ReviewEvent: Identifiable, Equatable, Sendable, Codable {
         self.rating = rating
         self.responseTime = responseTime
         self.selectedOptionID = selectedOptionID
+        self.freeText = freeText
     }
 }

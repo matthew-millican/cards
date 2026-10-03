@@ -103,10 +103,29 @@ final class ReviewEventRecord {
         selectedOptionID = event.selectedOptionID
     }
 
-    func event() -> ReviewEvent {
+    func event(freeText: FreeTextAnswer?) -> ReviewEvent {
         ReviewEvent(
             id: id, cardID: cardID, deckID: deckID, reviewedAt: reviewedAt, mode: mode, outcome: outcome,
-            rating: rating, responseTime: responseTime, selectedOptionID: selectedOptionID)
+            rating: rating, responseTime: responseTime, selectedOptionID: selectedOptionID, freeText: freeText)
+    }
+}
+
+/// The written answer and grade behind a free-text review; one per such review.
+@Model
+final class ReviewDetailRecord {
+    @Attribute(.unique) var eventID: UUID
+    var cardID: UUID
+    /// JSON-encoded `FreeTextAnswer`.
+    var data: Data
+
+    init(eventID: UUID, cardID: UUID, freeText: FreeTextAnswer) throws {
+        self.eventID = eventID
+        self.cardID = cardID
+        data = try JSON.encoder.encode(freeText)
+    }
+
+    func freeText() throws -> FreeTextAnswer {
+        try JSON.decoder.decode(FreeTextAnswer.self, from: data)
     }
 }
 

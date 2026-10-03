@@ -4,12 +4,14 @@ public enum AppError: Error, Sendable, Equatable {
     case validation(String)
     case notFound
     case storage(String)
+    case grading(GradingProblem)
 
     public var userMessage: String {
         switch self {
         case .validation(let message): message
         case .notFound: "That item could not be found."
         case .storage: "Something went wrong saving your data."
+        case .grading(let problem): problem.message
         }
     }
 }
