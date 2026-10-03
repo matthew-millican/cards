@@ -45,6 +45,18 @@ struct AmbientScheduleTests {
         #expect(next(now: time(20, 45), lastShown: time(20, 40)) == time(9, day: 6))
     }
 
+    @Test("the active hours are local clock times, also on the day the clocks go forward")
+    func daylightSaving() throws {
+        var london = Calendar(identifier: .gregorian)
+        london.timeZone = try #require(TimeZone(identifier: "Europe/London"))
+        // 29 March 2026: at 01:00 the clocks went forward to 02:00.
+        let night = try #require(london.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: 0, minute: 30)))
+        let opening = try #require(london.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: 9)))
+        let result = AmbientSchedule.nextCardTime(
+            now: night, lastShown: nil, shownToday: 0, config: AmbientConfig(), calendar: london)
+        #expect(result == opening)
+    }
+
     @Test("a pause delays the next card until it ends")
     func paused() {
         var config = AmbientConfig()

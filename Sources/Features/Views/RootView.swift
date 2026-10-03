@@ -87,7 +87,7 @@ public struct RootView: View {
             Text(backup.notice ?? "")
         }
         .onChange(of: selection) { _, newSelection in
-            if newSelection != nil { modes.select(.off) }
+            if newSelection != nil, modes.mode == .session { modes.select(.off) }
         }
         .sheet(item: $sheet) { sheet in
             switch sheet {
@@ -112,6 +112,5 @@ public struct RootView: View {
         .accessibilityLabel("Study mode")
         .accessibilityIdentifier("modePicker")
         .padding(12)
-        .background(.bar)
     }
 }

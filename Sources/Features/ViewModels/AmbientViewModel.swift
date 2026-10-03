@@ -25,7 +25,7 @@ public final class AmbientViewModel: ViewModel {
     public var config: AmbientConfig {
         didSet {
             settings.config = config
-            if schedule != nil { setRunning(true) }
+            if schedule != nil { startSchedule() }
         }
     }
 
@@ -69,6 +69,12 @@ public final class AmbientViewModel: ViewModel {
         nextCardAt = nil
         guard running else { return }
         lastShown = clock.now
+        startSchedule()
+    }
+
+    /// Plans the next card again, for example after a setting changed. The interval carries on from the last card.
+    private func startSchedule() {
+        schedule?.cancel()
         schedule = Task { await run() }
     }
 
@@ -80,17 +86,21 @@ public final class AmbientViewModel: ViewModel {
         config.pausedUntil = nil
     }
 
-    /// Waits for each card's time on the system clock, which keeps counting while the Mac sleeps, so after a wake
-    /// the next card is shown straight away if it has become due.
+    /// Waits for each card's time on the system clock, which keeps counting while the Mac sleeps. The time is worked
+    /// out again after every wait, so a card that fell due while asleep is shown only if it is still allowed.
     private func run() async {
         while !Task.isCancelled {
-            let next = AmbientSchedule.nextCardTime(
-                now: clock.now, lastShown: lastShown, shownToday: settings.shownCount(on: clock.now), config: config)
+            let next = nextCardTime()
             nextCardAt = next
             try? await Task.sleep(for: .seconds(max(0, next.timeIntervalSince(clock.now))))
-            if Task.isCancelled { return }
-            await showNextCard()
+            if !Task.isCancelled, nextCardTime() <= clock.now { await showNextCard() }
         }
+    }
+
+    private func nextCardTime() -> Date {
+        let now = clock.now
+        return AmbientSchedule.nextCardTime(
+            now: now, lastShown: lastShown, shownToday: settings.shownCount(on: now), config: config)
     }
 
     // MARK: Cards
@@ -104,20 +114,23 @@ public final class AmbientViewModel: ViewModel {
                 candidates += try await cards.cards(deckID: deck.id).filter { $0.content.kind == .multipleChoice }
             }
             states = try await reviews.memoryStates()
-            let unseen = candidates.filter { !alreadyShown.contains($0.id) }
-            guard
-                let card = StudyQueue.build(
-                    cards: unseen, states: states, at: clock.now, limit: 1, newCardLimit: 1, fsrs: fsrs
-                ).first
-            else {
+            var card = mostWorthwhile(of: candidates.filter { !alreadyShown.contains($0.id) })
+            if card == nil {
                 alreadyShown = []
-                return
+                card = mostWorthwhile(of: candidates)
             }
+            // Ambient mode may have been turned off while the cards were loading.
+            guard let card, !Task.isCancelled else { return }
             alreadyShown.insert(card.id)
             settings.recordShown(on: clock.now)
             shownAt = clock.now
+            errorMessage = nil
             phase = .asking(Question(card: card))
         }
+    }
+
+    private func mostWorthwhile(of cards: [Card]) -> Card? {
+        StudyQueue.build(cards: cards, states: states, at: clock.now, limit: 1, newCardLimit: 1, fsrs: fsrs).first
     }
 
     public func choose(_ option: ChoiceOption) async {
@@ -136,6 +149,7 @@ public final class AmbientViewModel: ViewModel {
 
     /// Shows the answer straight away, then saves the review. If saving fails the question is shown again.
     private func answer(_ question: Question, chosen: UUID?, outcome: ReviewOutcome) async {
+        errorMessage = nil
         let now = clock.now
         let seconds = now.timeIntervalSince(shownAt)
         let rating = outcome.rating(responseTime: seconds, mode: .ambient)

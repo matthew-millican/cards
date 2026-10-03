@@ -115,9 +115,62 @@ struct AmbientViewModelTests {
 
         model.dismiss()
         await model.showNextCard()
-        #expect(model.phase == .idle)
+        #expect(shownQuestion(model) != nil)
+    }
+
+    @Test("a card answered earlier comes back once it is due, in the same run")
+    func dueAgain() async throws {
+        _ = try await deckWithCard()
+        let model = harness.ambient()
+        await model.showNextCard()
+        try await model.choose(correctOption(#require(shownQuestion(model))))
+        model.dismiss()
+
+        harness.clock.advance(days: 60)
         await model.showNextCard()
         #expect(shownQuestion(model) != nil)
+    }
+
+    @Test("a card load that is cancelled, because ambient mode was turned off, shows nothing")
+    func cancelledLoad() async throws {
+        _ = try await deckWithCard()
+        let model = harness.ambient()
+        let loading = Task { await model.showNextCard() }
+        loading.cancel()
+        await loading.value
+        #expect(model.phase == .idle)
+    }
+
+    @Test("changing a setting keeps the card on screen and the interval running from the last card")
+    func configChangeKeepsTimer() async throws {
+        _ = try await deckWithCard()
+        let model = harness.ambient()
+        model.config.activeFromHour = 0
+        model.config.activeUntilHour = 24
+        let start = harness.clock.now
+        model.setRunning(true)
+        await model.showNextCard()
+        harness.clock.advance(seconds: 20 * 60)
+
+        model.config.intervalMinutes = 60
+        for _ in 0..<1000 where model.nextCardAt != start.addingTimeInterval(3600) { await Task.yield() }
+        #expect(model.nextCardAt == start.addingTimeInterval(3600))
+        #expect(shownQuestion(model) != nil)
+        model.setRunning(false)
+    }
+
+    @Test("an error from one card is not shown on the next")
+    func errorIsClearedForNextCard() async throws {
+        _ = try await deckWithCard(prompt: "First")
+        _ = try await deckWithCard("Other", prompt: "Second")
+        let model = harness.ambient(reviews: FailingReviewRepository())
+        await model.showNextCard()
+        try await model.choose(correctOption(#require(shownQuestion(model))))
+        #expect(model.errorMessage != nil)
+
+        model.dismiss()
+        await model.showNextCard()
+        #expect(model.errorMessage == nil)
     }
 
     @Test("only decks in the chosen scope are used")

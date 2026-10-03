@@ -19,11 +19,17 @@ public enum AmbientSchedule {
 
     private static func withinActiveHours(_ time: Date, config: AmbientConfig, calendar: Calendar) -> Date {
         let day = calendar.startOfDay(for: time)
-        let opens = calendar.date(byAdding: .hour, value: config.activeFromHour, to: day) ?? time
-        let closes = calendar.date(byAdding: .hour, value: config.activeUntilHour, to: day) ?? time
+        let opens = hour(config.activeFromHour, on: day, calendar: calendar)
+        let closes = hour(config.activeUntilHour, on: day, calendar: calendar)
         if time < opens { return opens }
         if time < closes { return time }
         let nextDay = calendar.date(byAdding: .day, value: 1, to: day) ?? day
-        return calendar.date(byAdding: .hour, value: config.activeFromHour, to: nextDay) ?? time
+        return hour(config.activeFromHour, on: nextDay, calendar: calendar)
+    }
+
+    /// `hour` o'clock local time on the day starting at `day`, where 24 means the midnight that ends the day.
+    private static func hour(_ hour: Int, on day: Date, calendar: Calendar) -> Date {
+        let base = calendar.date(byAdding: .day, value: hour / 24, to: day) ?? day
+        return calendar.date(bySettingHour: hour % 24, minute: 0, second: 0, of: base) ?? base
     }
 }
