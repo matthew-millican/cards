@@ -27,6 +27,8 @@ targets:
       - package: CardsKit
         product: Scheduling
       - package: CardsKit
+        product: Grading
+      - package: CardsKit
         product: Features
     settings:
       base:

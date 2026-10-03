@@ -82,7 +82,7 @@ public protocol APIKeyStore: Sendable {
 }
 
 /// Why an answer could not be graded.
-public enum GradingProblem: Sendable, Equatable {
+public enum GradingProblem: Error, Sendable, Equatable {
     case noAPIKey
     case invalidAPIKey
     case rateLimited
