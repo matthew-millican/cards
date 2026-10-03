@@ -22,8 +22,7 @@ public struct RootView: View {
     @State private var library: DeckLibraryViewModel
     @State private var selection: UUID?
     @State private var sheet: Sheet?
-    // Placeholder until Stage 2/4 make modes real.
-    @State private var mode: AppMode = .off
+    @State private var modes = ModeController()
 
     public init(environment: AppEnvironment) {
         self.environment = environment
@@ -46,7 +45,11 @@ public struct RootView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { modeBar }
             .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 420)
         } detail: {
-            if let selection {
+            if modes.mode == .session {
+                NavigationStack {
+                    StudyView(environment: environment) { modes.select(.off) }
+                }
+            } else if let selection {
                 NavigationStack {
                     DeckDetailView(deckID: selection, environment: environment, changes: changes)
                 }
@@ -60,6 +63,9 @@ public struct RootView: View {
         .task(id: changes.revision) {
             await library.load()
             if let selection, !library.rows.contains(where: { $0.id == selection }) { self.selection = nil }
+        }
+        .onChange(of: selection) { _, newSelection in
+            if newSelection != nil { modes.select(.off) }
         }
         .sheet(item: $sheet) { sheet in
             switch sheet {
@@ -75,16 +81,14 @@ public struct RootView: View {
 
     private var modeBar: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Picker("Mode", selection: $mode) {
-                Text("Off").tag(AppMode.off)
-                Text("Session").tag(AppMode.session)
-                Text("Ambient").tag(AppMode.ambient)
+            Picker("Mode", selection: Binding(get: { modes.mode }, set: { modes.select($0) })) {
+                ForEach(ModeController.available, id: \.self) { Text($0.rawValue.capitalized) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             .accessibilityLabel("Study mode")
             .accessibilityIdentifier("modePicker")
-            Text("Study modes arrive in the next stages.").font(.caption2).foregroundStyle(.tertiary)
+            Text("Ambient mode arrives in a later stage.").font(.caption2).foregroundStyle(.tertiary)
         }
         .padding(12)
         .background(.bar)

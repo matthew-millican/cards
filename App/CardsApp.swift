@@ -37,7 +37,7 @@ private enum Startup {
             // UI tests launch with -UITests so they run against a throwaway in-memory database.
             let inMemory = ProcessInfo.processInfo.arguments.contains("-UITests")
             let store = CardsStore(modelContainer: try PersistenceController.makeContainer(inMemory: inMemory))
-            return .ready(AppEnvironment(decks: store, cards: store))
+            return .ready(AppEnvironment(decks: store, cards: store, reviews: store))
         } catch {
             return .failed("The database could not be opened (\(String(describing: type(of: error)))).")
         }

@@ -12,7 +12,9 @@ final class TestClock: AppClock, @unchecked Sendable {
 
     var now: Date { lock.withLock { current } }
 
-    func advance(days: Double) { lock.withLock { current = current.addingTimeInterval(days * 86_400) } }
+    func advance(days: Double) { advance(seconds: days * 86_400) }
+
+    func advance(seconds: Double) { lock.withLock { current = current.addingTimeInterval(seconds) } }
 }
 
 /// A repository that can be told to fail, to exercise error paths.
@@ -26,6 +28,13 @@ actor FailingDeckRepository: DeckRepository {
     func purge(id: UUID) async throws { throw AppError.storage("boom") }
     func purgeExpired(now: Date) async throws -> Int { throw AppError.storage("boom") }
     func cardCounts() async throws -> [UUID: Int] { throw AppError.storage("boom") }
+}
+
+/// A review repository whose writes fail.
+actor FailingReviewRepository: ReviewRepository {
+    func record(_ event: ReviewEvent, state: MemoryState) async throws { throw AppError.storage("boom") }
+    func memoryStates() async throws -> [UUID: MemoryState] { [:] }
+    func events(deckID: UUID) async throws -> [ReviewEvent] { [] }
 }
 
 @MainActor
@@ -52,6 +61,10 @@ struct Harness {
             deckID: deckID,
             content: .multipleChoice(prompt: prompt, options: options, correctOptionID: options[0].id),
             outcomeIDs: outcomeIDs, createdAt: clock.now)
+    }
+
+    var environment: AppEnvironment {
+        AppEnvironment(decks: store, cards: store, reviews: store, clock: clock)
     }
 
     func library() -> DeckLibraryViewModel {

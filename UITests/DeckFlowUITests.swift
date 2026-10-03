@@ -116,4 +116,69 @@ final class DeckFlowUITests: XCTestCase {
         XCTAssertFalse(app.buttons["saveButton"].waitForExistence(timeout: 3))
         snap(app, "4-deck-detail-with-card")
     }
+
+    // MARK: Study session
+
+    @MainActor
+    private func createDeck(_ app: XCUIApplication, title: String) {
+        app.buttons["newDeckButton"].firstMatch.click()
+        let titleField = app.textFields["deckTitleField"]
+        XCTAssertTrue(titleField.waitForExistence(timeout: 5))
+        titleField.click()
+        titleField.typeText(title)
+        app.buttons["saveButton"].click()
+        let row = deckRow(app, containing: title)
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.click()
+    }
+
+    @MainActor
+    private func addMultipleChoiceCard(_ app: XCUIApplication, question: String, correct: String, wrong: String) {
+        app.buttons["addCardButton"].firstMatch.click()
+        let questionField = app.textViews["editor-Question"]
+        XCTAssertTrue(questionField.waitForExistence(timeout: 5))
+        questionField.click()
+        questionField.typeText(question)
+        for (id, text) in [("option-1", correct), ("option-2", wrong), ("option-3", "Neither"), ("option-4", "Both")] {
+            let field = app.descendants(matching: .any)[id].firstMatch
+            field.click()
+            field.typeText(text)
+        }
+        app.buttons["Mark option 1 as correct"].click()
+        app.buttons["saveButton"].click()
+        XCTAssertFalse(app.buttons["saveButton"].waitForExistence(timeout: 3))
+    }
+
+    @MainActor
+    func testStudySessionWithDontKnow() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITests"]
+        app.launch()
+        createDeck(app, title: "Capitals")
+        addMultipleChoiceCard(app, question: "Capital of France?", correct: "Paris", wrong: "Lyon")
+
+        // Start a session in Session mode
+        app.radioButtons["Session"].click()
+        app.buttons["startSessionButton"].click()
+        let dontKnow = app.buttons["dontKnowButton"]
+        XCTAssertTrue(dontKnow.waitForExistence(timeout: 5))
+        snap(app, "study-1-question")
+
+        // "I don't know" shows the answer, and the card comes back once
+        dontKnow.click()
+        XCTAssertTrue(app.buttons["continueButton"].waitForExistence(timeout: 5))
+        snap(app, "study-2-revealed")
+        app.buttons["continueButton"].click()
+        XCTAssertTrue(dontKnow.waitForExistence(timeout: 5))
+
+        // Skip the retry too, which ends the session
+        dontKnow.click()
+        app.buttons["continueButton"].click()
+
+        // Summary, then back to browsing
+        XCTAssertTrue(app.buttons["doneButton"].waitForExistence(timeout: 5))
+        snap(app, "study-3-summary")
+        app.buttons["doneButton"].click()
+        XCTAssertTrue(app.buttons["newDeckButton"].waitForExistence(timeout: 5))
+    }
 }

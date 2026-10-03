@@ -1,13 +1,12 @@
 import Domain
 
-/// Plumbing shared by the view models: a user-facing error message, and change notification after writes.
+/// A view model that can show the user an error message.
 @MainActor
-protocol ViewModel: AnyObject {
+protocol ErrorReporting: AnyObject {
     var errorMessage: String? { get set }
-    var changes: ChangeTracker { get }
 }
 
-extension ViewModel {
+extension ErrorReporting {
     /// Runs `work`. On failure, shows the error and returns false.
     @discardableResult
     func attempt(_ work: () async throws -> Void) async -> Bool {
@@ -19,7 +18,15 @@ extension ViewModel {
             return false
         }
     }
+}
 
+/// A view model whose writes change data other screens show.
+@MainActor
+protocol ViewModel: ErrorReporting {
+    var changes: ChangeTracker { get }
+}
+
+extension ViewModel {
     /// Like `attempt`, and tells other screens that the data changed.
     @discardableResult
     func mutate(_ work: () async throws -> Void) async -> Bool {

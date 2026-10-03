@@ -26,11 +26,11 @@ let package = Package(
         // SwiftUI screens, view models and rich-text rendering shared by the Mac and iPad apps.
         .target(
             name: "Features",
-            dependencies: ["Domain", .product(name: "SwiftMath", package: "SwiftMath")],
+            dependencies: ["Domain", "Scheduling", .product(name: "SwiftMath", package: "SwiftMath")],
             swiftSettings: strict),
 
         .testTarget(name: "DomainTests", dependencies: ["Domain"], swiftSettings: strict),
-        .testTarget(name: "FeaturesTests", dependencies: ["Features", "Domain"], swiftSettings: strict),
+        .testTarget(name: "FeaturesTests", dependencies: ["Features", "Domain", "Scheduling"], swiftSettings: strict),
         .testTarget(name: "SchedulingTests", dependencies: ["Scheduling", "Domain"], swiftSettings: strict),
         .testTarget(name: "PersistenceTests", dependencies: ["Persistence", "Domain"], swiftSettings: strict),
     ]

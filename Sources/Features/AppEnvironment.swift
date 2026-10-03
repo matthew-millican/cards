@@ -14,11 +14,16 @@ public final class ChangeTracker {
 public struct AppEnvironment: Sendable {
     public let decks: any DeckRepository
     public let cards: any CardRepository
+    public let reviews: any ReviewRepository
     public let clock: any AppClock
 
-    public init(decks: any DeckRepository, cards: any CardRepository, clock: any AppClock = SystemClock()) {
+    public init(
+        decks: any DeckRepository, cards: any CardRepository, reviews: any ReviewRepository,
+        clock: any AppClock = SystemClock()
+    ) {
         self.decks = decks
         self.cards = cards
+        self.reviews = reviews
         self.clock = clock
     }
 }
