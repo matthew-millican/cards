@@ -19,7 +19,7 @@ struct DeckActivityView: View {
             Label(streakText, systemImage: "flame.fill").foregroundStyle(activity.streak > 0 ? .orange : .secondary)
             chart(
                 "Reviews",
-                caption: "Each square is a day over the last 12 weeks. Darker means more cards reviewed."
+                caption: "Each block is a day over the last 12 weeks. Darker means more cards reviewed."
             ) { reviewCalendar }
             chart(
                 "Accuracy",
@@ -49,24 +49,35 @@ struct DeckActivityView: View {
         }
     }
 
-    /// One square per day, a column per week, darker the more was reviewed.
+    /// One cell per day, a column per week, darker the more was reviewed. The columns share the full width.
     private var reviewCalendar: some View {
         let calendar = Calendar.current
-        // Empty squares before the first day, so the columns line up with real weeks.
+        // Empty cells before the first day, so the columns line up with real weeks.
         let leadingDays = (calendar.component(.weekday, from: activity.history[0].date) - calendar.firstWeekday + 7) % 7
-        return LazyHGrid(
-            rows: Array(repeating: GridItem(.fixed(Self.squareSize), spacing: Self.squareGap), count: 7),
-            spacing: Self.squareGap
-        ) {
-            ForEach(0..<leadingDays, id: \.self) { _ in Color.clear }
-            ForEach(activity.history) { day in
-                RoundedRectangle(cornerRadius: Self.squareCorner)
-                    .fill(Color.accentColor.opacity(strength(of: day)))
-                    .accessibilityLabel(day.date.formatted(date: .abbreviated, time: .omitted))
-                    .accessibilityValue("\(day.reviews) reviews")
+        let weeks = (leadingDays + activity.history.count + 6) / 7
+        return Grid(horizontalSpacing: Self.squareGap, verticalSpacing: Self.squareGap) {
+            ForEach(0..<7, id: \.self) { weekday in
+                GridRow {
+                    ForEach(0..<weeks, id: \.self) { week in
+                        cell(for: week * 7 + weekday - leadingDays)
+                    }
+                }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func cell(for index: Int) -> some View {
+        if activity.history.indices.contains(index) {
+            let day = activity.history[index]
+            RoundedRectangle(cornerRadius: Self.squareCorner)
+                .fill(Color.accentColor.opacity(strength(of: day)))
+                .frame(maxWidth: .infinity, minHeight: Self.squareSize, maxHeight: Self.squareSize)
+                .accessibilityLabel(day.date.formatted(date: .abbreviated, time: .omitted))
+                .accessibilityValue("\(day.reviews) reviews")
+        } else {
+            Color.clear.frame(height: Self.squareSize)
+        }
     }
 
     private func strength(of day: DeckActivity.Day) -> Double {
