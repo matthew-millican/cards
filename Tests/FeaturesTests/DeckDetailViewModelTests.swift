@@ -11,7 +11,7 @@ struct DeckDetailViewModelTests {
         DeckDetailViewModel(
             deckID: deck.id, decks: harness.store, cards: harness.store, reviews: harness.store,
             changes: harness.changes, clock: harness.clock,
-            suggestions: LearntSuggestions(defaults: Harness.freshDefaults()))
+            dismissals: Dismissals(defaults: Harness.freshDefaults()))
     }
 
     @Test("loads the deck and its cards")

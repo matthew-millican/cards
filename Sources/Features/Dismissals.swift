@@ -1,0 +1,33 @@
+public import Domain
+public import Foundation
+public import Scheduling
+
+/// Remembers when the user said "Not yet" or "Dismiss" to a suggestion, so it stays away until something changes.
+/// Kept on this device.
+public struct Dismissals {
+    private let defaults: UserDefaults
+
+    public init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    public static func learntKey(_ deckID: UUID) -> String { "learntSuggestion.dismissed.\(deckID)" }
+    public static func cardKey(_ cardID: UUID) -> String { "cardHealth.dismissed.\(cardID)" }
+
+    public func dismissedAt(_ key: String) -> Date? {
+        defaults.object(forKey: key) as? Date
+    }
+
+    public func dismiss(_ key: String, at date: Date) {
+        defaults.set(date, forKey: key)
+    }
+
+    /// The problem cards the user has not dismissed since their latest review. `events` are the cards' reviews.
+    public func unhandled(_ flagged: [CardHealth], events: [ReviewEvent]) -> [CardHealth] {
+        let lastReview = Dictionary(grouping: events, by: \.cardID).mapValues { $0.map(\.reviewedAt).max() }
+        return flagged.filter { health in
+            guard let dismissed = dismissedAt(Self.cardKey(health.id)) else { return true }
+            return (lastReview[health.id].flatMap { $0 } ?? .distantPast) > dismissed
+        }
+    }
+}

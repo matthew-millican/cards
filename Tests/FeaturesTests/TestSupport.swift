@@ -187,3 +187,27 @@ struct Harness {
         DeckLibraryViewModel(decks: store, changes: changes, clock: clock)
     }
 }
+
+extension Harness {
+    /// Records one review of `card`, `daysAgo` days before now, with the rating that outcome earns.
+    func recordReview(_ card: Card, _ outcome: ReviewOutcome, daysAgo: Double) async throws {
+        let reviewedAt = clock.now.addingTimeInterval(-daysAgo * 86_400)
+        let rating = outcome.rating(responseTime: 8)
+        let event = ReviewEvent(
+            cardID: card.id, deckID: card.deckID, reviewedAt: reviewedAt, mode: .session, outcome: outcome,
+            rating: rating, responseTime: 8, selectedOptionID: nil)
+        let state = MemoryState(
+            stability: 1, difficulty: 5, lastReviewedAt: reviewedAt, dueAt: reviewedAt.addingTimeInterval(86_400))
+        try await store.record(event, state: state)
+    }
+
+    /// A deck with one card that has been answered wrongly five times in a row, so it needs attention.
+    func deckWithProblemCard(_ title: String = "Hard") async throws -> (deck: Deck, card: Card) {
+        let deck = self.deck(title)
+        let card = mcCard(deckID: deck.id, prompt: "Hard one?")
+        try await store.save(deck)
+        try await store.save(card)
+        for daysAgo in [5.0, 4, 3, 2, 1] { try await recordReview(card, .incorrect, daysAgo: daysAgo) }
+        return (deck, card)
+    }
+}

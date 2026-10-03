@@ -15,6 +15,8 @@ public final class DeckDetailViewModel: ViewModel {
     public private(set) var examOutlook: ExamOutlook?
     /// The exam date has passed and the deck is still active, so it is time to complete it or set a new date.
     public private(set) var examHasPassed = false
+    /// Cards that keep being answered badly and have not been dismissed, the worst first.
+    public private(set) var needsAttention: [CardHealth] = []
     /// Study history and the reviews coming up.
     public private(set) var activity: DeckActivity?
     /// True while the deck looks learnt, the user has not said "Not yet" since their last review, and it is active.
@@ -26,19 +28,19 @@ public final class DeckDetailViewModel: ViewModel {
     private let decks: any DeckRepository
     private let cardRepository: any CardRepository
     private let reviews: any ReviewRepository
-    private let suggestions: LearntSuggestions
+    private let dismissals: Dismissals
     private let clock: any AppClock
     private var lastReviewedAt: Date?
 
     public init(
         deckID: UUID, decks: any DeckRepository, cards: any CardRepository, reviews: any ReviewRepository,
-        changes: ChangeTracker, clock: any AppClock, suggestions: LearntSuggestions = LearntSuggestions()
+        changes: ChangeTracker, clock: any AppClock, dismissals: Dismissals = Dismissals()
     ) {
         self.deckID = deckID
         self.decks = decks
         self.cardRepository = cards
         self.reviews = reviews
-        self.suggestions = suggestions
+        self.dismissals = dismissals
         self.changes = changes
         self.clock = clock
     }
@@ -62,7 +64,7 @@ public final class DeckDetailViewModel: ViewModel {
 
     /// The user is not ready to call the deck learnt. It is suggested again after their next review.
     public func dismissSuggestion() {
-        suggestions.dismiss(deckID, at: clock.now)
+        dismissals.dismiss(Dismissals.learntKey(deckID), at: clock.now)
         isSuggestingCompletion = false
     }
 
@@ -70,10 +72,11 @@ public final class DeckDetailViewModel: ViewModel {
         let events = try await reviews.events(deckID: deckID)
         let states = try await reviews.memoryStates()
         progress = DeckProgress.evaluate(deck: deck, cards: cards, states: states, events: events, now: clock.now)
+        needsAttention = dismissals.unhandled(CardHealth.flagged(cards: cards, events: events), events: events)
         examOutlook = ExamOutlook.evaluate(deck: deck, cards: cards, states: states, now: clock.now)
         examHasPassed = deck.status == .active && (deck.daysUntilExam(now: clock.now) ?? 0) < 0
         activity = DeckActivity.evaluate(cards: cards, states: states, events: events, now: clock.now)
-        let dismissedAt = suggestions.dismissedAt(deckID)
+        let dismissedAt = dismissals.dismissedAt(Dismissals.learntKey(deckID))
         let reviewedSince = dismissedAt.map { dismissed in events.contains { $0.reviewedAt > dismissed } } ?? true
         isSuggestingCompletion = deck.status == .active && progress?.isLearnt == true && reviewedSince
     }

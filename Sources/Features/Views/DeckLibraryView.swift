@@ -9,6 +9,7 @@ struct DeckLibraryView: View {
     let onNewDeck: () -> Void
     let onEditDeck: (Deck) -> Void
     let onShowDeleted: () -> Void
+    let onShowAttention: () -> Void
     let onExport: (_ includingHistory: Bool) -> Void
     let onImport: () -> Void
     let onShowSettings: () -> Void
@@ -42,6 +43,7 @@ struct DeckLibraryView: View {
             }
             ToolbarItem {
                 Menu {
+                    Button("Needs Attention…", action: onShowAttention)
                     Button("Recently Deleted (\(model.deletedCount))", action: onShowDeleted)
                     Divider()
                     Button("Export Library…") { onExport(false) }

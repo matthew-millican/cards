@@ -30,6 +30,8 @@
         private static let historyDays = 45
         private static let newCardsPerDay = 3
         private static let skippedDayChance = 0.2
+        private static let dontKnowChance = 0.3
+        private static let temptingOptionChance = 0.7
         /// The most recent days are always studied, so there is a streak.
         private static let streakDays = 3
 
@@ -44,6 +46,9 @@
             Template(
                 title: "Probability", tags: ["maths"], outcomes: ["Count outcomes", "Work out a probability"],
                 questions: (2...12).map(diceSum), examInDays: nil, startedShare: 0.5, accuracy: 0.65),
+            Template(
+                title: "Hard facts", tags: ["maths"], outcomes: ["Add small numbers"],
+                questions: (10...17).map(sum), examInDays: nil, startedShare: 1, accuracy: 0.3),
             Template(
                 title: "Old module", tags: ["archive"], outcomes: ["Add small numbers"],
                 questions: (1...6).map(sum), examInDays: -3, startedShare: 1, accuracy: 0.9),
@@ -118,6 +123,19 @@
             }
         }
 
+        /// Right with probability `accuracy`. A wrong answer is sometimes "I don't know", and otherwise usually the
+        /// same tempting option, as with a card whose wrong option is misleading.
+        private static func answer(
+            to card: Card, accuracy: Double, _ random: inout SeededGenerator
+        ) -> (outcome: ReviewOutcome, chosen: UUID?) {
+            guard case .multipleChoice(_, let options, let correctID) = card.content else { return (.incorrect, nil) }
+            if Double.random(in: 0..<1, using: &random) < accuracy { return (.correct, correctID) }
+            if Double.random(in: 0..<1, using: &random) < dontKnowChance { return (.dontKnow, nil) }
+            let wrong = options.filter { $0.id != correctID }
+            let tempting = Double.random(in: 0..<1, using: &random) < temptingOptionChance
+            return (.incorrect, (tempting ? wrong.first : wrong.randomElement(using: &random))?.id)
+        }
+
         private static func replayHistory(
             of cards: [Card], in template: Template, _ environment: AppEnvironment, now: Date,
             _ random: inout SeededGenerator
@@ -133,15 +151,14 @@
                 let notStarted = cards.filter { states[$0.id] == nil }.prefix(max(0, cardsToStart - states.count))
                 let due = cards.filter { states[$0.id].map { $0.dueAt <= date } ?? false }
                 for card in due + notStarted.prefix(newCardsPerDay) {
-                    let outcome: ReviewOutcome =
-                        Double.random(in: 0..<1, using: &random) < template.accuracy ? .correct : .incorrect
+                    let (outcome, chosen) = answer(to: card, accuracy: template.accuracy, &random)
                     let mode: ReviewMode = Double.random(in: 0..<1, using: &random) < 0.15 ? .ambient : .session
                     let seconds = Double.random(in: 2..<25, using: &random)
                     let rating = outcome.rating(responseTime: seconds, mode: mode)
                     let state = fsrs.review(states[card.id], rating: rating, at: date, examDate: examDate)
                     let event = ReviewEvent(
                         cardID: card.id, deckID: card.deckID, reviewedAt: date, mode: mode, outcome: outcome,
-                        rating: rating, responseTime: seconds, selectedOptionID: nil)
+                        rating: rating, responseTime: seconds, selectedOptionID: chosen)
                     try await environment.reviews.record(event, state: state)
                     states[card.id] = state
                 }

@@ -7,9 +7,11 @@ public struct DeckDetailView: View {
         case editDeck
         case newCard
         case editCard(Card)
+        case health(CardHealth)
 
         var id: String {
             switch self {
+            case .health(let health): "health-\(health.id)"
             case .editDeck: "editDeck"
             case .newCard: "newCard"
             case .editCard(let card): "card-\(card.id)"
@@ -52,12 +54,19 @@ public struct DeckDetailView: View {
         List {
             headerSection(deck)
             if model.examHasPassed {
-                examPassedSection
+                ExamPassedSection(
+                    onComplete: { Task { await model.setStatus(.completed) } }, onSetDate: { sheet = .editDeck })
             } else if let outlook = model.examOutlook {
-                examSection(outlook)
+                ExamSection(outlook: outlook)
             }
-            if model.isSuggestingCompletion { learntSection }
+            if model.isSuggestingCompletion {
+                LearntSection(
+                    onComplete: { Task { await model.setStatus(.completed) } }, onNotYet: { model.dismissSuggestion() })
+            }
             outcomesSection(deck)
+            if !model.needsAttention.isEmpty {
+                NeedsAttentionSection(items: model.needsAttention) { sheet = .health($0) }
+            }
             if let activity = model.activity, activity.hasHistory {
                 Section("Activity") { DeckActivityView(activity: activity) }
             }
@@ -65,16 +74,7 @@ public struct DeckDetailView: View {
         }
         .navigationTitle(deck.title)
         .toolbar { toolbar(for: deck) }
-        .sheet(item: $sheet) { sheet in
-            switch sheet {
-            case .editDeck:
-                DeckEditorView(deck: deck, environment: environment, changes: changes)
-            case .newCard:
-                CardEditorView(deck: deck, card: nil, environment: environment, changes: changes)
-            case .editCard(let card):
-                CardEditorView(deck: deck, card: card, environment: environment, changes: changes)
-            }
-        }
+        .sheet(item: $sheet) { sheetContent($0, deck: deck) }
         .confirmationDialog(
             "Delete “\(deck.title)”?", isPresented: $confirmDeleteDeck, titleVisibility: .visible
         ) {
@@ -90,6 +90,20 @@ public struct DeckDetailView: View {
             Button("Delete Card", role: .destructive) { Task { await model.deleteCard(card) } }
         } message: { _ in
             Text("This cannot be undone.")
+        }
+    }
+
+    @ViewBuilder
+    private func sheetContent(_ sheet: Sheet, deck: Deck) -> some View {
+        switch sheet {
+        case .editDeck:
+            DeckEditorView(deck: deck, environment: environment, changes: changes)
+        case .newCard:
+            CardEditorView(deck: deck, card: nil, environment: environment, changes: changes)
+        case .editCard(let card):
+            CardEditorView(deck: deck, card: card, environment: environment, changes: changes)
+        case .health(let health):
+            CardHealthDetailView(health: health, deck: deck, environment: environment, changes: changes)
         }
     }
 
@@ -144,57 +158,6 @@ public struct DeckDetailView: View {
                 .font(.caption).foregroundStyle(.orange)
         } else {
             Text("\(item.cardCount) cards").font(.caption).foregroundStyle(.secondary)
-        }
-    }
-
-    private var examPassedSection: some View {
-        Section {
-            Label("The exam date has passed", systemImage: "calendar.badge.exclamationmark").foregroundStyle(.orange)
-            Text("Cards are scheduled normally again. Mark the deck completed, or set a new exam date.")
-                .font(.callout).foregroundStyle(.secondary)
-            HStack {
-                Button("Mark Completed") { Task { await model.setStatus(.completed) } }
-                Button("Set a New Date") { sheet = .editDeck }
-            }
-        }
-    }
-
-    private func examSection(_ outlook: ExamOutlook) -> some View {
-        Section("Exam") {
-            if outlook.isOnTrack {
-                Label("On track", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-            } else {
-                Label("Behind", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-            }
-            if let recall = outlook.predictedRecall {
-                LabeledContent("Expected recall on the day") {
-                    Text(recall, format: .percent.precision(.fractionLength(0)))
-                }
-            }
-            if outlook.notStarted > 0 {
-                Text(
-                    """
-                    \(outlook.notStarted) cards not started yet. Starting about \(outlook.newCardsPerDay) a day \
-                    keeps them on pace.
-                    """
-                ).font(.callout).foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private var learntSection: some View {
-        Section {
-            Label("This deck looks learnt", systemImage: "checkmark.seal.fill").foregroundStyle(.green)
-            Text(
-                """
-                Every outcome has enough cards and is still remembered, most cards have lasted long gaps, and each \
-                card has been answered correctly in recent sessions.
-                """
-            ).font(.callout).foregroundStyle(.secondary)
-            HStack {
-                Button("Mark Completed") { Task { await model.setStatus(.completed) } }
-                Button("Not Yet") { model.dismissSuggestion() }
-            }
         }
     }
 
