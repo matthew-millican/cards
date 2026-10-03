@@ -240,6 +240,16 @@ Each stage ends in a **runnable, usable app on both Mac and iPad**, with green C
 - Stretch: LLM "outcome check" exam before completion, widgets/Lock Screen card on the iPad, Shortcuts/App Intents.
 - **Done when:** the release checklist passes, all stages' tests are green in CI, and the app has been used for a week of real study without data or scheduling issues.
 
+### Bonus stage — Colour themes
+**Goal:** the app's colours can be changed from Settings. Built after the main stages; it does not block release.
+- A **theme** is a **name** plus **four hexadecimal colours**, all chosen by the owner. Four themes exist so far and more will be added, so themes are data (a list of name and four hex values in one place), not code: adding a theme means adding one entry.
+- The four colours' roles (for example background, surface, text, accent) are fixed once, when the first theme is wired up, and every theme supplies all four.
+- **Settings** gets an "Appearance" section: a picker listing each theme by name with a small swatch of its four colours, applied immediately and remembered per device.
+- Views take colours from the selected theme through one shared place, never hard-coded, so no screen needs to know which theme is active.
+- Text must stay readable on every theme: a test checks the contrast between the text colour and the background and surface colours for each theme, so a poorly chosen new theme is caught.
+- **Light and Dark are themes too.** Two themes are always present: **Light** and **Dark**. The colourful variants sit between them in the list, ordered from lightest to darkest. Themes replace the system Light/Dark setting once one is chosen. **Until the user picks a theme, the app follows the Mac or iPad's own appearance**: Light when the device is in light mode, Dark when it is in dark mode, and it switches with the device. Choosing a theme in Settings overrides this, and a "Match device" choice in the picker returns to it.
+- **Done when:** a fresh install follows the device's light or dark mode, the themes can be switched in Settings on Mac and iPad, the choice survives relaunch, and the contrast test passes for every theme.
+
 ---
 
 ## 7. Cross-cutting definition of done (every stage)
