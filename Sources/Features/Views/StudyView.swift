@@ -1,3 +1,4 @@
+import Domain
 public import SwiftUI
 
 /// Session mode: choose what to study, answer one card at a time, then see the results.
@@ -48,23 +49,7 @@ private struct StudySetupView: View {
     var body: some View {
         Form {
             Section("What to study") {
-                Picker("Decks", selection: $model.scope) {
-                    Text("All active decks").tag(StudySessionViewModel.Scope.allDecks)
-                    if !model.availableDecks.isEmpty {
-                        Section("Deck") {
-                            ForEach(model.availableDecks) {
-                                Text($0.title).tag(StudySessionViewModel.Scope.deck($0.id))
-                            }
-                        }
-                    }
-                    if !model.availableTags.isEmpty {
-                        Section("Tag") {
-                            ForEach(model.availableTags, id: \.self) {
-                                Text("#\($0)").tag(StudySessionViewModel.Scope.tag($0))
-                            }
-                        }
-                    }
-                }
+                ScopePicker(scope: $model.scope, decks: model.availableDecks)
             }
             Section {
                 Stepper("Cards per session: \(model.sessionSize)", value: $model.sessionSize, in: 5...100, step: 5)

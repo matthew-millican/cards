@@ -20,20 +20,22 @@ public struct RootView: View {
     }
 
     private let environment: AppEnvironment
-    @State private var changes: ChangeTracker
+    private let changes: ChangeTracker
+    private let modes: ModeController
+    private let ambient: AmbientViewModel
     @State private var library: DeckLibraryViewModel
     @State private var selection: UUID?
     @State private var sheet: Sheet?
-    @State private var modes = ModeController()
     @State private var backup: BackupViewModel
 
-    public init(environment: AppEnvironment) {
+    public init(environment: AppEnvironment, changes: ChangeTracker, modes: ModeController, ambient: AmbientViewModel) {
         self.environment = environment
-        let tracker = ChangeTracker()
-        _changes = State(initialValue: tracker)
-        _backup = State(initialValue: BackupViewModel(environment: environment, changes: tracker))
+        self.changes = changes
+        self.modes = modes
+        self.ambient = ambient
+        _backup = State(initialValue: BackupViewModel(environment: environment, changes: changes))
         _library = State(
-            initialValue: DeckLibraryViewModel(decks: environment.decks, changes: tracker, clock: environment.clock))
+            initialValue: DeckLibraryViewModel(decks: environment.decks, changes: changes, clock: environment.clock))
     }
 
     public var body: some View {
@@ -96,22 +98,19 @@ public struct RootView: View {
             case .recentlyDeleted:
                 RecentlyDeletedView(environment: environment, changes: changes)
             case .settings:
-                SettingsView(environment: environment)
+                SettingsView(environment: environment, ambient: ambient)
             }
         }
     }
 
     private var modeBar: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Picker("Mode", selection: Binding(get: { modes.mode }, set: { modes.select($0) })) {
-                ForEach(ModeController.available, id: \.self) { Text($0.rawValue.capitalized) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .accessibilityLabel("Study mode")
-            .accessibilityIdentifier("modePicker")
-            Text("Ambient mode arrives in a later stage.").font(.caption2).foregroundStyle(.tertiary)
+        Picker("Mode", selection: Binding(get: { modes.mode }, set: { modes.select($0) })) {
+            ForEach(ModeController.available, id: \.self) { Text($0.rawValue.capitalized) }
         }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .accessibilityLabel("Study mode")
+        .accessibilityIdentifier("modePicker")
         .padding(12)
         .background(.bar)
     }

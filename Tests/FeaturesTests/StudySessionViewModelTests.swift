@@ -239,7 +239,7 @@ struct StudySessionScopeTests {
             try await harness.store.save(deck)
             try await harness.store.save(harness.mcCard(deckID: deck.id, prompt: deck.title))
         }
-        func studied(_ scope: StudySessionViewModel.Scope) async -> Set<String> {
+        func studied(_ scope: StudyScope) async -> Set<String> {
             harness.clock.advance(days: 60)  // earlier passes answered these cards, so make them due again
             let model = session(harness)
             model.scope = scope

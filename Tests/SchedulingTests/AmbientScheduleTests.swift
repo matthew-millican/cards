@@ -1,0 +1,63 @@
+import Domain
+import Foundation
+import Testing
+
+@testable import Scheduling
+
+@Suite("AmbientSchedule")
+struct AmbientScheduleTests {
+    private var utc: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        return calendar
+    }
+
+    /// 2026-10-05 at the given hour and minute, UTC.
+    private func time(_ hour: Int, _ minute: Int = 0, day: Int = 5) -> Date {
+        utc.date(from: DateComponents(year: 2026, month: 10, day: day, hour: hour, minute: minute)) ?? .distantPast
+    }
+
+    private func next(
+        now: Date, lastShown: Date? = nil, shownToday: Int = 0, config: AmbientConfig = AmbientConfig()
+    ) -> Date {
+        AmbientSchedule.nextCardTime(
+            now: now, lastShown: lastShown, shownToday: shownToday, config: config, calendar: utc)
+    }
+
+    @Test("the next card comes one interval after the last, inside active hours")
+    func afterInterval() {
+        #expect(next(now: time(10, 5), lastShown: time(10, 0)) == time(10, 30))
+    }
+
+    @Test("a card that is overdue is shown now")
+    func overdue() {
+        #expect(next(now: time(12), lastShown: time(10)) == time(12))
+    }
+
+    @Test("before the active hours it waits for them to open")
+    func beforeOpening() {
+        #expect(next(now: time(6)) == time(9))
+    }
+
+    @Test("after the active hours it waits for the next morning")
+    func afterClosing() {
+        #expect(next(now: time(21)) == time(9, day: 6))
+        #expect(next(now: time(20, 45), lastShown: time(20, 40)) == time(9, day: 6))
+    }
+
+    @Test("a pause delays the next card until it ends")
+    func paused() {
+        var config = AmbientConfig()
+        config.pausedUntil = time(14)
+        #expect(next(now: time(10), config: config) == time(14))
+    }
+
+    @Test("reaching the daily cap waits for tomorrow, and a new day starts the count again")
+    func dailyCap() {
+        var config = AmbientConfig()
+        config.dailyCap = 3
+        #expect(next(now: time(10), shownToday: 3, config: config) == time(9, day: 6))
+        #expect(next(now: time(10), shownToday: 2, config: config) == time(10))
+        #expect(next(now: time(22), lastShown: time(21), shownToday: 3, config: config) == time(9, day: 6))
+    }
+}

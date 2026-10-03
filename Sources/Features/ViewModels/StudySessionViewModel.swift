@@ -54,12 +54,6 @@ public enum WrittenAnswer: Equatable, Sendable {
 @MainActor
 @Observable
 public final class StudySessionViewModel: ErrorReporting {
-    public enum Scope: Hashable, Sendable {
-        case allDecks
-        case deck(UUID)
-        case tag(String)
-    }
-
     public enum Phase: Equatable {
         case setup
         case asking(Question)
@@ -85,7 +79,7 @@ public final class StudySessionViewModel: ErrorReporting {
     public private(set) var nextDue: Date?
     /// The decks and tags the user can choose to study.
     public private(set) var availableDecks: [Deck] = []
-    public var scope = Scope.allDecks
+    public var scope = StudyScope.allDecks
     public var sessionSize = 20
     public var newCardLimit = 10
     public var errorMessage: String?
@@ -210,13 +204,7 @@ public final class StudySessionViewModel: ErrorReporting {
     }
 
     private func studyableCards() async throws -> [Card] {
-        let inScope = try await activeDecks().filter { deck in
-            switch scope {
-            case .allDecks: true
-            case .deck(let id): deck.id == id
-            case .tag(let tag): deck.tags.contains(tag)
-            }
-        }
+        let inScope = try await activeDecks().filter(scope.includes)
         outcomeTexts = Dictionary(
             inScope.flatMap(\.outcomes).map { ($0.id, $0.text) }, uniquingKeysWith: { first, _ in first })
         var result: [Card] = []

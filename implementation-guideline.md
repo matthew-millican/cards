@@ -202,6 +202,11 @@ Each stage ends in a **runnable, usable app on both Mac and iPad**, with green C
 - Ambient reviews logged with `mode = ambient` and use the lighter-evidence rule (§4.2).
 - Launch at login (optional), handles sleep/wake, and timers reconciled after the machine wakes.
 - **Done when:** on the Mac, switching between the three modes works from the menu bar. Ambient cards appear on schedule and update memory state, and Off is truly silent.
+- **Status: built (2026-10-03), with three items left for the owner to decide.**
+  - *Built:* the menu bar item (mode switch, "next card in…", pause) and the mode bar in the main window; a floating panel in the top right that never takes over from the app in use; mouse answers, with the number keys and 0 (I don't know) working once the panel is clicked; the answer shown for 6 seconds (15 for I don't know), then dismissed, and 90 seconds without an answer dismisses it too; the interval, active hours, daily cap, deck/tag scope and pause in Settings; launch at login. Cards come from the same priority rule as sessions (due, lowest recall first, then a new card), multiple choice only, and a card that was ignored is not repeated until the others have had a turn. Ambient reviews are logged with `mode = ambient` and are never rated Easy. The timer runs on the system clock, which keeps counting while the Mac sleeps, so a card that fell due during sleep appears on wake.
+  - *Decision 1, keys without a click:* answering from the keyboard needs the panel to be the active window, and taking the keyboard from the app being used would turn a keystroke meant for a document into an answer. So the number keys work only after a click on the panel. The alternative is a global shortcut, which needs the macOS Accessibility permission.
+  - *Decision 2, notifications as an alternative to the panel:* not built. Say if you want it on the Mac.
+  - *Decision 3, "don't interrupt in full screen or Do Not Disturb":* not built. macOS has no public way to ask whether Do Not Disturb is on, and the panel is designed to appear over full-screen apps without leaving them. Pause covers the need for now.
 
 ### Stage 5 — Ambient on iPad
 **Goal:** the three-mode app is real on the iPad too.

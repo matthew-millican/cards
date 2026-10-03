@@ -46,27 +46,25 @@ struct AnswerKey: View {
     }
 }
 
-/// A multiple-choice card: the options, then, once answered, the result and explanation.
-struct ChoiceQuestionView: View {
-    let model: StudySessionViewModel
+/// The options of a multiple-choice card, answerable with the number keys. Once answered, the right one turns green
+/// and a wrong choice red.
+struct OptionList: View {
     let question: Question
     /// What the user answered; nil while the question is still open.
     let answer: (chosen: UUID?, outcome: ReviewOutcome)?
+    let onChoose: (ChoiceOption) -> Void
 
     var body: some View {
-        QuestionFrame(model: model, question: question, isAnswered: answer != nil) {
-            VStack(spacing: 10) {
-                ForEach(Array(question.options.enumerated()), id: \.element.id) { index, option in
-                    optionButton(option, number: index + 1)
-                }
+        VStack(spacing: 10) {
+            ForEach(Array(question.options.enumerated()), id: \.element.id) { index, option in
+                optionButton(option, number: index + 1)
             }
-            if let answer { result(for: answer.outcome) } else { dontKnowButton }
         }
     }
 
     private func optionButton(_ option: ChoiceOption, number: Int) -> some View {
         Button {
-            Task { await model.choose(option) }
+            onChoose(option)
         } label: {
             HStack(alignment: .top, spacing: 12) {
                 Text("\(number)").font(.callout.monospacedDigit()).foregroundStyle(.secondary)
@@ -88,12 +86,32 @@ struct ChoiceQuestionView: View {
         if option.id == answer.chosen { return .red.opacity(0.3) }
         return .secondary.opacity(0.06)
     }
+}
 
-    private var dontKnowButton: some View {
-        Button("I don't know") { Task { await model.dontKnow() } }
+/// "I don't know", also on the 0 key.
+struct DontKnowButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button("I don't know", action: action)
             .keyboardShortcut("0", modifiers: [])
             .accessibilityIdentifier("dontKnowButton")
             .help("Shortcut: 0")
+    }
+}
+
+/// A multiple-choice card: the options, then, once answered, the result and explanation.
+struct ChoiceQuestionView: View {
+    let model: StudySessionViewModel
+    let question: Question
+    /// What the user answered; nil while the question is still open.
+    let answer: (chosen: UUID?, outcome: ReviewOutcome)?
+
+    var body: some View {
+        QuestionFrame(model: model, question: question, isAnswered: answer != nil) {
+            OptionList(question: question, answer: answer) { option in Task { await model.choose(option) } }
+            if let answer { result(for: answer.outcome) } else { DontKnowButton { Task { await model.dontKnow() } } }
+        }
     }
 
     private func result(for outcome: ReviewOutcome) -> some View {

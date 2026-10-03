@@ -17,4 +17,11 @@ struct ReviewOutcomeTests {
         #expect(ReviewOutcome.correct.rating(responseTime: 10) == .good)
         #expect(ReviewOutcome.correct.rating(responseTime: ReviewOutcome.slowAnswer) == .hard)
     }
+
+    @Test("an ambient answer is lighter evidence: never easy, but wrong and slow count as before")
+    func ambientNeverEasy() {
+        #expect(ReviewOutcome.correct.rating(responseTime: 1, mode: .ambient) == .good)
+        #expect(ReviewOutcome.correct.rating(responseTime: ReviewOutcome.slowAnswer, mode: .ambient) == .hard)
+        #expect(ReviewOutcome.incorrect.rating(responseTime: 1, mode: .ambient) == .again)
+    }
 }

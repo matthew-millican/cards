@@ -10,11 +10,19 @@ public enum ReviewOutcome: String, Sendable, Codable {
     public static let fastAnswer: TimeInterval = 4
     public static let slowAnswer: TimeInterval = 20
 
-    /// The rating a multiple-choice answer earns. Wrong answers and "I don't know" are both *again*.
-    public func rating(responseTime: TimeInterval) -> Rating {
+    /// The rating a multiple-choice answer earns. Wrong answers and "I don't know" are both *again*. Ambient answers
+    /// are lighter evidence, so they never earn more than *good*.
+    public func rating(responseTime: TimeInterval, mode: ReviewMode = .session) -> Rating {
         switch self {
         case .incorrect, .dontKnow: .again
-        case .correct: responseTime <= Self.fastAnswer ? .easy : (responseTime >= Self.slowAnswer ? .hard : .good)
+        case .correct:
+            if responseTime >= Self.slowAnswer {
+                .hard
+            } else if responseTime <= Self.fastAnswer && mode == .session {
+                .easy
+            } else {
+                .good
+            }
         }
     }
 }

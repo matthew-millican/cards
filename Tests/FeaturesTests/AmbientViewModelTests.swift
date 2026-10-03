@@ -1,0 +1,178 @@
+import Domain
+import Foundation
+import Testing
+
+@testable import Features
+
+@MainActor
+@Suite("Ambient mode")
+struct AmbientViewModelTests {
+    private let harness = Harness()
+
+    /// A deck with one multiple-choice card, ready to be shown.
+    private func deckWithCard(
+        _ title: String = "Deck", tags: [String] = [], prompt: String = "Q?"
+    ) async throws -> (Deck, Card) {
+        let deck = harness.deck(title, tags: tags)
+        let card = harness.mcCard(deckID: deck.id, prompt: prompt)
+        try await harness.store.save(deck)
+        try await harness.store.save(card)
+        return (deck, card)
+    }
+
+    private func shownQuestion(_ model: AmbientViewModel) -> Question? {
+        if case .asking(let question) = model.phase { question } else { nil }
+    }
+
+    private func correctOption(_ question: Question) throws -> ChoiceOption {
+        try #require(question.options.first { $0.id == question.correctOptionID })
+    }
+
+    @Test("a multiple-choice card is shown, and written cards never are")
+    func showsOnlyMultipleChoice() async throws {
+        let deck = harness.deck()
+        try await harness.store.save(deck)
+        try await harness.store.save(harness.freeTextCard(deckID: deck.id))
+        let model = harness.ambient()
+        await model.showNextCard()
+        #expect(model.phase == .idle)
+
+        try await harness.store.save(harness.mcCard(deckID: deck.id, prompt: "Pick one"))
+        await model.showNextCard()
+        #expect(shownQuestion(model)?.prompt == "Pick one")
+    }
+
+    @Test("nothing is shown when no card is due")
+    func nothingDue() async throws {
+        _ = try await deckWithCard()
+        let model = harness.ambient()
+        await model.showNextCard()
+        try await model.choose(correctOption(#require(shownQuestion(model))))
+        model.dismiss()
+
+        await model.showNextCard()
+        #expect(model.phase == .idle)
+    }
+
+    @Test("a quick correct answer is saved as an ambient review, rated good rather than easy")
+    func correctAnswer() async throws {
+        let (deck, card) = try await deckWithCard()
+        let model = harness.ambient()
+        await model.showNextCard()
+        let question = try #require(shownQuestion(model))
+        harness.clock.advance(seconds: 1)
+        try await model.choose(correctOption(question))
+
+        #expect(model.phase == .revealed(question, chosen: try correctOption(question).id, outcome: .correct))
+        let event = try #require(try await harness.store.events(deckID: deck.id).first)
+        #expect(event.mode == .ambient)
+        #expect(event.rating == .good)
+        #expect(event.cardID == card.id)
+        #expect(try await harness.store.memoryStates()[card.id] != nil)
+    }
+
+    @Test("a wrong answer and 'I don't know' are rated again, and the answer is shown")
+    func wrongAnswers() async throws {
+        let (deck, _) = try await deckWithCard("A")
+        let (otherDeck, _) = try await deckWithCard("B")
+        let model = harness.ambient()
+
+        await model.showNextCard()
+        let first = try #require(shownQuestion(model))
+        await model.choose(try #require(first.options.first { $0.id != first.correctOptionID }))
+        model.dismiss()
+        await model.showNextCard()
+        await model.dontKnow()
+
+        let events = try await harness.store.events(deckID: deck.id) + harness.store.events(deckID: otherDeck.id)
+        #expect(Set(events.map(\.outcome)) == [.incorrect, .dontKnow])
+        #expect(events.allSatisfy { $0.rating == .again && $0.mode == .ambient })
+    }
+
+    @Test("a failed save shows the question again, with an error")
+    func saveFailure() async throws {
+        _ = try await deckWithCard()
+        let model = harness.ambient(reviews: FailingReviewRepository())
+        await model.showNextCard()
+        let question = try #require(shownQuestion(model))
+        try await model.choose(correctOption(question))
+        #expect(model.phase == .asking(question))
+        #expect(model.errorMessage != nil)
+    }
+
+    @Test("a card that was ignored is not shown again until the others have had a turn")
+    func ignoredCardsRotate() async throws {
+        _ = try await deckWithCard(prompt: "First")
+        _ = try await deckWithCard("Other", prompt: "Second")
+        let model = harness.ambient()
+
+        await model.showNextCard()
+        let first = shownQuestion(model)?.prompt
+        model.dismiss()
+        await model.showNextCard()
+        let second = shownQuestion(model)?.prompt
+        #expect(Set([first, second]) == ["First", "Second"])
+
+        model.dismiss()
+        await model.showNextCard()
+        #expect(model.phase == .idle)
+        await model.showNextCard()
+        #expect(shownQuestion(model) != nil)
+    }
+
+    @Test("only decks in the chosen scope are used")
+    func scope() async throws {
+        let (_, _) = try await deckWithCard("Maths", tags: ["maths"], prompt: "Maths?")
+        let (history, _) = try await deckWithCard("History", prompt: "History?")
+        let model = harness.ambient()
+        model.config.scope = .deck(history.id)
+        await model.showNextCard()
+        #expect(shownQuestion(model)?.prompt == "History?")
+
+        model.dismiss()
+        model.config.scope = .tag("maths")
+        await model.showNextCard()
+        #expect(shownQuestion(model)?.prompt == "Maths?")
+    }
+
+    @Test("each card shown is counted towards the day, and the config is remembered")
+    func countsAndRemembers() async throws {
+        _ = try await deckWithCard()
+        let model = harness.ambient()
+        model.config.dailyCap = 7
+        await model.showNextCard()
+        #expect(harness.ambientSettings.shownCount(on: harness.clock.now) == 1)
+        #expect(harness.ambientSettings.config.dailyCap == 7)
+    }
+
+    @Test("starting schedules a card one interval away, and stopping clears it and hides any card")
+    func schedule() async throws {
+        _ = try await deckWithCard()
+        let model = harness.ambient()
+        model.config.activeFromHour = 0
+        model.config.activeUntilHour = 24
+        model.setRunning(true)
+        while model.nextCardAt == nil { await Task.yield() }
+        let interval = TimeInterval(model.config.intervalMinutes * 60)
+        #expect(model.nextCardAt == harness.clock.now.addingTimeInterval(interval))
+
+        await model.showNextCard()
+        model.setRunning(false)
+        #expect(model.nextCardAt == nil)
+        #expect(model.phase == .idle)
+    }
+
+    @Test("pausing holds cards back until the pause ends, and resuming clears it")
+    func pausing() {
+        let model = harness.ambient()
+        #expect(!model.isPaused)
+        model.pause(hours: 4)
+        #expect(model.isPaused)
+        #expect(model.config.pausedUntil == harness.clock.now.addingTimeInterval(4 * 3600))
+        harness.clock.advance(seconds: 5 * 3600)
+        #expect(!model.isPaused)
+        model.pause(hours: 1)
+        model.resume()
+        #expect(!model.isPaused)
+    }
+}

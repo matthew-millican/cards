@@ -6,33 +6,65 @@ import SwiftUI
 
 @main
 struct CardsApp: App {
+    static let mainWindowID = "main"
+
     @State private var startup = Startup.make()
 
     var body: some Scene {
-        WindowGroup {
-            switch startup {
-            case .ready(let environment):
-                RootView(environment: environment)
-            case .failed(let message):
-                ContentUnavailableView {
-                    Label("Cards can't open your library", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(message)
-                }
-                .padding()
-            }
-        }
         #if os(macOS)
-            .defaultSize(width: 1000, height: 700)
+            Window("Cards", id: Self.mainWindowID) { content }
+                .defaultSize(width: 1000, height: 700)
+            MenuBarExtra("Cards", systemImage: "rectangle.stack") {
+                if case .ready(let app) = startup { MenuBarContent(modes: app.modes, ambient: app.ambient) }
+            }
+        #else
+            WindowGroup { content }
+        #endif
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch startup {
+        case .ready(let app):
+            RootView(environment: app.environment, changes: app.changes, modes: app.modes, ambient: app.ambient)
+        case .failed(let message):
+            ContentUnavailableView {
+                Label("Cards can't open your library", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(message)
+            }
+            .padding()
+        }
+    }
+}
+
+/// What the app is made of, built once at launch.
+@MainActor
+private struct AppParts {
+    let environment: AppEnvironment
+    let changes: ChangeTracker
+    let ambient: AmbientViewModel
+    let modes: ModeController
+    #if os(macOS)
+        let panel: AmbientPanelController
+    #endif
+
+    init(environment: AppEnvironment) {
+        self.environment = environment
+        changes = ChangeTracker()
+        ambient = AmbientViewModel(environment: environment, changes: changes)
+        modes = ModeController(ambient: ambient)
+        #if os(macOS)
+            panel = AmbientPanelController(model: ambient)
         #endif
     }
 }
 
-/// Builds the app's dependencies once at launch.
 private enum Startup {
-    case ready(AppEnvironment)
+    case ready(AppParts)
     case failed(String)
 
+    @MainActor
     static func make() -> Startup {
         // UI tests launch with -UITests: a throwaway database, no Keychain and a stand-in grader.
         let isUITest = ProcessInfo.processInfo.arguments.contains("-UITests")
@@ -42,9 +74,10 @@ private enum Startup {
             let settings = GradingSettings()
             let grader: any AnswerGrader = isUITest ? UITestGrader() : AnthropicGrader(keys: keys, settings: settings)
             return .ready(
-                AppEnvironment(
-                    decks: store, cards: store, reviews: store, grader: grader, apiKeys: keys, gradingSettings: settings
-                ))
+                AppParts(
+                    environment: AppEnvironment(
+                        decks: store, cards: store, reviews: store, grader: grader, apiKeys: keys,
+                        gradingSettings: settings)))
         } catch {
             return .failed("The database could not be opened (\(String(describing: type(of: error)))).")
         }

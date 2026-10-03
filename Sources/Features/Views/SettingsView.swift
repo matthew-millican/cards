@@ -4,16 +4,19 @@ import SwiftUI
 
 struct SettingsView: View {
     @State private var model: SettingsViewModel
+    @Bindable private var ambient: AmbientViewModel
     @Environment(\.dismiss) private var dismiss
 
-    init(environment: AppEnvironment) {
+    init(environment: AppEnvironment, ambient: AmbientViewModel) {
         _model = State(initialValue: SettingsViewModel(environment: environment))
+        self.ambient = ambient
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 keySection
+                ambientSection
                 modelSection
                 spendingSection
             }
@@ -24,7 +27,10 @@ struct SettingsView: View {
                     Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
                 }
             }
-            .task { await model.load() }
+            .task {
+                await model.load()
+                await ambient.loadChoices()
+            }
             .errorAlert($model.errorMessage)
         }
         #if os(macOS)
@@ -61,6 +67,48 @@ struct SettingsView: View {
                 there as a safety net.
                 """)
         }
+    }
+
+    private var ambientSection: some View {
+        Section {
+            Stepper(
+                "A card every \(ambient.config.intervalMinutes) minutes", value: $ambient.config.intervalMinutes,
+                in: 5...120, step: 5)
+            Picker("From", selection: $ambient.config.activeFromHour) {
+                ForEach(0..<ambient.config.activeUntilHour, id: \.self) { Text(Self.hourName($0)).tag($0) }
+            }
+            Picker("Until", selection: $ambient.config.activeUntilHour) {
+                ForEach((ambient.config.activeFromHour + 1)...24, id: \.self) { Text(Self.hourName($0)).tag($0) }
+            }
+            Stepper("At most \(ambient.config.dailyCap) cards a day", value: $ambient.config.dailyCap, in: 1...100)
+            ScopePicker(scope: $ambient.config.scope, decks: ambient.availableDecks)
+            #if os(macOS)
+                LaunchAtLoginToggle()
+            #endif
+            if ambient.isPaused {
+                Button("Resume Now") { ambient.resume() }
+            } else {
+                Menu("Pause") {
+                    Button("For 1 hour") { ambient.pause(hours: 1) }
+                    Button("For 4 hours") { ambient.pause(hours: 4) }
+                    Button("For 24 hours") { ambient.pause(hours: 24) }
+                }
+            }
+        } header: {
+            Text("Ambient mode")
+        } footer: {
+            Text(
+                """
+                In Ambient mode a multiple-choice card appears now and then, and a quick answer keeps its schedule up \
+                to date. Cards you are about to forget come first.
+                """)
+        }
+    }
+
+    /// "9 AM", "9 PM" and so on, in the user's own hour format.
+    private static func hourName(_ hour: Int) -> String {
+        let date = Calendar.current.date(bySettingHour: hour % 24, minute: 0, second: 0, of: Date()) ?? Date()
+        return date.formatted(date: .omitted, time: .shortened)
     }
 
     private var modelSection: some View {

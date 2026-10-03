@@ -147,12 +147,24 @@ struct Harness {
 
     let grader = FakeGrader()
     let keys = InMemoryKeyStore()
-    let gradingSettings: GradingSettings = {
+    /// Settings storage that starts empty and is not shared with other tests or the real app.
+    static func freshDefaults() -> UserDefaults {
         let name = "cards-feature-tests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name) ?? .standard
         defaults.removePersistentDomain(forName: name)
-        return GradingSettings(defaults: defaults)
-    }()
+        return defaults
+    }
+
+    let gradingSettings = GradingSettings(defaults: Harness.freshDefaults())
+    let ambientSettings = AmbientSettings(defaults: Harness.freshDefaults())
+
+    func ambient(reviews: (any ReviewRepository)? = nil) -> AmbientViewModel {
+        AmbientViewModel(environment: environment(reviews: reviews), changes: changes, settings: ambientSettings)
+    }
+
+    func modes(ambient: AmbientViewModel, defaults: UserDefaults = Harness.freshDefaults()) -> ModeController {
+        ModeController(ambient: ambient, defaults: defaults)
+    }
 
     func environment(
         reviews: (any ReviewRepository)? = nil, grader: (any AnswerGrader)? = nil
