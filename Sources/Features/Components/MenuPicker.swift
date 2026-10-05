@@ -44,9 +44,10 @@ struct MenuPicker<Value: Hashable>: View {
             } label: {
                 ScaledHStack(spacing: 6) {
                     Text(current)
-                    Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                    Image(systemName: "chevron.up.chevron.down").imageScale(.small).accessibilityHidden(true)
                 }
             }
+            .accessibilityHint("Opens a list of choices")
             .popover(isPresented: $isOpen) { choices }
         }
     }

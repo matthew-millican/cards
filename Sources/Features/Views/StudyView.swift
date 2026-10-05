@@ -78,6 +78,7 @@ private struct StudySummaryView: View {
     var body: some View {
         ScaledVStack(spacing: 20) {
             Image(systemName: model.results.total == 0 ? "checkmark.circle" : "flag.checkered")
+                .accessibilityHidden(true)
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
             Text(model.results.total == 0 ? "Nothing to study right now" : "Session complete")

@@ -55,11 +55,11 @@ struct SettingsView: View {
             set: { appearance.textSize = TextSize(rawValue: Int($0.rounded())) ?? .standard })
         return ScaledSection {
             HStack {
-                Image(systemName: "textformat.size.smaller").scaledFont(.title3)
+                Image(systemName: "textformat.size.smaller").scaledFont(.title3).accessibilityHidden(true)
                 Slider(value: textSize, in: 0...Double(TextSize.allCases.count - 1), step: 1)
                     .accessibilityLabel("Text size")
                     .accessibilityValue(appearance.textSize.percent)
-                Image(systemName: "textformat.size.larger").scaledFont(.title3)
+                Image(systemName: "textformat.size.larger").scaledFont(.title3).accessibilityHidden(true)
             }
             Text("The quick brown fox jumps over the lazy dog.").foregroundStyle(.secondary)
             Button("Reset to Standard") { appearance.textSize = .standard }

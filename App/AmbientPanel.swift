@@ -45,9 +45,20 @@
             }
         }
 
+        /// The panel never takes the keyboard from the app in use, so VoiceOver is told that a question has appeared.
+        private func announce(_ prompt: String) {
+            NSAccessibility.post(
+                element: NSApp as Any, notification: .announcementRequested,
+                userInfo: [
+                    .announcement: "Quick question. \(prompt)",
+                    .priority: NSAccessibilityPriorityLevel.high.rawValue,
+                ])
+        }
+
         /// Fits the panel to the card. It opens at the top right and keeps its top edge as the card changes size.
         private func update(isShowing: Bool) {
             guard isShowing else { return panel.orderOut(nil) }
+            if !panel.isVisible, case .asking(let question) = model.phase { announce(question.prompt) }
             hostingView.layoutSubtreeIfNeeded()
             let size = hostingView.fittingSize
             var origin = NSPoint(x: panel.frame.minX, y: panel.frame.maxY - size.height)

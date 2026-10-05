@@ -9,7 +9,7 @@ struct WelcomeView: View {
         ScrollView {
             ScaledVStack(alignment: .leading, spacing: 24) {
                 ScaledVStack(alignment: .leading, spacing: 6) {
-                    Text("Welcome to Cards").scaledFont(.largeTitle, weight: .bold)
+                    Text("Welcome to Cards").scaledFont(.largeTitle, weight: .bold).accessibilityAddTraits(.isHeader)
                     Text("Flash cards built around what you need to know.")
                         .scaledFont(.title3)
                         .foregroundStyle(.secondary)

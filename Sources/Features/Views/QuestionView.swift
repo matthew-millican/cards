@@ -69,6 +69,10 @@ struct OptionList: View {
             ScaledHStack(alignment: .top, spacing: 12) {
                 Text("\(number)").scaledFont(.callout).monospacedDigit().foregroundStyle(.secondary)
                 RichText(option.text)
+                if let verdict = verdict(for: option) {
+                    Spacer(minLength: 0)
+                    Image(systemName: verdict.symbol).foregroundStyle(verdict.color)
+                }
             }
             .scaledPadding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -78,6 +82,25 @@ struct OptionList: View {
         .keyboardShortcut(KeyEquivalent(Character("\(number)")), modifiers: [])
         .disabled(answer != nil)
         .accessibilityIdentifier("answerOption-\(number)")
+        .accessibilityValue(verdict(for: option)?.spoken ?? "")
+    }
+
+    /// Once answered, the right option is ticked and a wrong choice crossed, so the result is not told by colour alone.
+    private func verdict(for option: ChoiceOption) -> Verdict? {
+        guard let answer else { return nil }
+        if option.id == question.correctOptionID {
+            return Verdict(symbol: "checkmark.circle.fill", color: .green, spoken: "Correct")
+        }
+        if option.id == answer.chosen {
+            return Verdict(symbol: "xmark.circle.fill", color: .red, spoken: "Your choice, wrong")
+        }
+        return nil
+    }
+
+    private struct Verdict {
+        let symbol: String
+        let color: Color
+        let spoken: String
     }
 
     private func color(for option: ChoiceOption) -> Color {

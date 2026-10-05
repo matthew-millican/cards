@@ -20,15 +20,15 @@ struct DeckActivityView: View {
             chart(
                 "Reviews",
                 caption: "Each block is a day over the last 12 weeks. Darker means more cards reviewed."
-            ) { reviewCalendar }
+            ) { reviewCalendar.accessibilityValue(calendarSummary) }
             chart(
                 "Accuracy",
                 caption: "The share of answers you got right each day. Days without reviews are left out."
-            ) { accuracy }
+            ) { accuracy.accessibilityValue(accuracySummary) }
             chart(
                 "Coming up",
                 caption: "Cards due for review each day over the next two weeks. Overdue cards count as today."
-            ) { forecast }
+            ) { forecast.accessibilityValue(forecastSummary) }
         }
         .scaledPadding(.vertical, 8)
     }
@@ -41,9 +41,28 @@ struct DeckActivityView: View {
         }
     }
 
+    private var calendarSummary: String {
+        let studied = activity.history.count { $0.reviews > 0 }
+        return "Reviewed on \(studied) of the last \(activity.history.count) days"
+    }
+
+    private var accuracySummary: String {
+        let values = activity.history.compactMap(\.accuracy)
+        guard !values.isEmpty else { return "No reviews yet" }
+        let average = values.reduce(0, +) / Double(values.count)
+        let percent = FloatingPointFormatStyle<Double>.Percent().precision(.fractionLength(0))
+        return "Right \(average.formatted(percent)) of the time, on average, over \(values.count) days of study"
+    }
+
+    private var forecastSummary: String {
+        let today = activity.forecast.first?.due ?? 0
+        let thisWeek = activity.forecast.prefix(7).map(\.due).reduce(0, +)
+        return "\(today) cards due today, \(thisWeek) in the next 7 days"
+    }
+
     private func chart(_ title: String, caption: String, @ViewBuilder content: () -> some View) -> some View {
         ScaledVStack(alignment: .leading, spacing: 8) {
-            Text(title).scaledFont(.subheadline).foregroundStyle(.secondary)
+            Text(title).scaledFont(.subheadline).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
             content().frame(height: Self.chartHeight)
             Text(caption).scaledFont(.caption).foregroundStyle(.secondary)
         }

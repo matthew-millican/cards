@@ -10,7 +10,8 @@ public enum AppError: Error, Sendable, Equatable {
         switch self {
         case .validation(let message): message
         case .notFound: "That item could not be found."
-        case .storage: "Something went wrong saving your data."
+        case .storage:
+            "Something went wrong with your library. Try again, or check Diagnostics in Settings."
         case .grading(let problem): problem.message
         }
     }
