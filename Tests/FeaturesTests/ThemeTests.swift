@@ -104,15 +104,29 @@ struct ThemeTests {
 struct ThemeChoiceTests {
     @Test("the device decides until a theme is picked")
     func followsDevice() {
-        let appearance = AppearanceModel(defaults: Harness.freshDefaults())
-        #expect(appearance.theme == nil)
-        #expect(appearance.effectiveTheme(deviceScheme: .light) == .light)
-        #expect(appearance.effectiveTheme(deviceScheme: .dark) == .dark)
+        let light = AppearanceModel(defaults: Harness.freshDefaults(), systemIsDark: false)
+        let dark = AppearanceModel(defaults: Harness.freshDefaults(), systemIsDark: true)
+        #expect(light.theme == nil)
+        #expect(light.effectiveTheme(deviceScheme: .light) == .light)
+        #expect(dark.effectiveTheme(deviceScheme: .dark) == .dark)
+    }
 
-        let rosewood = Theme.all.first { $0.id == "rosewood" }
-        appearance.theme = rosewood
-        #expect(appearance.effectiveTheme(deviceScheme: .light) == rosewood)
-        #expect(appearance.effectiveTheme(deviceScheme: .dark) == rosewood)
+    @Test("a picked theme overrides the device, and going back to 'match this device' follows it again")
+    func pickedThenDevice() {
+        let dark = AppearanceModel(defaults: Harness.freshDefaults(), systemIsDark: true)
+        let light = Theme.light
+        dark.theme = light
+        #expect(dark.effectiveTheme(deviceScheme: .light) == light)
+
+        dark.theme = nil
+        #expect(dark.effectiveTheme(deviceScheme: .light) == .dark)
+    }
+
+    @Test("a theme's palette says whether it is dark, so sheets and controls can match")
+    func paletteKnowsDarkness() {
+        #expect(!Theme.light.palette.isDark)
+        #expect(Theme.dark.palette.isDark)
+        #expect(Theme.all.filter(\.palette.isDark).map(\.id).contains("rosewood"))
     }
 
     @Test("the picked theme is remembered, 'match device' is remembered, and an unknown theme falls back")

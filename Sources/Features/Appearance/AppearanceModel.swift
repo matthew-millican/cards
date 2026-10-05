@@ -22,19 +22,44 @@ public final class AppearanceModel {
         didSet { defaults.set(textSize.rawValue, forKey: Self.textSizeKey) }
     }
 
+    /// Whether the Mac itself is in dark mode. It is read from the system, not from the window, because the window's
+    /// own appearance is changed to match the theme and would then report the theme back.
+    public private(set) var systemIsDark: Bool
+
     private static let textSizeKey = "appearance.textSize"
     private static let themeKey = "appearance.theme"
     private let defaults: UserDefaults
 
-    public init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults = .standard, systemIsDark: Bool? = nil) {
         self.defaults = defaults
+        self.systemIsDark = systemIsDark ?? Self.currentSystemIsDark()
         textSize = defaults.object(forKey: Self.textSizeKey).flatMap { $0 as? Int }.flatMap(TextSize.init) ?? .standard
         theme = defaults.string(forKey: Self.themeKey).flatMap { id in Theme.all.first { $0.id == id } }
+        #if os(macOS)
+            DistributedNotificationCenter.default().addObserver(
+                forName: Notification.Name("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.systemIsDark = Self.currentSystemIsDark() }
+            }
+        #endif
     }
 
-    /// The theme to draw with: the one picked, or Light or Dark to match the device.
+    private static func currentSystemIsDark() -> Bool {
+        #if os(macOS)
+            NSApplication.shared.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        #else
+            false
+        #endif
+    }
+
+    /// The theme to draw with: the one picked, or Light or Dark to match the device. On the iPad the device's mode is
+    /// the one the view is shown in, passed as `deviceScheme`.
     func effectiveTheme(deviceScheme: ColorScheme) -> Theme {
-        theme ?? (deviceScheme == .dark ? .dark : .light)
+        #if os(macOS)
+            theme ?? (systemIsDark ? .dark : .light)
+        #else
+            theme ?? (deviceScheme == .dark ? .dark : .light)
+        #endif
     }
 
     public var canGrow: Bool { textSize != TextSize.allCases.last }
@@ -74,8 +99,8 @@ private struct Styling: ViewModifier {
                 .containerBackground(theme.palette.background.color, for: .window)
                 .toolbarBackground(theme.palette.background.color, for: .windowToolbar)
             #endif
-            // Following the device leaves the system to choose, so a change on the device is noticed.
-            .preferredColorScheme(appearance.theme.map { $0.isDark ? .dark : .light })
+            // The system's own controls are drawn light or dark to match the theme in use.
+            .preferredColorScheme(theme.isDark ? .dark : .light)
     }
 }
 
@@ -154,8 +179,8 @@ extension View {
 
     /// The size of a sheet on the Mac. The width grows with the text size, but the height does not: the contents
     /// scroll, and a sheet taller than its window would be cut off at the bottom.
-    func sheetSized(minWidth: CGFloat, idealWidth: CGFloat? = nil) -> some View {
-        scaledFrame(minWidth: minWidth, idealWidth: idealWidth).frame(minHeight: 420, idealHeight: 560)
+    func sheetSized(minWidth: CGFloat, idealWidth: CGFloat? = nil, idealHeight: CGFloat = 560) -> some View {
+        scaledFrame(minWidth: minWidth, idealWidth: idealWidth).frame(minHeight: 420, idealHeight: idealHeight)
     }
 
     /// A width limit or window size that grows with the text size, so more text still fits.

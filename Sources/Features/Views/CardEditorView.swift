@@ -49,7 +49,7 @@ public struct CardEditorView: View {
             errorMessage: $model.errorMessage, save: model.save
         )
         #if os(macOS)
-            .sheetSized(minWidth: 560, idealWidth: 620)
+            .sheetSized(minWidth: 560, idealWidth: 620, idealHeight: 640)
         #endif
     }
 

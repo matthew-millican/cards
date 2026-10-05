@@ -30,6 +30,8 @@ struct ThemePalette: Equatable, Sendable {
     let chip: RGB
     /// Lines between rows and around fields.
     let divider: RGB
+    /// Whether the background is dark, so the system's own controls can be drawn to match.
+    let isDark: Bool
 
     /// - Parameters:
     ///   - background, text, accent, highlight: the theme's chosen colours in their roles.
@@ -37,6 +39,7 @@ struct ThemePalette: Equatable, Sendable {
     init(background: RGB, text: RGB, accent: RGB, highlight: RGB, isDark: Bool) {
         let panelTowards = isDark ? RGB.white : RGB.black
         self.background = background
+        self.isDark = isDark
         let surface = background.mixed(with: panelTowards, amount: isDark ? 0.07 : 0.04)
         self.surface = surface
         let both = [background, surface]

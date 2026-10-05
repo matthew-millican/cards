@@ -59,6 +59,23 @@ final class DeckFlowUITests: XCTestCase {
     }
 
     @MainActor
+    /// Types into a field of the open sheet, scrolling the sheet first if the field is hidden behind its button bar.
+    private func type(_ text: String, intoField identifier: String, in app: XCUIApplication) {
+        let sheet = app.sheets.firstMatch
+        let field = app.descendants(matching: .any)[identifier].firstMatch
+        let buttonBarHeight = 100.0
+        var delta = -150.0
+        var scrolls = 0
+        while field.frame.maxY > sheet.frame.maxY - buttonBarHeight && scrolls < 10 {
+            let before = field.frame.minY
+            sheet.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: delta)
+            if field.frame.minY > before { delta = -delta }
+            scrolls += 1
+        }
+        field.click()
+        field.typeText(text)
+    }
+
     private func snap(_ app: XCUIApplication, _ name: String) {
         let attachment = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         attachment.name = name
@@ -100,16 +117,9 @@ final class DeckFlowUITests: XCTestCase {
         question.click()
         question.typeText(
             "What are the eigenvalues of $\\begin{pmatrix}2&0\\\\0&3\\end{pmatrix}$? Recall $\\det(A-\\lambda I)=0$.")
-        let first = app.descendants(matching: .any)["option-1"].firstMatch
-        first.click()
-        first.typeText("$2$ and $3$")
-        let second = app.descendants(matching: .any)["option-2"].firstMatch
-        second.click()
-        second.typeText("$0$ and $5$")
-        app.descendants(matching: .any)["option-3"].firstMatch.click()
-        app.descendants(matching: .any)["option-3"].firstMatch.typeText("$1$ and $6$")
-        app.descendants(matching: .any)["option-4"].firstMatch.click()
-        app.descendants(matching: .any)["option-4"].firstMatch.typeText("Only $6$")
+        for (number, text) in [(1, "$2$ and $3$"), (2, "$0$ and $5$"), (3, "$1$ and $6$"), (4, "Only $6$")] {
+            type(text, intoField: "option-\(number)", in: app)
+        }
         app.buttons["Mark option 1 as correct"].click()
         snap(app, "3-card-editor")
         app.buttons["saveButton"].click()
@@ -237,5 +247,42 @@ final class DeckFlowUITests: XCTestCase {
         snap(app, "settings")
         app.buttons["Done"].click()
         XCTAssertFalse(app.secureTextFields["apiKeyField"].waitForExistence(timeout: 2))
+    }
+
+    /// How bright the middle of the window is, from 0 (black) to 1 (white).
+    private func brightness(of window: XCUIElement) -> Double {
+        let image = window.screenshot().image
+        guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return -1 }
+        let centre = CGRect(x: cgImage.width / 2 - 40, y: cgImage.height / 2 - 40, width: 80, height: 80)
+        guard let crop = cgImage.cropping(to: centre), let data = crop.dataProvider?.data,
+            let bytes = CFDataGetBytePtr(data)
+        else { return -1 }
+        let perPixel = crop.bitsPerPixel / 8
+        var total = 0.0
+        for index in 0..<(crop.width * crop.height) {
+            let pixel = index * perPixel
+            total += (Double(bytes[pixel]) + Double(bytes[pixel + 1]) + Double(bytes[pixel + 2])) / (3 * 255)
+        }
+        return total / Double(crop.width * crop.height)
+    }
+
+    @MainActor
+    func testMatchThisDeviceFollowsTheMacsDarkMode() throws {
+        // Only meaningful when the Mac itself is in dark mode.
+        guard UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark" else {
+            throw XCTSkip("The Mac is not in dark mode")
+        }
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITests", "-appearance.theme", "light"]
+        app.launch()
+        app.buttons["More"].firstMatch.click()
+        app.buttons["Settings…"].firstMatch.click()
+        XCTAssertTrue(app.secureTextFields["apiKeyField"].waitForExistence(timeout: 5))
+        let sheet = app.sheets.firstMatch
+        XCTAssertGreaterThan(brightness(of: sheet), 0.6, "A picked Light theme is light")
+
+        app.buttons["Match this device"].firstMatch.click()
+        sleep(1)
+        XCTAssertLessThan(brightness(of: sheet), 0.4, "Match this device follows the Mac's dark mode")
     }
 }

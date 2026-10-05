@@ -30,6 +30,7 @@ private struct ThemedSheet: ViewModifier {
         content
             .scrollContentBackground(.hidden)
             .presentationBackground(palette.background.color)
+            .preferredColorScheme(palette.isDark ? .dark : .light)
     }
 }
 
