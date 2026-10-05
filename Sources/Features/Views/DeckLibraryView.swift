@@ -186,8 +186,8 @@ private struct DeckRow: View {
                     .scaledFont(.caption2).foregroundStyle(secondary).lineLimit(1)
             }
         }
-        .scaledPadding(.vertical, 2)
-        .scaledPadding(.horizontal, 8)
+        .scaledPadding(.vertical, 8)
+        .scaledPadding(.horizontal, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             isSelected ? ThemeStyle.accentFill : ThemeStyle.pageBackground, in: RoundedRectangle(cornerRadius: 8)

@@ -50,6 +50,8 @@ struct NeedsAttentionRow: View {
 
 /// The evidence for one problem card, and the ways to deal with it.
 struct CardHealthDetailView: View {
+    private static let valueTextSize: CGFloat = 13
+
     @State private var model: CardHealthViewModel
     @State private var isEditing = false
     @State private var isRewriting = false
@@ -122,7 +124,13 @@ struct CardHealthDetailView: View {
                 value: Duration.seconds(health.averageSeconds).formatted(
                     .units(allowed: [.seconds], width: .abbreviated)))
             if let option = health.commonWrongOption {
-                LabeledContent("Wrong answer chosen most") { RichText(option.text) }
+                // Laid out by hand: the label on the left, and the card text on the right at the other values' size.
+                ScaledHStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text("Wrong answer chosen most")
+                    Spacer(minLength: 0)
+                    RichText(option.text, size: Self.valueTextSize)
+                }
+                .accessibilityElement(children: .combine)
             }
             if let point = health.commonMissedPoint { LabeledContent("Point missed most", value: point) }
         }
