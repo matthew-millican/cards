@@ -79,7 +79,10 @@ struct CardsApp: App {
                 appearance: app.appearance, start: startScreen
             )
             .textSized(by: app.appearance)
-            .task { await seedDemoData(app) }
+            .task {
+                _ = try? await app.environment.snapshots?.snapshotIfDue()
+                await seedDemoData(app)
+            }
         case .failed(let message):
             ContentUnavailableView {
                 Label("Cards can't open your library", systemImage: "exclamationmark.triangle")
@@ -119,6 +122,14 @@ private enum Startup {
     case ready(AppParts)
     case failed(String)
 
+    /// Daily copies of the library, kept in the app's own Application Support folder.
+    private static func snapshots(of store: CardsStore) -> BackupSnapshots {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return BackupSnapshots(
+            service: BackupService(decks: store, cards: store, reviews: store, clock: SystemClock()), decks: store,
+            directory: support.appending(path: "Backups"), clock: SystemClock())
+    }
+
     @MainActor
     static func make() -> Startup {
         // UI tests and demo data launch with a throwaway database, no Keychain and a stand-in grader.
@@ -135,7 +146,7 @@ private enum Startup {
                 AppParts(
                     environment: AppEnvironment(
                         decks: store, cards: store, reviews: store, grader: grader, improver: improver, apiKeys: keys,
-                        gradingSettings: settings)))
+                        gradingSettings: settings, snapshots: isUITest ? nil : snapshots(of: store))))
         } catch {
             return .failed("The database could not be opened (\(String(describing: type(of: error)))).")
         }

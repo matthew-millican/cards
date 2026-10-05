@@ -19,6 +19,7 @@ struct SettingsView: View {
             Form {
                 appearanceSection
                 keySection
+                if model.snapshots != nil { dataSection }
                 ambientSection
                 modelSection
                 spendingSection
@@ -60,6 +61,32 @@ struct SettingsView: View {
             Text("Text size")
         } footer: {
             Text("Changes the size of text throughout the app. Now \(appearance.textSize.percent).")
+        }
+    }
+
+    private var dataSection: some View {
+        let snapshots = model.snapshots ?? []
+        return ScaledSection {
+            LabeledContent("Last backup") {
+                Text(snapshots.first?.takenAt.formatted(date: .abbreviated, time: .shortened) ?? "None yet")
+            }
+            LabeledContent("Backups kept", value: "\(snapshots.count)")
+            FittingStack {
+                Button("Back Up Now") { Task { await model.backUpNow() } }
+                #if os(macOS)
+                    if let folder = model.snapshotFolder {
+                        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
+                    }
+                #endif
+            }
+        } header: {
+            Text("Automatic backups")
+        } footer: {
+            Text(
+                """
+                A copy of your whole library, with review history, is saved once a day on this device, and the \
+                latest \(BackupSnapshots.keepCount) are kept. To go back to one, use Import Library from the More menu.
+                """)
         }
     }
 

@@ -197,12 +197,12 @@ struct Harness {
 
     func environment(
         reviews: (any ReviewRepository)? = nil, grader: (any AnswerGrader)? = nil,
-        improver: (any CardImprover)? = nil
+        improver: (any CardImprover)? = nil, snapshots: BackupSnapshots? = nil
     ) -> AppEnvironment {
         AppEnvironment(
             decks: store, cards: store, reviews: reviews ?? store, grader: grader ?? self.grader,
             improver: improver ?? self.improver, apiKeys: keys,
-            gradingSettings: gradingSettings, clock: clock)
+            gradingSettings: gradingSettings, clock: clock, snapshots: snapshots)
     }
 
     func freeTextCard(

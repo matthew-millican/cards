@@ -21,12 +21,14 @@ public struct AppEnvironment: Sendable {
     public let apiKeys: any APIKeyStore
     public let gradingSettings: GradingSettings
     public let clock: any AppClock
+    /// Daily copies of the library. Nil where none are kept, such as in UI tests.
+    public let snapshots: BackupSnapshots?
 
     public init(
         decks: any DeckRepository, cards: any CardRepository, reviews: any ReviewRepository,
         grader: any AnswerGrader, improver: any CardImprover, apiKeys: any APIKeyStore,
         gradingSettings: GradingSettings,
-        clock: any AppClock = SystemClock()
+        clock: any AppClock = SystemClock(), snapshots: BackupSnapshots? = nil
     ) {
         self.decks = decks
         self.cards = cards
@@ -36,5 +38,6 @@ public struct AppEnvironment: Sendable {
         self.apiKeys = apiKeys
         self.gradingSettings = gradingSettings
         self.clock = clock
+        self.snapshots = snapshots
     }
 }

@@ -96,4 +96,35 @@ struct SettingsViewModelTests {
         harness.gradingSettings.addSpend(1.25, at: harness.clock.now)
         #expect(model(harness).spentThisMonth == 1.25)
     }
+
+    private func snapshots(_ harness: Harness) -> BackupSnapshots {
+        BackupSnapshots(
+            service: BackupService(
+                decks: harness.store, cards: harness.store, reviews: harness.store, clock: harness.clock),
+            decks: harness.store,
+            directory: FileManager.default.temporaryDirectory.appending(path: "cards-settings-\(UUID().uuidString)"),
+            clock: harness.clock)
+    }
+
+    @Test("automatic backups are not offered where none are kept")
+    func noSnapshots() async {
+        let settings = model(Harness())
+        await settings.load()
+        #expect(settings.snapshots == nil)
+        #expect(settings.snapshotFolder == nil)
+    }
+
+    @Test("the backups on this device are listed, and Back Up Now adds one")
+    func backUpNow() async throws {
+        let harness = Harness()
+        try await harness.store.save(harness.deck("Maths"))
+        let settings = SettingsViewModel(environment: harness.environment(snapshots: snapshots(harness)))
+        await settings.load()
+        #expect(settings.snapshots?.isEmpty == true)
+
+        await settings.backUpNow()
+        #expect(settings.snapshots?.count == 1)
+        #expect(settings.snapshots?.first?.takenAt == harness.clock.now)
+        #expect(settings.errorMessage == nil)
+    }
 }

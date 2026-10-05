@@ -26,9 +26,9 @@ extension CardsStore: ReviewRepository {
                 predicate: #Predicate<ReviewEventRecord> { $0.deckID == deckID },
                 sortBy: [SortDescriptor(\.reviewedAt)])
             let records = try modelContext.fetch(descriptor)
-            let ids = records.map(\.id)
-            let details = try modelContext.fetch(
-                FetchDescriptor(predicate: #Predicate<ReviewDetailRecord> { ids.contains($0.eventID) }))
+            // Only reviews of written answers have details, so all of them are read and matched here. Asking the
+            // database for the details of tens of thousands of event ids is far slower.
+            let details = try modelContext.fetch(FetchDescriptor<ReviewDetailRecord>())
             let answers = Dictionary(try details.map { ($0.eventID, try $0.freeText()) }) { _, latest in latest }
             return records.map { $0.event(freeText: answers[$0.id]) }
         }
@@ -44,9 +44,13 @@ extension CardsStore: ReviewRepository {
 
     public func restore(events: [ReviewEvent], states: [UUID: MemoryState]) async throws {
         try run {
+            // The existing records are read first: a read after many inserts would make the database process all
+            // of them again each time.
+            let stateRecords = try modelContext.fetch(FetchDescriptor<MemoryStateRecord>())
+            let existing = Dictionary(stateRecords.map { ($0.cardID, $0) }) { _, latest in latest }
             for event in events { try insertRecords(for: event) }
             for (cardID, state) in states {
-                let record = try memoryStateRecord(cardID: cardID) ?? insert(MemoryStateRecord(cardID: cardID))
+                let record = existing[cardID] ?? insert(MemoryStateRecord(cardID: cardID))
                 record.update(from: state)
             }
             try modelContext.save()

@@ -1,5 +1,5 @@
-import Domain
-import Foundation
+public import Domain
+public import Foundation
 public import Grading
 public import Observation
 
@@ -12,6 +12,9 @@ public final class SettingsViewModel: ErrorReporting {
     /// Confirmation of the last thing that worked, such as "Key saved".
     public private(set) var notice: String?
     public var errorMessage: String?
+    /// The automatic backups on this device, newest first. Nil where none are kept.
+    public private(set) var snapshots: [BackupSnapshots.Snapshot]?
+    public var snapshotFolder: URL? { backups?.directory }
 
     public var model: GradingModel {
         didSet { settings.model = model }
@@ -22,12 +25,14 @@ public final class SettingsViewModel: ErrorReporting {
         didSet { settings.monthlyCap = monthlyCap }
     }
 
+    private let backups: BackupSnapshots?
     private let keys: any APIKeyStore
     private let settings: GradingSettings
     private let grader: any AnswerGrader
     private let clock: any AppClock
 
     public init(environment: AppEnvironment) {
+        backups = environment.snapshots
         keys = environment.apiKeys
         settings = environment.gradingSettings
         grader = environment.grader
@@ -39,7 +44,19 @@ public final class SettingsViewModel: ErrorReporting {
     public var spentThisMonth: Double { settings.spent(inMonthOf: clock.now) }
 
     public func load() async {
-        await attempt { hasKey = try keys.load()?.isEmpty == false }
+        await attempt {
+            hasKey = try keys.load()?.isEmpty == false
+            snapshots = try backups?.snapshots()
+        }
+    }
+
+    /// Takes a backup now, in addition to the daily one.
+    public func backUpNow() async {
+        guard let backups else { return }
+        await attempt {
+            try await backups.takeSnapshot()
+            snapshots = try backups.snapshots()
+        }
     }
 
     /// Checks the key with Anthropic and, only if it is accepted, saves it.

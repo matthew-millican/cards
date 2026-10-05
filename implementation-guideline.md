@@ -241,6 +241,10 @@ Ambient on the iPad is now part of **Stage 9**, after the Mac app is complete.
 - Real icon, onboarding, and empty states. Release build, notarised for the Mac (the iPad follows in Stage 9).
 - Stretch: LLM "outcome check" exam before completion, Shortcuts/App Intents.
 - **Done when:** the release checklist passes, all stages' tests are green in CI, and the app has been used for a week of real study without data or scheduling issues.
+- **Status, part 1: data safety and performance (built, 2026-10-05).**
+  - *Automatic backups:* once a day, on launch, a full copy of the library with review history is written to a `Backups` folder in the app's Application Support folder, and the latest 14 are kept. Settings has an Automatic backups section (last backup, how many are kept, Back Up Now, Show in Finder). A snapshot is an ordinary backup file, so it is restored with Import Library. UI tests and demo mode keep none.
+  - *Migrations and purge:* the migration tests from version 1 and version 2 databases already existed, and the Recently Deleted purge already runs each time the library loads.
+  - *Large deck:* tested with 5,000 cards and 60,000 reviews. The analysis code (session queue, learnt check, problem cards, activity charts, exam outlook) takes under a quarter of a second each. The database test found restoring that history took 553 seconds, because the restore re-read the database after every insert. It now takes about 8 seconds. Loading the 60,000 reviews takes about 3 seconds, which a deck screen pays each time it opens, and purging the deck about 6 seconds. That is acceptable for an extreme deck, and a smaller one is far quicker. Launch time was not measured.
 
 ### Bonus stage — Colour themes
 **Goal:** the app's colours can be changed from Settings. Built after the main stages; it does not block release.
