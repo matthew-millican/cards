@@ -5,10 +5,13 @@ import SwiftUI
 struct SettingsView: View {
     @State private var model: SettingsViewModel
     @Bindable private var ambient: AmbientViewModel
+    @State private var isShowingDiagnostics = false
+    private let environment: AppEnvironment
     private let appearance: AppearanceModel
     @Environment(\.dismiss) private var dismiss
 
     init(environment: AppEnvironment, ambient: AmbientViewModel, appearance: AppearanceModel) {
+        self.environment = environment
         self.appearance = appearance
         _model = State(initialValue: SettingsViewModel(environment: environment))
         self.ambient = ambient
@@ -20,9 +23,12 @@ struct SettingsView: View {
                 appearanceSection
                 keySection
                 if model.snapshots != nil { dataSection }
+                StudyRulesSections(model: model)
                 ambientSection
                 modelSection
                 spendingSection
+                privacySection
+                diagnosticsSection
             }
             .formStyle(.grouped)
             .navigationTitle("Settings")
@@ -31,6 +37,7 @@ struct SettingsView: View {
                     ToolbarButton("Done") { dismiss() }.keyboardShortcut(.defaultAction)
                 }
             }
+            .sheet(isPresented: $isShowingDiagnostics) { DiagnosticsView(environment: environment) }
             .task {
                 await model.load()
                 await ambient.loadChoices()
@@ -87,6 +94,24 @@ struct SettingsView: View {
                 A copy of your whole library, with review history, is saved once a day on this device, and the \
                 latest \(BackupSnapshots.keepCount) are kept. To go back to one, use Import Library from the More menu.
                 """)
+        }
+    }
+
+    private var privacySection: some View {
+        ScaledSection {
+            ForEach(PrivacyDisclosure.points, id: \.self) { Text($0) }
+        } header: {
+            Text(PrivacyDisclosure.title)
+        }
+    }
+
+    private var diagnosticsSection: some View {
+        ScaledSection {
+            Button("Show Diagnostics…") { isShowingDiagnostics = true }
+        } header: {
+            Text("Support")
+        } footer: {
+            Text("Counts and settings you can copy into a bug report. They never include card text, answers or keys.")
         }
     }
 

@@ -186,6 +186,7 @@ struct Harness {
 
     let gradingSettings = GradingSettings(defaults: Harness.freshDefaults())
     let ambientSettings = AmbientSettings(defaults: Harness.freshDefaults())
+    let studySettings = StudySettings(defaults: Harness.freshDefaults())
 
     func ambient(reviews: (any ReviewRepository)? = nil) -> AmbientViewModel {
         AmbientViewModel(environment: environment(reviews: reviews), changes: changes, settings: ambientSettings)
@@ -202,7 +203,7 @@ struct Harness {
         AppEnvironment(
             decks: store, cards: store, reviews: reviews ?? store, grader: grader ?? self.grader,
             improver: improver ?? self.improver, apiKeys: keys,
-            gradingSettings: gradingSettings, clock: clock, snapshots: snapshots)
+            gradingSettings: gradingSettings, clock: clock, snapshots: snapshots, studySettings: studySettings)
     }
 
     func freeTextCard(

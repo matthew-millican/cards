@@ -29,24 +29,27 @@ public final class DeckDetailViewModel: ViewModel {
     private let cardRepository: any CardRepository
     private let reviews: any ReviewRepository
     private let dismissals: Dismissals
+    private let settings: StudySettings
     private let clock: any AppClock
     private var lastReviewedAt: Date?
 
     public init(
         deckID: UUID, decks: any DeckRepository, cards: any CardRepository, reviews: any ReviewRepository,
-        changes: ChangeTracker, clock: any AppClock, dismissals: Dismissals = Dismissals()
+        changes: ChangeTracker, clock: any AppClock, dismissals: Dismissals = Dismissals(),
+        settings: StudySettings = StudySettings()
     ) {
         self.deckID = deckID
         self.decks = decks
         self.cardRepository = cards
         self.reviews = reviews
         self.dismissals = dismissals
+        self.settings = settings
         self.changes = changes
         self.clock = clock
     }
 
     /// The fewest cards an outcome should have before it counts as covered.
-    public let cardsPerOutcome = LearntThresholds().cardsPerOutcome
+    public var cardsPerOutcome: Int { settings.learnt.cardsPerOutcome }
 
     public func outcomeText(for id: UUID) -> String? {
         deck?.outcomes.first { $0.id == id }?.text
@@ -71,8 +74,10 @@ public final class DeckDetailViewModel: ViewModel {
     private func updateProgress(for deck: Deck) async throws {
         let events = try await reviews.events(deckID: deckID)
         let states = try await reviews.memoryStates()
-        progress = DeckProgress.evaluate(deck: deck, cards: cards, states: states, events: events, now: clock.now)
-        needsAttention = dismissals.unhandled(CardHealth.flagged(cards: cards, events: events), events: events)
+        progress = DeckProgress.evaluate(
+            deck: deck, cards: cards, states: states, events: events, now: clock.now, thresholds: settings.learnt)
+        needsAttention = dismissals.unhandled(
+            CardHealth.flagged(cards: cards, events: events, thresholds: settings.cardHealth), events: events)
         examOutlook = ExamOutlook.evaluate(deck: deck, cards: cards, states: states, now: clock.now)
         examHasPassed = deck.status == .active && (deck.daysUntilExam(now: clock.now) ?? 0) < 0
         activity = DeckActivity.evaluate(cards: cards, states: states, events: events, now: clock.now)

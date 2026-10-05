@@ -280,7 +280,9 @@ struct StudySessionScopeTests {
         await limitedByNew.start()
         #expect(limitedByNew.totalCards == 3)
 
+        // The limits are remembered between sessions, so the new-card limit is raised again here.
         let limitedBySize = session(harness)
+        limitedBySize.newCardLimit = 10
         limitedBySize.sessionSize = 4
         await limitedBySize.start()
         #expect(limitedBySize.totalCards == 4)

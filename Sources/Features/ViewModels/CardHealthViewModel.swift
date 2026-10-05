@@ -63,8 +63,10 @@ public final class NeedsAttentionViewModel: ErrorReporting {
     private let cards: any CardRepository
     private let reviews: any ReviewRepository
     private let dismissals: Dismissals
+    private let thresholds: CardHealthThresholds
 
     public init(environment: AppEnvironment, dismissals: Dismissals = Dismissals()) {
+        thresholds = environment.studySettings.cardHealth
         decks = environment.decks
         cards = environment.cards
         reviews = environment.reviews
@@ -76,7 +78,8 @@ public final class NeedsAttentionViewModel: ErrorReporting {
             var loaded: [DeckGroup] = []
             for deck in try await decks.decks() where deck.status == .active {
                 let events = try await reviews.events(deckID: deck.id)
-                let flagged = CardHealth.flagged(cards: try await cards.cards(deckID: deck.id), events: events)
+                let flagged = CardHealth.flagged(
+                    cards: try await cards.cards(deckID: deck.id), events: events, thresholds: thresholds)
                 let unhandled = dismissals.unhandled(flagged, events: events)
                 if !unhandled.isEmpty { loaded.append(DeckGroup(deck: deck, cards: unhandled)) }
             }

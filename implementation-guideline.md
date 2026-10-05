@@ -246,6 +246,12 @@ Ambient on the iPad is now part of **Stage 9**, after the Mac app is complete.
   - *Migrations and purge:* the migration tests from version 1 and version 2 databases already existed, and the Recently Deleted purge already runs each time the library loads.
   - *Large deck:* tested with 5,000 cards and 60,000 reviews. The analysis code (session queue, learnt check, problem cards, activity charts, exam outlook) takes under a quarter of a second each. The database test found restoring that history took 553 seconds, because the restore re-read the database after every insert. It now takes about 8 seconds. Loading the 60,000 reviews takes about 3 seconds, which a deck screen pays each time it opens, and purging the deck about 6 seconds. That is acceptable for an extreme deck, and a smaller one is far quicker. Launch time was not measured.
 
+- **Status, part 2: settings, diagnostics and privacy (built, 2026-10-05).**
+  - *Settings:* the session size and new-card limit are now remembered, and the rules for when a deck looks learnt (cards per outcome, recall, session reviews, days) and when a card is a problem (leech lapses, accuracy, reviews before judging) are steppers in Settings, with a reset. The deck screens use them. Ambient settings and the model choice were already there.
+  - *Diagnostics:* Settings > Show Diagnostics lists counts of decks, cards, reviews and schedules, the backups, the model and this month's spend, and can copy them as text. It never includes card text, answers or the key, and a test checks that.
+  - *Privacy:* Settings lists exactly what is sent to Anthropic for grading and for rewrites, and what is not, and a test checks that the text names every field. The app has a privacy manifest (`App/PrivacyInfo.xcprivacy`): no tracking, user content sent only for the app's function, and the one required-reason API it uses (user defaults).
+  - *Still to do in Stage 8:* the app icon, onboarding, the accessibility audit (VoiceOver, keyboard, contrast, motion), the offline and error-message audit, and the notarised release build, which needs the Apple Developer Program.
+
 ### Bonus stage — Colour themes
 **Goal:** the app's colours can be changed from Settings. Built after the main stages; it does not block release.
 - A **theme** is a **name** plus **four hexadecimal colours**, all chosen by the owner. Four themes exist so far and more will be added, so themes are data (a list of name and four hex values in one place), not code: adding a theme means adding one entry.

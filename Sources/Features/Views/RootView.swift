@@ -110,20 +110,7 @@ public struct RootView: View {
         .onChange(of: selection) { _, newSelection in
             if newSelection != nil, modes.mode == .session { modes.select(.off) }
         }
-        .sheet(item: $sheet) { sheet in
-            switch sheet {
-            case .newDeck:
-                DeckEditorView(deck: nil, environment: environment, changes: changes)
-            case .editDeck(let deck):
-                DeckEditorView(deck: deck, environment: environment, changes: changes)
-            case .recentlyDeleted:
-                RecentlyDeletedView(environment: environment, changes: changes)
-            case .needsAttention:
-                NeedsAttentionView(environment: environment, changes: changes)
-            case .settings:
-                SettingsView(environment: environment, ambient: ambient, appearance: appearance)
-            }
-        }
+        .sheet(item: $sheet, onDismiss: { changes.didChange() }, content: sheetContent)
     }
 
     /// Opens the screen the app was told to start on, once the library has loaded.
@@ -135,6 +122,22 @@ public struct RootView: View {
         case .settings: sheet = .settings
         case .needsAttention: sheet = .needsAttention
         case .newDeck: sheet = .newDeck
+        }
+    }
+
+    @ViewBuilder
+    private func sheetContent(_ sheet: Sheet) -> some View {
+        switch sheet {
+        case .newDeck:
+            DeckEditorView(deck: nil, environment: environment, changes: changes)
+        case .editDeck(let deck):
+            DeckEditorView(deck: deck, environment: environment, changes: changes)
+        case .recentlyDeleted:
+            RecentlyDeletedView(environment: environment, changes: changes)
+        case .needsAttention:
+            NeedsAttentionView(environment: environment, changes: changes)
+        case .settings:
+            SettingsView(environment: environment, ambient: ambient, appearance: appearance)
         }
     }
 

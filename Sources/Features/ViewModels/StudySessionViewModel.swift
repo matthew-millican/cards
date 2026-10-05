@@ -80,8 +80,13 @@ public final class StudySessionViewModel: ErrorReporting {
     /// The decks and tags the user can choose to study.
     public private(set) var availableDecks: [Deck] = []
     public var scope = StudyScope.allDecks
-    public var sessionSize = 20
-    public var newCardLimit = 10
+    public var sessionSize: Int {
+        didSet { settings.sessionSize = sessionSize }
+    }
+
+    public var newCardLimit: Int {
+        didSet { settings.newCardLimit = newCardLimit }
+    }
     public var errorMessage: String?
 
     /// How many answers have been given, and how many cards this session will need, retries included.
@@ -93,6 +98,7 @@ public final class StudySessionViewModel: ErrorReporting {
     private let reviews: any ReviewRepository
     private let grader: any AnswerGrader
     private let clock: any AppClock
+    private let settings: StudySettings
     private let fsrs = FSRS()
 
     private var queue: [Card] = []
@@ -109,6 +115,9 @@ public final class StudySessionViewModel: ErrorReporting {
     private var isSavingWritten = false
 
     public init(environment: AppEnvironment) {
+        settings = environment.studySettings
+        sessionSize = environment.studySettings.sessionSize
+        newCardLimit = environment.studySettings.newCardLimit
         decks = environment.decks
         cards = environment.cards
         reviews = environment.reviews

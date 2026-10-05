@@ -2,7 +2,7 @@ public import Domain
 public import Foundation
 
 /// The limits that decide whether a card is a problem card (guideline §4.4).
-public struct CardHealthThresholds: Equatable, Sendable {
+public struct CardHealthThresholds: Equatable, Sendable, Codable {
     /// A lapse is an Again after the card had been answered well. This many make a leech.
     public var leechLapses = 4
     /// Accuracy is judged over the last few reviews, once there are at least this many.

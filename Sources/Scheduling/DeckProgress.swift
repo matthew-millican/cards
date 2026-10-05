@@ -2,7 +2,7 @@ public import Domain
 public import Foundation
 
 /// The limits that decide whether a deck looks learnt (guideline §4.3).
-public struct LearntThresholds: Equatable, Sendable {
+public struct LearntThresholds: Equatable, Sendable, Codable {
     public var cardsPerOutcome = 3
     /// The least chance of recalling a card now, averaged over each outcome's cards.
     public var retrievability = 0.9

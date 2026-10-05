@@ -2,6 +2,7 @@ public import Domain
 public import Foundation
 public import Grading
 public import Observation
+public import Scheduling
 
 @MainActor
 @Observable
@@ -25,6 +26,25 @@ public final class SettingsViewModel: ErrorReporting {
         didSet { settings.monthlyCap = monthlyCap }
     }
 
+    /// How many cards a session holds, and how many of them may be new.
+    public var sessionSize: Int {
+        didSet { study.sessionSize = sessionSize }
+    }
+
+    public var newCardLimit: Int {
+        didSet { study.newCardLimit = newCardLimit }
+    }
+
+    /// The rules for when a deck looks learnt, and for when a card is a problem.
+    public var learnt: LearntThresholds {
+        didSet { study.learnt = learnt }
+    }
+
+    public var cardHealth: CardHealthThresholds {
+        didSet { study.cardHealth = cardHealth }
+    }
+
+    private let study: StudySettings
     private let backups: BackupSnapshots?
     private let keys: any APIKeyStore
     private let settings: GradingSettings
@@ -32,6 +52,11 @@ public final class SettingsViewModel: ErrorReporting {
     private let clock: any AppClock
 
     public init(environment: AppEnvironment) {
+        study = environment.studySettings
+        sessionSize = environment.studySettings.sessionSize
+        newCardLimit = environment.studySettings.newCardLimit
+        learnt = environment.studySettings.learnt
+        cardHealth = environment.studySettings.cardHealth
         backups = environment.snapshots
         keys = environment.apiKeys
         settings = environment.gradingSettings
@@ -48,6 +73,11 @@ public final class SettingsViewModel: ErrorReporting {
             hasKey = try keys.load()?.isEmpty == false
             snapshots = try backups?.snapshots()
         }
+    }
+
+    public func resetRules() {
+        learnt = LearntThresholds()
+        cardHealth = CardHealthThresholds()
     }
 
     /// Takes a backup now, in addition to the daily one.
