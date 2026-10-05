@@ -27,7 +27,7 @@ public struct RecentlyDeletedView: View {
                             ScaledVStack(alignment: .leading, spacing: 2) {
                                 Text(row.deck.title).scaledFont(.headline)
                                 Text(row.daysRemaining == 1 ? "1 day left" : "\(row.daysRemaining) days left")
-                                    .scaledFont(.caption).foregroundStyle(.secondary)
+                                    .scaledFont(.caption).foregroundStyle(.secondaryText)
                             }
                             Spacer()
                             Button("Restore") { Task { await model.restore(row.deck) } }
@@ -39,6 +39,8 @@ public struct RecentlyDeletedView: View {
                     }
                 }
             }
+            .background(.pageBackground)
+            .themedToolbar()
             .navigationTitle("Recently Deleted")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { ToolbarButton("Done") { dismiss() } }

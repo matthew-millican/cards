@@ -16,7 +16,8 @@ struct DeckActivityView: View {
 
     var body: some View {
         ScaledVStack(alignment: .leading, spacing: 24) {
-            Label(streakText, systemImage: "flame.fill").foregroundStyle(activity.streak > 0 ? .orange : .secondary)
+            Label(streakText, systemImage: "flame.fill").foregroundStyle(
+                activity.streak > 0 ? ThemeStyle.highlight : ThemeStyle.secondaryText)
             chart(
                 "Reviews",
                 caption: "Each block is a day over the last 12 weeks. Darker means more cards reviewed."
@@ -62,9 +63,9 @@ struct DeckActivityView: View {
 
     private func chart(_ title: String, caption: String, @ViewBuilder content: () -> some View) -> some View {
         ScaledVStack(alignment: .leading, spacing: 8) {
-            Text(title).scaledFont(.subheadline).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
+            Text(title).scaledFont(.subheadline).foregroundStyle(.secondaryText).accessibilityAddTraits(.isHeader)
             content().frame(height: Self.chartHeight)
-            Text(caption).scaledFont(.caption).foregroundStyle(.secondary)
+            Text(caption).scaledFont(.caption).foregroundStyle(.secondaryText)
         }
     }
 
@@ -90,7 +91,8 @@ struct DeckActivityView: View {
         if activity.history.indices.contains(index) {
             let day = activity.history[index]
             RoundedRectangle(cornerRadius: Self.squareCorner)
-                .fill(Color.accentColor.opacity(strength(of: day)))
+                .fill(.chip)
+                .overlay(RoundedRectangle(cornerRadius: Self.squareCorner).fill(.accentFill.opacity(strength(of: day))))
                 .frame(maxWidth: .infinity, minHeight: Self.squareSize, maxHeight: Self.squareSize)
                 .accessibilityLabel(day.date.formatted(date: .abbreviated, time: .omitted))
                 .accessibilityValue("\(day.reviews) reviews")
@@ -100,7 +102,7 @@ struct DeckActivityView: View {
     }
 
     private func strength(of day: DeckActivity.Day) -> Double {
-        day.reviews == 0 ? 0.1 : min(1, Self.quietDayStrength + Double(day.reviews) / Self.busyDay)
+        day.reviews == 0 ? 0 : min(1, Self.quietDayStrength + Double(day.reviews) / Self.busyDay)
     }
 
     private var accuracy: some View {
@@ -108,8 +110,10 @@ struct DeckActivityView: View {
             LineMark(x: .value("Day", day.date, unit: .day), y: .value("Correct", day.accuracy ?? 0))
             PointMark(x: .value("Day", day.date, unit: .day), y: .value("Correct", day.accuracy ?? 0))
         }
+        .foregroundStyle(.accentFill)
         .chartYScale(domain: 0...1)
-        .chartYAxis { AxisMarks(format: FloatingPointFormatStyle<Double>.Percent()) }
+        .chartXAxis { themedAxis }
+        .chartYAxis { themedAxis(format: FloatingPointFormatStyle<Double>.Percent()) }
         .scaledFont(.caption2)
     }
 
@@ -117,6 +121,26 @@ struct DeckActivityView: View {
         Chart(activity.forecast) { day in
             BarMark(x: .value("Day", day.date, unit: .day), y: .value("Cards due", day.due))
         }
+        .foregroundStyle(.accentFill)
+        .chartXAxis { themedAxis }
+        .chartYAxis { themedAxis }
         .scaledFont(.caption2)
+    }
+
+    /// Axis lines and labels in the theme's colours, in place of the system's greys.
+    private var themedAxis: some AxisContent {
+        AxisMarks { _ in
+            AxisGridLine().foregroundStyle(.divider)
+            AxisTick().foregroundStyle(.divider)
+            AxisValueLabel().foregroundStyle(.secondaryText)
+        }
+    }
+
+    private func themedAxis(format: FloatingPointFormatStyle<Double>.Percent) -> some AxisContent {
+        AxisMarks { _ in
+            AxisGridLine().foregroundStyle(.divider)
+            AxisTick().foregroundStyle(.divider)
+            AxisValueLabel(format: format).foregroundStyle(.secondaryText)
+        }
     }
 }

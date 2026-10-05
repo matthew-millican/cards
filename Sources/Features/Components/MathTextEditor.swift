@@ -18,7 +18,7 @@ struct MathTextEditor: View {
 
     var body: some View {
         ScaledVStack(alignment: .leading, spacing: 6) {
-            Text(title).scaledFont(.subheadline).foregroundStyle(.secondary)
+            Text(title).scaledFont(.subheadline).foregroundStyle(.secondaryText)
             TextEditor(text: $text)
                 .scaledFont(.body)
                 .frame(minHeight: minHeight)
@@ -26,24 +26,25 @@ struct MathTextEditor: View {
                 .overlay(alignment: .topLeading) {
                     if text.isEmpty {
                         Text(prompt)
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.secondaryText)
                             .padding(.leading, Self.textInset.width)
                             .padding(.top, Self.textInset.height)
                             .allowsHitTesting(false)
                     }
                 }
                 .scaledPadding(6)
-                .background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
+                .background(.pageBackground, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.divider))
                 .accessibilityLabel(title)
                 .accessibilityIdentifier("editor-\(title)")
             if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 ScaledVStack(alignment: .leading, spacing: 4) {
-                    Text("Preview").scaledFont(.caption).foregroundStyle(.tertiary)
+                    Text("Preview").scaledFont(.caption).foregroundStyle(.secondaryText)
                     RichText(text)
                 }
                 .scaledPadding(8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+                .background(.chip, in: RoundedRectangle(cornerRadius: 8))
             }
         }
     }
@@ -53,13 +54,13 @@ struct FormattingHelp: View {
     var body: some View {
         Text("Use $…$ for inline maths and $$…$$ for display maths. **bold**, *italic* and `code` also work.")
             .scaledFont(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.secondaryText)
     }
 }
 
 struct IssueList: View {
     let messages: [String]
-    var color: Color = .red
+    var color: ThemeStyle = .danger
 
     var body: some View {
         if !messages.isEmpty {

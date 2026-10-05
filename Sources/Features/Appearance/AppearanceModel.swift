@@ -13,16 +13,28 @@ extension EnvironmentValues {
 @MainActor
 @Observable
 public final class AppearanceModel {
+    /// The theme the user picked, or nil to follow the device: Light when it is in light mode, Dark when dark.
+    public var theme: Theme? {
+        didSet { defaults.set(theme?.id, forKey: Self.themeKey) }
+    }
+
     public var textSize: TextSize {
         didSet { defaults.set(textSize.rawValue, forKey: Self.textSizeKey) }
     }
 
     private static let textSizeKey = "appearance.textSize"
+    private static let themeKey = "appearance.theme"
     private let defaults: UserDefaults
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         textSize = defaults.object(forKey: Self.textSizeKey).flatMap { $0 as? Int }.flatMap(TextSize.init) ?? .standard
+        theme = defaults.string(forKey: Self.themeKey).flatMap { id in Theme.all.first { $0.id == id } }
+    }
+
+    /// The theme to draw with: the one picked, or Light or Dark to match the device.
+    func effectiveTheme(deviceScheme: ColorScheme) -> Theme {
+        theme ?? (deviceScheme == .dark ? .dark : .light)
     }
 
     public var canGrow: Bool { textSize != TextSize.allCases.last }
@@ -38,9 +50,32 @@ public final class AppearanceModel {
 }
 
 extension View {
-    /// Shows this view, and everything in it, at the user's chosen text size.
-    public func textSized(by appearance: AppearanceModel) -> some View {
-        modifier(TextSizing(textSize: appearance.textSize))
+    /// Shows this view, and everything in it, in the user's chosen theme and at their chosen text size.
+    public func styled(by appearance: AppearanceModel) -> some View {
+        modifier(Styling(appearance: appearance))
+    }
+}
+
+private struct Styling: ViewModifier {
+    let appearance: AppearanceModel
+    @Environment(\.colorScheme) private var deviceScheme
+
+    func body(content: Content) -> some View {
+        let theme = appearance.effectiveTheme(deviceScheme: deviceScheme)
+        content
+            .modifier(TextSizing(textSize: appearance.textSize))
+            .environment(\.palette, theme.palette)
+            .tint(theme.palette.accentFill.color)
+            .foregroundStyle(.primaryText)
+            .scrollContentBackground(.hidden)
+            // Drawn outside the themed area, so it takes the colour itself.
+            .background(theme.palette.background.color)
+            #if os(macOS)
+                .containerBackground(theme.palette.background.color, for: .window)
+                .toolbarBackground(theme.palette.background.color, for: .windowToolbar)
+            #endif
+            // Following the device leaves the system to choose, so a change on the device is noticed.
+            .preferredColorScheme(appearance.theme.map { $0.isDark ? .dark : .light })
     }
 }
 

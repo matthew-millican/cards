@@ -79,6 +79,6 @@ public struct RichText: View {
     }
 
     private func invalid(_ raw: String) -> Text {
-        Text(verbatim: raw).font(.system(size: fontSize, design: .monospaced)).foregroundStyle(.red)
+        Text(verbatim: raw).font(.system(size: fontSize, design: .monospaced)).foregroundStyle(.danger)
     }
 }

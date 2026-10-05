@@ -26,6 +26,7 @@ public struct DeckEditorView: View {
             outcomesSection
             examSection
         }
+        .background(.pageBackground)
         .editorChrome(
             title: model.isNew ? "New Deck" : "Edit Deck", isDirty: model.isDirty, isSaving: model.isSaving,
             errorMessage: $model.errorMessage, save: model.save

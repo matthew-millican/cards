@@ -41,8 +41,8 @@ struct NeedsAttentionRow: View {
 
     var body: some View {
         ScaledVStack(alignment: .leading, spacing: 4) {
-            Text(health.card.content.prompt).lineLimit(2)
-            Text(health.concerns.map(\.title).joined(separator: " · ")).scaledFont(.caption).foregroundStyle(.orange)
+            RichText(health.card.content.prompt, size: 15)
+            Text(health.concerns.map(\.title).joined(separator: " · ")).scaledFont(.caption).foregroundStyle(.warning)
         }
         .accessibilityElement(children: .combine)
     }
@@ -86,16 +86,21 @@ struct CardHealthDetailView: View {
                 }
             }
             .formStyle(.grouped)
+            .background(.pageBackground)
+            .themedToolbar()
             .navigationTitle("Needs attention")
             .toolbar { ToolbarItem(placement: .confirmationAction) { ToolbarButton("Done") { dismiss() } } }
             .onChange(of: model.isHandled) { _, handled in if handled { dismiss() } }
             .sheet(isPresented: $isRewriting) {
                 CardRewriteView(
                     health: model.health, deck: model.deck, environment: environment, changes: changes,
-                    onApplied: { dismiss() })
+                    onApplied: { dismiss() }
+                )
+                .themedSheet()
             }
             .sheet(isPresented: $isEditing) {
                 CardEditorView(deck: model.deck, card: model.health.card, environment: environment, changes: changes)
+                    .themedSheet()
             }
             .errorAlert($model.errorMessage)
         }
@@ -170,12 +175,16 @@ struct NeedsAttentionView: View {
                     }
                 }
             }
+            .background(.pageBackground)
+            .themedToolbar()
             .navigationTitle("Needs attention")
             .toolbar { ToolbarItem(placement: .confirmationAction) { ToolbarButton("Done") { dismiss() } } }
             .task(id: changes.revision) { await model.load() }
             .sheet(item: $selection) { selected in
                 CardHealthDetailView(
-                    health: selected.health, deck: selected.deck, environment: environment, changes: changes)
+                    health: selected.health, deck: selected.deck, environment: environment, changes: changes
+                )
+                .themedSheet()
             }
             .errorAlert($model.errorMessage)
         }

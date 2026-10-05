@@ -44,6 +44,7 @@ private struct EditorChrome: ViewModifier {
         NavigationStack {
             content
                 .formStyle(.grouped)
+                .themedToolbar()
                 .navigationTitle(title)
                 #if os(iOS)
                     .navigationBarTitleDisplayMode(.inline)

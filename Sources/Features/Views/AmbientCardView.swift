@@ -29,7 +29,7 @@ public struct AmbientCardView: View {
                 RichText(question.prompt, size: 16)
                 OptionList(question: question, answer: nil) { option in Task { await model.choose(option) } }
                 DontKnowButton { Task { await model.dontKnow() } }
-                if let message = model.errorMessage { Text(message).foregroundStyle(.red) }
+                if let message = model.errorMessage { Text(message).foregroundStyle(.danger) }
             case .revealed(let question, let chosen, let outcome):
                 header
                 RichText(question.prompt, size: 16)
@@ -40,14 +40,15 @@ public struct AmbientCardView: View {
         }
         .scaledPadding(16)
         .scaledFrame(minWidth: Self.width, maxWidth: Self.width)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .background(.surface, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.divider))
         .task(id: model.phase) { await dismissAfterTimeout() }
-        .textSized(by: appearance)
+        .styled(by: appearance)
     }
 
     private var header: some View {
         HStack {
-            Label("Quick question", systemImage: "rectangle.stack").foregroundStyle(.secondary)
+            Label("Quick question", systemImage: "rectangle.stack").foregroundStyle(.secondaryText)
             Spacer()
             Button("Dismiss", systemImage: "xmark") { model.dismiss() }
                 .labelStyle(.iconOnly)

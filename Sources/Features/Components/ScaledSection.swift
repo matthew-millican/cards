@@ -22,7 +22,7 @@ struct ScaledSection<Content: View, Header: View, Footer: View>: View {
 
     var body: some View {
         Section {
-            content
+            content.listRowBackground(Rectangle().fill(.surface))
         } header: {
             header.scaledFont(.subheadline, weight: .semibold)
         } footer: {

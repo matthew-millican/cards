@@ -21,8 +21,10 @@ struct SegmentedChoice<Value: Hashable>: View {
                         .scaledPadding(.vertical, 4)
                         .scaledPadding(.horizontal, 8)
                         .frame(maxWidth: .infinity)
-                        .foregroundStyle(isSelected ? Color.white : Color.primary)
-                        .background(isSelected ? Color.accentColor : .clear, in: RoundedRectangle(cornerRadius: 6))
+                        .foregroundStyle(isSelected ? ThemeStyle.onAccent : ThemeStyle.primaryText)
+                        .background {
+                            if isSelected { RoundedRectangle(cornerRadius: 6).fill(.accentFill) }
+                        }
                         .contentShape(RoundedRectangle(cornerRadius: 6))
                 }
                 .buttonStyle(.plain)
@@ -30,7 +32,7 @@ struct SegmentedChoice<Value: Hashable>: View {
             }
         }
         .scaledPadding(2)
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: Self.corner))
+        .background(.chip, in: RoundedRectangle(cornerRadius: Self.corner))
         .accessibilityElement(children: .contain)
     }
 }

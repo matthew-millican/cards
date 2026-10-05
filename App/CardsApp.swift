@@ -84,7 +84,7 @@ struct CardsApp: App {
                 environment: app.environment, changes: app.changes, modes: app.modes, ambient: app.ambient,
                 appearance: app.appearance, start: startScreen, showsWelcome: !isDemoOrTest
             )
-            .textSized(by: app.appearance)
+            .styled(by: app.appearance)
             .task {
                 _ = try? await app.environment.snapshots?.snapshotIfDue()
                 await seedDemoData(app)

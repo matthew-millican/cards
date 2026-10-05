@@ -19,7 +19,7 @@ struct TagChip: View {
         .scaledFont(.caption)
         .scaledPadding(.horizontal, 8)
         .scaledPadding(.vertical, 3)
-        .background(.quaternary, in: Capsule())
+        .background(.chip, in: Capsule())
         .accessibilityElement(children: onRemove == nil ? .combine : .contain)
     }
 }
@@ -46,18 +46,25 @@ struct StatusBadge: View {
         case .active:
             EmptyView()
         case .completed:
-            Label("Completed", systemImage: "checkmark.seal.fill").foregroundStyle(.green).scaledFont(.caption)
+            Label("Completed", systemImage: "checkmark.seal.fill").foregroundStyle(.success).scaledFont(.caption)
         case .archived:
-            Label("Archived", systemImage: "archivebox.fill").foregroundStyle(.secondary).scaledFont(.caption)
+            Label("Archived", systemImage: "archivebox.fill").foregroundStyle(.secondaryText).scaledFont(.caption)
         }
     }
 }
 
 struct ExamBadge: View {
     let days: Int
+    /// True when the badge sits on the accent colour, where the usual colours may not be readable.
+    var isOnAccent = false
 
     var body: some View {
-        Label(text, systemImage: "calendar").scaledFont(.caption).foregroundStyle(color)
+        Label {
+            Text(text)
+        } icon: {
+            Image(systemName: "calendar").foregroundStyle(color)
+        }
+        .scaledFont(.caption).foregroundStyle(color)
     }
 
     private var text: String {
@@ -69,12 +76,13 @@ struct ExamBadge: View {
         }
     }
 
-    private var color: Color {
-        switch days {
-        case ..<0: .secondary
-        case 0...7: .red
-        case 8...21: .orange
-        default: .secondary
+    private var color: ThemeStyle {
+        if isOnAccent { return .onAccent }
+        return switch days {
+        case ..<0: .secondaryText
+        case 0...7: .danger
+        case 8...21: .warning
+        default: .secondaryText
         }
     }
 }

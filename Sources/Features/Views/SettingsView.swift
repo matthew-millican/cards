@@ -23,6 +23,7 @@ struct SettingsView: View {
                 appearanceSection
                 keySection
                 if model.snapshots != nil { dataSection }
+                themeSection
                 StudyRulesSections(model: model)
                 ambientSection
                 modelSection
@@ -31,13 +32,15 @@ struct SettingsView: View {
                 diagnosticsSection
             }
             .formStyle(.grouped)
+            .background(.pageBackground)
+            .themedToolbar()
             .navigationTitle("Settings")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     ToolbarButton("Done") { dismiss() }.keyboardShortcut(.defaultAction)
                 }
             }
-            .sheet(isPresented: $isShowingDiagnostics) { DiagnosticsView(environment: environment) }
+            .sheet(isPresented: $isShowingDiagnostics) { DiagnosticsView(environment: environment).themedSheet() }
             .task {
                 await model.load()
                 await ambient.loadChoices()
@@ -47,6 +50,27 @@ struct SettingsView: View {
         #if os(macOS)
             .scaledFrame(minWidth: 480, minHeight: 640)
         #endif
+    }
+
+    private var themeSection: some View {
+        ScaledSection {
+            ThemeRow(name: "Match this device", swatches: [], isSelected: appearance.theme == nil) {
+                appearance.theme = nil
+            }
+            ForEach(Theme.all) { theme in
+                ThemeRow(name: theme.name, swatches: theme.swatches, isSelected: appearance.theme == theme) {
+                    appearance.theme = theme
+                }
+            }
+        } header: {
+            Text("Colour theme")
+        } footer: {
+            Text(
+                """
+                Match this device uses Light or Dark to follow the device. Colours are adjusted where needed to stay \
+                readable.
+                """)
+        }
     }
 
     private var appearanceSection: some View {
@@ -61,7 +85,7 @@ struct SettingsView: View {
                     .accessibilityValue(appearance.textSize.percent)
                 Image(systemName: "textformat.size.larger").scaledFont(.title3).accessibilityHidden(true)
             }
-            Text("The quick brown fox jumps over the lazy dog.").foregroundStyle(.secondary)
+            Text("The quick brown fox jumps over the lazy dog.").foregroundStyle(.secondaryText)
             Button("Reset to Standard") { appearance.textSize = .standard }
                 .disabled(appearance.textSize == .standard)
         } header: {
@@ -121,7 +145,7 @@ struct SettingsView: View {
                 model.hasKey ? "A key is saved on this device" : "No key saved",
                 systemImage: model.hasKey ? "checkmark.seal.fill" : "key"
             )
-            .foregroundStyle(model.hasKey ? Color.green : .secondary)
+            .foregroundStyle(model.hasKey ? ThemeStyle.success : ThemeStyle.secondaryText)
             SecureField("API key", text: $model.keyDraft, prompt: Text("Paste your Anthropic API key"))
                 .labelsHidden()
                 .accessibilityIdentifier("apiKeyField")
@@ -133,7 +157,7 @@ struct SettingsView: View {
                     Button("Remove Key", role: .destructive) { Task { await model.removeKey() } }
                 }
             }
-            if let notice = model.notice { Text(notice).foregroundStyle(.secondary) }
+            if let notice = model.notice { Text(notice).foregroundStyle(.secondaryText) }
         } header: {
             Text("Anthropic API key")
         } footer: {
@@ -195,7 +219,7 @@ struct SettingsView: View {
             MenuPicker(
                 title: "Model", selection: $model.model,
                 options: GradingModel.allCases.map { PickerOption(value: $0, title: $0.displayName) })
-            LabeledContent("Price") { Text(model.model.priceDescription).foregroundStyle(.secondary) }
+            LabeledContent("Price") { Text(model.model.priceDescription).foregroundStyle(.secondaryText) }
         } header: {
             Text("Grading model")
         } footer: {

@@ -40,9 +40,10 @@ public struct CardEditorView: View {
             }
             if !model.deck.outcomes.isEmpty { outcomesSection }
             if !model.latexWarnings.isEmpty {
-                ScaledSection("LaTeX problems") { IssueList(messages: model.latexWarnings, color: .orange) }
+                ScaledSection("LaTeX problems") { IssueList(messages: model.latexWarnings, color: .warning) }
             }
         }
+        .background(.pageBackground)
         .editorChrome(
             title: model.isNew ? "New Card" : "Edit Card", isDirty: model.isDirty, isSaving: model.isSaving,
             errorMessage: $model.errorMessage, save: model.save
@@ -62,7 +63,7 @@ public struct CardEditorView: View {
                             model.correctOptionID = option.id
                         } label: {
                             Image(systemName: isCorrect ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(isCorrect ? Color.green : .secondary)
+                                .foregroundStyle(isCorrect ? ThemeStyle.success : ThemeStyle.secondaryText)
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel(
@@ -123,10 +124,10 @@ public struct CardEditorView: View {
                     model.toggleOutcome(outcome.id)
                 } label: {
                     Label {
-                        Text(outcome.text).foregroundStyle(.primary).multilineTextAlignment(.leading)
+                        Text(outcome.text).foregroundStyle(.primaryText).multilineTextAlignment(.leading)
                     } icon: {
                         Image(systemName: isSelected ? "checkmark.square.fill" : "square")
-                            .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+                            .foregroundStyle(isSelected ? ThemeStyle.accentText : ThemeStyle.secondaryText)
                     }
                 }
                 .buttonStyle(.plain)

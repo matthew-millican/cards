@@ -19,7 +19,7 @@ struct DeckLibraryView: View {
     var body: some View {
         List(selection: $selection) {
             ForEach(model.visibleRows) { row in
-                DeckRow(row: row, now: now)
+                DeckRow(row: row, now: now, isSelected: selection == row.id)
                     .tag(row.id)
                     .contextMenu { actions(for: row.deck) }
                     .swipeActions(edge: .trailing) {
@@ -31,6 +31,9 @@ struct DeckLibraryView: View {
                     }
             }
         }
+        // The selection is drawn by each row, in the theme's colours, so the system's highlight is made invisible.
+        .tint(Color.clear)
+        .background(.pageBackground)
         .overlay { emptyState }
         .safeAreaInset(edge: .top, spacing: 0) { filterBar }
         .searchable(text: $model.searchText, placement: .sidebar, prompt: "Search decks")
@@ -109,10 +112,8 @@ struct DeckLibraryView: View {
                                     .scaledFont(.caption)
                                     .scaledPadding(.horizontal, 8)
                                     .scaledPadding(.vertical, 3)
-                                    .background(
-                                        isSelected ? Color.accentColor : .secondary.opacity(0.15), in: Capsule()
-                                    )
-                                    .foregroundStyle(isSelected ? Color.white : .primary)
+                                    .background(isSelected ? ThemeStyle.accentFill : ThemeStyle.chip, in: Capsule())
+                                    .foregroundStyle(isSelected ? ThemeStyle.onAccent : ThemeStyle.primaryText)
                             }
                             .buttonStyle(.plain)
                             .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -124,7 +125,7 @@ struct DeckLibraryView: View {
         }
         .scaledPadding(.horizontal, 12)
         .scaledPadding(.vertical, 8)
-        .background(.bar)
+        .background(.pageBackground)
     }
 
     @ViewBuilder
@@ -159,22 +160,32 @@ struct DeckStatusActions: View {
 private struct DeckRow: View {
     let row: DeckLibraryViewModel.Row
     let now: Date
+    let isSelected: Bool
+
+    /// Text on the selected row sits on the accent colour, so it takes the colour made for that.
+    private var secondary: ThemeStyle { isSelected ? .onAccent : .secondaryText }
 
     var body: some View {
         ScaledVStack(alignment: .leading, spacing: 4) {
             Text(row.deck.title).scaledFont(.headline).lineLimit(2)
+                .foregroundStyle(isSelected ? ThemeStyle.onAccent : ThemeStyle.primaryText)
             ScaledHStack(spacing: 8) {
                 Text(row.cardCount == 1 ? "1 card" : "\(row.cardCount) cards")
-                if let days = row.deck.daysUntilExam(now: now) { ExamBadge(days: days) }
+                if let days = row.deck.daysUntilExam(now: now) { ExamBadge(days: days, isOnAccent: isSelected) }
             }
             .scaledFont(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(secondary)
             if !row.deck.tags.isEmpty {
                 Text(row.deck.tags.map { "#\($0)" }.joined(separator: " "))
-                    .scaledFont(.caption2).foregroundStyle(.tertiary).lineLimit(1)
+                    .scaledFont(.caption2).foregroundStyle(secondary).lineLimit(1)
             }
         }
         .scaledPadding(.vertical, 2)
+        .scaledPadding(.horizontal, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            isSelected ? ThemeStyle.accentFill : ThemeStyle.pageBackground, in: RoundedRectangle(cornerRadius: 8)
+        )
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("deckRow")
     }

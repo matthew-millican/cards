@@ -33,7 +33,7 @@ struct GradingView: View {
         QuestionFrame(model: model, question: question) {
             ScaledHStack(spacing: 12) {
                 ProgressView()
-                Text("Grading your answer…").foregroundStyle(.secondary)
+                Text("Grading your answer…").foregroundStyle(.secondaryText)
             }
             .accessibilityIdentifier("gradingProgress")
         }
@@ -61,13 +61,14 @@ struct ReviewView: View {
         return ScaledVStack(alignment: .leading, spacing: 14) {
             ScaledHStack(spacing: 10) {
                 Text("\(Int((grade.score * 100).rounded()))%").scaledFont(.title, weight: .bold).monospacedDigit()
-                Text(rating.verdict).scaledFont(.headline).foregroundStyle(.secondary)
+                Text(rating.verdict).scaledFont(.headline).foregroundStyle(.secondaryText)
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("gradeScore")
             RichText(grade.feedback, size: 16)
-            PointList(title: "You covered", points: grade.matchedPoints, systemImage: "checkmark.circle", color: .green)
-            PointList(title: "You missed", points: grade.missingPoints, systemImage: "xmark.circle", color: .orange)
+            PointList(
+                title: "You covered", points: grade.matchedPoints, systemImage: "checkmark.circle", color: .success)
+            PointList(title: "You missed", points: grade.missingPoints, systemImage: "xmark.circle", color: .warning)
             AnswerKey(question: question)
             FittingStack {
                 ContinueButton { Task { await model.accept() } }
@@ -85,7 +86,7 @@ struct ReviewView: View {
     private func ungraded(_ problem: String) -> some View {
         ScaledVStack(alignment: .leading, spacing: 14) {
             Label(problem, systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
+                .foregroundStyle(.warning)
                 .accessibilityIdentifier("gradingProblem")
             AnswerKey(question: question)
             Text("How did you do?").scaledFont(.headline)
@@ -121,12 +122,12 @@ private struct PointList: View {
     let title: String
     let points: [String]
     let systemImage: String
-    let color: Color
+    let color: ThemeStyle
 
     var body: some View {
         if !points.isEmpty {
             ScaledVStack(alignment: .leading, spacing: 4) {
-                Text(title).scaledFont(.subheadline).foregroundStyle(.secondary)
+                Text(title).scaledFont(.subheadline).foregroundStyle(.secondaryText)
                 ForEach(points, id: \.self) { point in
                     Label {
                         RichText(point, size: 15)

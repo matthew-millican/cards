@@ -26,6 +26,7 @@ struct CardRewriteView: View {
                 case .proposed(let rewrite): proposal(rewrite)
                 }
             }
+            .themedToolbar()
             .navigationTitle("Suggested rewrite")
             .toolbar { ToolbarItem(placement: .cancellationAction) { ToolbarButton("Close") { dismiss() } } }
             .task { await model.suggest() }
@@ -77,16 +78,17 @@ struct CardRewriteView: View {
             }
         }
         .formStyle(.grouped)
+        .background(.pageBackground)
     }
 
     private func difference(_ row: CardDifference) -> some View {
         ScaledVStack(alignment: .leading, spacing: 6) {
-            Text(row.title).scaledFont(.subheadline).foregroundStyle(.secondary)
+            Text(row.title).scaledFont(.subheadline).foregroundStyle(.secondaryText)
             if row.isChanged {
-                RichText(row.before, size: 14).foregroundStyle(.secondary).strikethrough()
+                RichText(row.before, size: 14).foregroundStyle(.secondaryText).strikethrough()
                 RichText(row.after, size: 14)
                     .scaledPadding(6)
-                    .background(.green.opacity(0.18), in: RoundedRectangle(cornerRadius: 6))
+                    .background(.successFill, in: RoundedRectangle(cornerRadius: 6))
             } else {
                 RichText(row.after, size: 14)
             }

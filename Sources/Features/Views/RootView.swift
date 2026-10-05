@@ -92,7 +92,9 @@ public struct RootView: View {
             } else {
                 ContentUnavailableView(
                     "Select a deck", systemImage: "rectangle.stack",
-                    description: Text("Choose a deck from the list, or create a new one."))
+                    description: Text("Choose a deck from the list, or create a new one.")
+                )
+                .scaledFont(.body)
             }
         }
         .task(id: changes.revision) {
@@ -116,7 +118,7 @@ public struct RootView: View {
         .onChange(of: selection) { _, newSelection in
             if newSelection != nil, modes.mode == .session { modes.select(.off) }
         }
-        .sheet(item: $sheet, onDismiss: { changes.didChange() }, content: sheetContent)
+        .sheet(item: $sheet, onDismiss: { changes.didChange() }, content: { sheetContent($0).themedSheet() })
     }
 
     /// Opens the screen the app was told to start on, or the welcome the first time the library is empty, once the

@@ -12,7 +12,7 @@ struct WelcomeView: View {
                     Text("Welcome to Cards").scaledFont(.largeTitle, weight: .bold).accessibilityAddTraits(.isHeader)
                     Text("Flash cards built around what you need to know.")
                         .scaledFont(.title3)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryText)
                 }
                 point(
                     "rectangle.stack", "Start with a deck",
@@ -59,12 +59,12 @@ struct WelcomeView: View {
         ScaledHStack(alignment: .top, spacing: 14) {
             Image(systemName: symbol)
                 .scaledFont(.title2)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(.accentText)
                 .scaledFrame(minWidth: 32, maxWidth: 32)
                 .accessibilityHidden(true)
             ScaledVStack(alignment: .leading, spacing: 2) {
                 Text(title).scaledFont(.headline)
-                Text(detail).foregroundStyle(.secondary)
+                Text(detail).foregroundStyle(.secondaryText)
             }
         }
         .accessibilityElement(children: .combine)

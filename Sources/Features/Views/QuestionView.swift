@@ -14,7 +14,7 @@ struct QuestionFrame<Content: View>: View {
             ScaledVStack(alignment: .leading, spacing: 20) {
                 FittingStack {
                     Text("Card \(isAnswered ? model.answered : model.answered + 1) of \(model.totalCards)")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryText)
                     Spacer()
                     Button("End Session") { Task { await model.endSession() } }
                 }
@@ -40,7 +40,7 @@ struct AnswerKey: View {
 
     private func section(_ title: String, _ text: String) -> some View {
         ScaledVStack(alignment: .leading, spacing: 4) {
-            Text(title).scaledFont(.subheadline).foregroundStyle(.secondary)
+            Text(title).scaledFont(.subheadline).foregroundStyle(.secondaryText)
             RichText(text, size: 16)
         }
     }
@@ -64,23 +64,25 @@ struct OptionList: View {
 
     private func optionButton(_ option: ChoiceOption, number: Int) -> some View {
         Button {
-            onChoose(option)
+            // Once answered the options stay readable, so they are not disabled, which would dim their text.
+            if answer == nil { onChoose(option) }
         } label: {
             ScaledHStack(alignment: .top, spacing: 12) {
-                Text("\(number)").scaledFont(.callout).monospacedDigit().foregroundStyle(.secondary)
+                Text("\(number)").scaledFont(.callout).monospacedDigit().foregroundStyle(.secondaryText)
                 RichText(option.text)
                 if let verdict = verdict(for: option) {
                     Spacer(minLength: 0)
-                    Image(systemName: verdict.symbol).foregroundStyle(verdict.color)
+                    Image(systemName: verdict.symbol).foregroundStyle(verdict.style)
                 }
             }
             .scaledPadding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(color(for: option), in: RoundedRectangle(cornerRadius: 10))
+            .background(fill(for: option), in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.divider))
         }
         .buttonStyle(.plain)
         .keyboardShortcut(KeyEquivalent(Character("\(number)")), modifiers: [])
-        .disabled(answer != nil)
+        .accessibilityRemoveTraits(answer == nil ? [] : .isButton)
         .accessibilityIdentifier("answerOption-\(number)")
         .accessibilityValue(verdict(for: option)?.spoken ?? "")
     }
@@ -89,25 +91,25 @@ struct OptionList: View {
     private func verdict(for option: ChoiceOption) -> Verdict? {
         guard let answer else { return nil }
         if option.id == question.correctOptionID {
-            return Verdict(symbol: "checkmark.circle.fill", color: .green, spoken: "Correct")
+            return Verdict(symbol: "checkmark.circle.fill", style: .success, spoken: "Correct")
         }
         if option.id == answer.chosen {
-            return Verdict(symbol: "xmark.circle.fill", color: .red, spoken: "Your choice, wrong")
+            return Verdict(symbol: "xmark.circle.fill", style: .danger, spoken: "Your choice, wrong")
         }
         return nil
     }
 
     private struct Verdict {
         let symbol: String
-        let color: Color
+        let style: ThemeStyle
         let spoken: String
     }
 
-    private func color(for option: ChoiceOption) -> Color {
-        guard let answer else { return .secondary.opacity(0.12) }
-        if option.id == question.correctOptionID { return .green.opacity(0.3) }
-        if option.id == answer.chosen { return .red.opacity(0.3) }
-        return .secondary.opacity(0.06)
+    private func fill(for option: ChoiceOption) -> ThemeStyle {
+        guard let answer else { return .surface }
+        if option.id == question.correctOptionID { return .successFill }
+        if option.id == answer.chosen { return .dangerFill }
+        return .pageBackground
     }
 }
 
@@ -153,10 +155,10 @@ struct ResultLabel: View {
     var body: some View {
         Group {
             switch outcome {
-            case .correct: Label("Correct", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-            case .incorrect: Label("Not quite", systemImage: "xmark.circle.fill").foregroundStyle(.red)
+            case .correct: Label("Correct", systemImage: "checkmark.circle.fill").foregroundStyle(.success)
+            case .incorrect: Label("Not quite", systemImage: "xmark.circle.fill").foregroundStyle(.danger)
             case .dontKnow:
-                Label("No problem. Here is the answer.", systemImage: "lightbulb.fill").foregroundStyle(.orange)
+                Label("No problem. Here is the answer.", systemImage: "lightbulb.fill").foregroundStyle(.highlight)
             }
         }
         .scaledFont(.headline)

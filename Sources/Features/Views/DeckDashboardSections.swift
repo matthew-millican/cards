@@ -33,9 +33,9 @@ struct ExamPassedSection: View {
 
     var body: some View {
         ScaledSection {
-            Label("The exam date has passed", systemImage: "calendar.badge.exclamationmark").foregroundStyle(.orange)
+            Label("The exam date has passed", systemImage: "calendar.badge.exclamationmark").foregroundStyle(.warning)
             Text("Cards are scheduled normally again. Mark the deck completed, or set a new exam date.")
-                .scaledFont(.callout).foregroundStyle(.secondary)
+                .scaledFont(.callout).foregroundStyle(.secondaryText)
             FittingStack {
                 Button("Mark Completed", action: onComplete)
                 Button("Set a New Date", action: onSetDate)
@@ -51,9 +51,9 @@ struct ExamSection: View {
     var body: some View {
         ScaledSection("Exam") {
             if outlook.isOnTrack {
-                Label("On track", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                Label("On track", systemImage: "checkmark.circle.fill").foregroundStyle(.success)
             } else {
-                Label("Behind", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                Label("Behind", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.warning)
             }
             if let recall = outlook.predictedRecall {
                 LabeledContent("Expected recall on the day") {
@@ -66,7 +66,7 @@ struct ExamSection: View {
                     \(outlook.notStarted) cards not started yet. Starting about \(outlook.newCardsPerDay) a day \
                     keeps them on pace.
                     """
-                ).scaledFont(.callout).foregroundStyle(.secondary)
+                ).scaledFont(.callout).foregroundStyle(.secondaryText)
             }
         }
     }
@@ -79,13 +79,13 @@ struct LearntSection: View {
 
     var body: some View {
         ScaledSection {
-            Label("This deck looks learnt", systemImage: "checkmark.seal.fill").foregroundStyle(.green)
+            Label("This deck looks learnt", systemImage: "checkmark.seal.fill").foregroundStyle(.success)
             Text(
                 """
                 Every outcome has enough cards and is still remembered, most cards have lasted long gaps, and each \
                 card has been answered correctly in recent sessions.
                 """
-            ).scaledFont(.callout).foregroundStyle(.secondary)
+            ).scaledFont(.callout).foregroundStyle(.secondaryText)
             FittingStack {
                 Button("Mark Completed", action: onComplete)
                 Button("Not Yet", action: onNotYet)

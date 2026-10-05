@@ -57,7 +57,7 @@ struct MenuPicker<Value: Hashable>: View {
             ScaledVStack(alignment: .leading, spacing: 4) {
                 ForEach(groups) { group in
                     if let heading = group.heading {
-                        Text(heading).scaledFont(.subheadline, weight: .semibold).foregroundStyle(.secondary)
+                        Text(heading).scaledFont(.subheadline, weight: .semibold).foregroundStyle(.secondaryText)
                     }
                     ForEach(group.options) { option in
                         Button {

@@ -72,9 +72,10 @@ public struct DeckDetailView: View {
             }
             cardsSection(deck)
         }
+        .background(.pageBackground)
         .navigationTitle(deck.title)
         .toolbar { toolbar(for: deck) }
-        .sheet(item: $sheet) { sheetContent($0, deck: deck) }
+        .sheet(item: $sheet) { sheetContent($0, deck: deck).themedSheet() }
         .confirmationDialog(
             "Delete “\(deck.title)”?", isPresented: $confirmDeleteDeck, titleVisibility: .visible
         ) {
@@ -119,7 +120,7 @@ public struct DeckDetailView: View {
                 if !deck.tags.isEmpty { TagList(tags: deck.tags) }
                 if let completedAt = deck.completedAt, deck.status == .completed {
                     Text("Completed \(completedAt.formatted(date: .abbreviated, time: .omitted))")
-                        .scaledFont(.caption).foregroundStyle(.secondary)
+                        .scaledFont(.caption).foregroundStyle(.secondaryText)
                 }
             }
         }
@@ -128,7 +129,7 @@ public struct DeckDetailView: View {
     private func outcomesSection(_ deck: Deck) -> some View {
         ScaledSection {
             if deck.outcomes.isEmpty {
-                Text("No learning outcomes yet. Edit the deck to add some.").foregroundStyle(.secondary)
+                Text("No learning outcomes yet. Edit the deck to add some.").foregroundStyle(.secondaryText)
             }
             ForEach(model.progress?.outcomes ?? []) { item in
                 ScaledVStack(alignment: .leading, spacing: 6) {
@@ -153,12 +154,12 @@ public struct DeckDetailView: View {
     private func coverageLabel(_ item: OutcomeProgress) -> some View {
         if item.cardCount == 0 {
             Label("No cards", systemImage: "exclamationmark.triangle.fill").scaledFont(.caption).foregroundStyle(
-                .orange)
+                .warning)
         } else if item.cardCount < model.cardsPerOutcome {
             Label("Add \(model.cardsPerOutcome - item.cardCount) more", systemImage: "plus.circle")
-                .scaledFont(.caption).foregroundStyle(.orange)
+                .scaledFont(.caption).foregroundStyle(.warning)
         } else {
-            Text("\(item.cardCount) cards").scaledFont(.caption).foregroundStyle(.secondary)
+            Text("\(item.cardCount) cards").scaledFont(.caption).foregroundStyle(.secondaryText)
         }
     }
 
@@ -193,7 +194,6 @@ public struct DeckDetailView: View {
                             card.suspended ? "Resume" : "Suspend",
                             systemImage: card.suspended ? "play.circle" : "pause.circle")
                     }
-                    .tint(.orange)
                 }
                 .contextMenu {
                     Button("Edit") { sheet = .editCard(card) }
@@ -238,7 +238,7 @@ private struct CardRow: View {
     var body: some View {
         ScaledHStack(alignment: .top, spacing: 10) {
             Image(systemName: card.content.kind == .multipleChoice ? "list.bullet.circle" : "text.alignleft")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
                 .scaledFrame(minWidth: 24, maxWidth: 24)
                 .accessibilityLabel(card.content.kind == .multipleChoice ? "Multiple choice" : "Free text")
             ScaledVStack(alignment: .leading, spacing: 4) {
@@ -247,13 +247,13 @@ private struct CardRow: View {
                     .clipped()
                 ScaledHStack(spacing: 8) {
                     if card.suspended {
-                        Label("Suspended", systemImage: "pause.circle.fill").foregroundStyle(.orange)
+                        Label("Suspended", systemImage: "pause.circle.fill").foregroundStyle(.warning)
                     }
                     if card.outcomeIDs.isEmpty {
-                        Text("No outcomes linked").foregroundStyle(.tertiary)
+                        Text("No outcomes linked").foregroundStyle(.secondaryText)
                     } else {
                         Text(card.outcomeIDs.compactMap(model.outcomeText(for:)).joined(separator: " · "))
-                            .lineLimit(1).foregroundStyle(.secondary)
+                            .lineLimit(1).foregroundStyle(.secondaryText)
                     }
                 }
                 .scaledFont(.caption)

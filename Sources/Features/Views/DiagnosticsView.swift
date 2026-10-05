@@ -24,6 +24,7 @@ struct DiagnosticsView: View {
                 }
             }
             .scaledFont(.body)
+            .themedToolbar()
             .navigationTitle("Diagnostics")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

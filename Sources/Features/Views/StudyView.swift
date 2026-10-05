@@ -66,6 +66,7 @@ private struct StudySetupView: View {
                 .accessibilityIdentifier("startSessionButton")
         }
         .formStyle(.grouped)
+        .background(.pageBackground)
         .scaledFrame(maxWidth: 520)
         .task { await model.loadChoices() }
     }
@@ -80,15 +81,15 @@ private struct StudySummaryView: View {
             Image(systemName: model.results.total == 0 ? "checkmark.circle" : "flag.checkered")
                 .accessibilityHidden(true)
                 .font(.system(size: 48))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
             Text(model.results.total == 0 ? "Nothing to study right now" : "Session complete")
                 .scaledFont(.title)
             if model.results.total > 0 {
                 ScaledVStack(alignment: .leading, spacing: 6) {
-                    Label("\(model.results.correct) correct", systemImage: "checkmark.circle").foregroundStyle(.green)
-                    Label("\(model.results.incorrect) incorrect", systemImage: "xmark.circle").foregroundStyle(.red)
+                    Label("\(model.results.correct) correct", systemImage: "checkmark.circle").foregroundStyle(.success)
+                    Label("\(model.results.incorrect) incorrect", systemImage: "xmark.circle").foregroundStyle(.danger)
                     Label("\(model.results.dontKnow) marked \"I don't know\"", systemImage: "questionmark.circle")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(.warning)
                 }
             }
             if let nextDue = model.nextDue {
@@ -96,7 +97,7 @@ private struct StudySummaryView: View {
                     .secondary)
             } else if model.results.total == 0 {
                 Text("Add multiple-choice cards to a deck, or come back when cards are due.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
             }
             FittingStack {
                 Button("Study Again") { model.restart() }

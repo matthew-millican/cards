@@ -41,7 +41,7 @@ private struct MenuRowButtonStyle: PrimitiveButtonStyle {
         } label: {
             configuration.label
                 .scaledFont(.body)
-                .foregroundStyle(configuration.role == .destructive ? Color.red : Color.primary)
+                .foregroundStyle(configuration.role == .destructive ? ThemeStyle.danger : ThemeStyle.primaryText)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .scaledPadding(.vertical, 4)
                 .contentShape(Rectangle())
