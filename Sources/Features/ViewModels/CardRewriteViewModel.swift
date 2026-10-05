@@ -92,10 +92,6 @@ public final class CardRewriteViewModel: ViewModel {
         phase = .proposed(rewrite)
     }
 
-    public func discard() {
-        phase = .idle
-    }
-
     /// Saves the suggested wording, and forgets the card's schedule if `startsOver`.
     public func apply() async {
         guard case .proposed(let rewrite) = phase else { return }

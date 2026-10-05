@@ -74,7 +74,7 @@ struct CardRewriteView: View {
                 Button("Use This Version") { Task { await model.apply() } }
                     .keyboardShortcut(.defaultAction)
                 Button("Try Again") { Task { await model.suggest() } }
-                Button("Discard") { model.discard() }
+                Button("Discard") { dismiss() }
             }
         }
         .formStyle(.grouped)

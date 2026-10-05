@@ -7,12 +7,15 @@ protocol ErrorReporting: AnyObject {
 }
 
 extension ErrorReporting {
-    /// Runs `work`. On failure, shows the error and returns false.
+    /// Runs `work`. On failure, shows the error and returns false. Cancellation, such as a screen closing while it
+    /// loads, is not shown as an error.
     @discardableResult
     func attempt(_ work: () async throws -> Void) async -> Bool {
         do {
             try await work()
             return true
+        } catch is CancellationError {
+            return false
         } catch {
             errorMessage = Self.message(for: error)
             return false

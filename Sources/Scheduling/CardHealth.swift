@@ -121,7 +121,8 @@ public struct CardHealth: Identifiable, Equatable, Sendable {
 
     /// The point the grader noted as missed most often, and how many times.
     private static func mostMissedPoint(in reviews: [ReviewEvent]) -> (point: String?, times: Int) {
-        let missed = reviews.compactMap(\.freeText?.grade).filter { $0.score < 0.65 }.flatMap(\.missingPoints)
+        let missed = reviews.compactMap(\.freeText?.grade).filter { Rating(score: $0.score) < .good }
+            .flatMap(\.missingPoints)
         let counts = Dictionary(grouping: missed, by: { $0.trimmed.lowercased() }).mapValues(\.count)
         guard let top = counts.max(by: { $0.value < $1.value }) else { return (nil, 0) }
         return (missed.first { $0.trimmed.lowercased() == top.key }, top.value)

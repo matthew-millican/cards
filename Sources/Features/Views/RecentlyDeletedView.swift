@@ -20,7 +20,8 @@ public struct RecentlyDeletedView: View {
                 if model.rows.isEmpty {
                     ContentUnavailableView(
                         "Nothing here", systemImage: "trash",
-                        description: Text("Deleted decks stay here for 30 days before they are removed for good."))
+                        description: Text(
+                            "Deleted decks stay here for \(Deck.retentionDays) days before they are removed for good."))
                 } else {
                     List(model.rows) { row in
                         HStack {

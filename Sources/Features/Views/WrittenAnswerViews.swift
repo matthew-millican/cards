@@ -128,7 +128,8 @@ private struct PointList: View {
         if !points.isEmpty {
             ScaledVStack(alignment: .leading, spacing: 4) {
                 Text(title).scaledFont(.subheadline).foregroundStyle(.secondaryText)
-                ForEach(points, id: \.self) { point in
+                // By position: the grader can list the same point twice.
+                ForEach(Array(points.enumerated()), id: \.offset) { _, point in
                     Label {
                         RichText(point, size: 15)
                     } icon: {

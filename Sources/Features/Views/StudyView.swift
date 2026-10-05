@@ -73,14 +73,18 @@ private struct StudySetupView: View {
 }
 
 private struct StudySummaryView: View {
+    /// The size of the symbol at the top, before the text size is applied.
+    private static let symbolSize: CGFloat = 48
+
     let model: StudySessionViewModel
     let onDone: () -> Void
+    @Environment(\.textScale) private var textScale
 
     var body: some View {
         ScaledVStack(spacing: 20) {
             Image(systemName: model.results.total == 0 ? "checkmark.circle" : "flag.checkered")
                 .accessibilityHidden(true)
-                .font(.system(size: 48))
+                .font(.system(size: Self.symbolSize * textScale))
                 .foregroundStyle(.secondaryText)
             Text(model.results.total == 0 ? "Nothing to study right now" : "Session complete")
                 .scaledFont(.title)
@@ -93,10 +97,10 @@ private struct StudySummaryView: View {
                 }
             }
             if let nextDue = model.nextDue {
-                Text("Next review: \(nextDue.formatted(date: .abbreviated, time: .omitted))").foregroundStyle(
-                    .secondary)
+                Text("Next review: \(nextDue.formatted(date: .abbreviated, time: .omitted))")
+                    .foregroundStyle(.secondaryText)
             } else if model.results.total == 0 {
-                Text("Add multiple-choice cards to a deck, or come back when cards are due.")
+                Text("Add cards to a deck, or come back when cards are due.")
                     .foregroundStyle(.secondaryText)
             }
             FittingStack {

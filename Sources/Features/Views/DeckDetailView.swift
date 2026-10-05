@@ -85,7 +85,11 @@ public struct DeckDetailView: View {
             Button("Delete Deck", role: .destructive) { Task { await model.deleteDeck() } }
         } message: {
             let count = model.cards.count
-            Text("This deck and its \(count) cards move to Recently Deleted. You can restore them within 30 days.")
+            Text(
+                """
+                This deck and its \(count) cards move to Recently Deleted. You can restore them within \
+                \(Deck.retentionDays) days.
+                """)
         }
         .confirmationDialog(
             "Delete this card?", isPresented: $cardPendingDelete.isPresent(), titleVisibility: .visible,

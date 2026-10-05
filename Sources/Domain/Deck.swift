@@ -31,7 +31,9 @@ public struct Deck: Sendable, Equatable, Codable, Identifiable {
     /// Non-nil means the deck is in "Recently Deleted" and is purged after `Deck.retentionPeriod`.
     public var deletedAt: Date?
 
-    public static let retentionPeriod: TimeInterval = 30 * 24 * 60 * 60
+    /// How long a deleted deck stays in Recently Deleted.
+    public static let retentionDays = 30
+    public static let retentionPeriod = TimeInterval(retentionDays * 24 * 60 * 60)
 
     public init(
         id: UUID = UUID(),

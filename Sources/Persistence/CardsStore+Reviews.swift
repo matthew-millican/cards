@@ -26,9 +26,11 @@ extension CardsStore: ReviewRepository {
                 predicate: #Predicate<ReviewEventRecord> { $0.deckID == deckID },
                 sortBy: [SortDescriptor(\.reviewedAt)])
             let records = try modelContext.fetch(descriptor)
-            // Only reviews of written answers have details, so all of them are read and matched here. Asking the
-            // database for the details of tens of thousands of event ids is far slower.
-            let details = try modelContext.fetch(FetchDescriptor<ReviewDetailRecord>())
+            // Details are looked up by the deck's cards, which are few, not by its events: asking the database for
+            // the details of tens of thousands of event ids is far slower.
+            let cardIDs = Array(Set(records.map(\.cardID)))
+            let details = try modelContext.fetch(
+                FetchDescriptor(predicate: #Predicate<ReviewDetailRecord> { cardIDs.contains($0.cardID) }))
             let answers = Dictionary(try details.map { ($0.eventID, try $0.freeText()) }) { _, latest in latest }
             return records.map { $0.event(freeText: answers[$0.id]) }
         }

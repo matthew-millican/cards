@@ -17,16 +17,20 @@ public struct AmbientSettings {
         nonmutating set { defaults.set(try? JSONEncoder().encode(newValue), forKey: "ambient.config") }
     }
 
+    /// Only the latest day's count is kept, so nothing builds up over time.
     public func shownCount(on date: Date) -> Int {
-        defaults.integer(forKey: shownKey(for: date))
+        defaults.string(forKey: "ambient.shownDay") == Self.dayName(date)
+            ? defaults.integer(forKey: "ambient.shown") : 0
     }
 
     public func recordShown(on date: Date) {
-        defaults.set(shownCount(on: date) + 1, forKey: shownKey(for: date))
+        let count = shownCount(on: date) + 1
+        defaults.set(Self.dayName(date), forKey: "ambient.shownDay")
+        defaults.set(count, forKey: "ambient.shown")
     }
 
-    private func shownKey(for date: Date) -> String {
+    private static func dayName(_ date: Date) -> String {
         let day = Calendar.current.dateComponents([.year, .month, .day], from: date)
-        return "ambient.shown.\(day.year ?? 0)-\(day.month ?? 0)-\(day.day ?? 0)"
+        return "\(day.year ?? 0)-\(day.month ?? 0)-\(day.day ?? 0)"
     }
 }

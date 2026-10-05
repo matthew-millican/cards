@@ -154,11 +154,13 @@ public actor CardsStore: DeckRepository, CardRepository {
         }
     }
 
-    /// Runs a unit of work, mapping unexpected failures to `AppError.storage` without leaking content.
+    /// Runs a unit of work, mapping unexpected failures to `AppError.storage` without leaking content. Any failure
+    /// undoes the work's unsaved changes, so a later save cannot commit half of it.
     func run<T>(_ work: () throws -> T) throws -> T {
         do {
             return try work()
         } catch let error as AppError {
+            modelContext.rollback()
             throw error
         } catch {
             modelContext.rollback()

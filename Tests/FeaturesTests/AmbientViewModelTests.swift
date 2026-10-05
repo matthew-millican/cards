@@ -198,6 +198,20 @@ struct AmbientViewModelTests {
         #expect(harness.ambientSettings.config.dailyCap == 7)
     }
 
+    @Test("the count of cards shown starts again on a new day")
+    func countResetsEachDay() {
+        let settings = AmbientSettings(defaults: Harness.freshDefaults())
+        let today = harness.clock.now
+        settings.recordShown(on: today)
+        settings.recordShown(on: today)
+        let tomorrow = today.addingTimeInterval(86_400)
+        #expect(settings.shownCount(on: today) == 2)
+        #expect(settings.shownCount(on: tomorrow) == 0)
+
+        settings.recordShown(on: tomorrow)
+        #expect(settings.shownCount(on: tomorrow) == 1)
+    }
+
     @Test("starting schedules a card one interval away, and stopping clears it and hides any card")
     func schedule() async throws {
         _ = try await deckWithCard()

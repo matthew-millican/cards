@@ -25,10 +25,13 @@ public struct Dismissals {
 
     /// The problem cards the user has not dismissed since their latest review. `events` are the cards' reviews.
     public func unhandled(_ flagged: [CardHealth], events: [ReviewEvent]) -> [CardHealth] {
-        let lastReview = Dictionary(grouping: events, by: \.cardID).mapValues { $0.map(\.reviewedAt).max() }
+        var lastReview: [UUID: Date] = [:]
+        for event in events {
+            lastReview[event.cardID] = max(lastReview[event.cardID] ?? .distantPast, event.reviewedAt)
+        }
         return flagged.filter { health in
             guard let dismissed = dismissedAt(Self.cardKey(health.id)) else { return true }
-            return (lastReview[health.id].flatMap { $0 } ?? .distantPast) > dismissed
+            return (lastReview[health.id] ?? .distantPast) > dismissed
         }
     }
 }

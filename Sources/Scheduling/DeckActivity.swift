@@ -41,7 +41,7 @@ public struct DeckActivity: Equatable, Sendable {
             let reviews = eventsByDay[day(offset)] ?? []
             return Day(date: day(offset), reviews: reviews.count, correct: reviews.count { $0.outcome == .correct })
         }
-        let studiedToday = history.last?.reviews ?? 0 > 0
+        let studiedToday = (history.last?.reviews ?? 0) > 0
         let streak = history.reversed().dropFirst(studiedToday ? 0 : 1).prefix { $0.reviews > 0 }.count
 
         var dueCounts = [Int](repeating: 0, count: forecastDays)

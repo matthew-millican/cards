@@ -39,11 +39,6 @@ struct CardsApp: App {
         return nil
     }
 
-    private var isDemoOrTest: Bool {
-        let arguments = ProcessInfo.processInfo.arguments
-        return arguments.contains("-UITests") || arguments.contains("-DemoData")
-    }
-
     /// Debug builds only: `-DemoData` fills a throwaway database with sample decks, `-SeedDemoData` adds them to the
     /// real library, and `-RemoveDemoData` takes them out again (see the Makefile).
     private func seedDemoData(_ app: AppParts) async {
@@ -82,7 +77,7 @@ struct CardsApp: App {
         case .ready(let app):
             RootView(
                 environment: app.environment, changes: app.changes, modes: app.modes, ambient: app.ambient,
-                appearance: app.appearance, start: startScreen, showsWelcome: !isDemoOrTest
+                appearance: app.appearance, start: startScreen, showsWelcome: !Startup.usesThrowawayLibrary
             )
             .styled(by: app.appearance)
             .task {
@@ -136,23 +131,27 @@ private enum Startup {
             directory: support.appending(path: "Backups"), clock: SystemClock())
     }
 
+    /// UI tests and demo data launch with a throwaway database, no Keychain and a stand-in grader.
+    static var usesThrowawayLibrary: Bool {
+        let arguments = ProcessInfo.processInfo.arguments
+        return arguments.contains("-UITests") || arguments.contains("-DemoData")
+    }
+
     @MainActor
     static func make() -> Startup {
-        // UI tests and demo data launch with a throwaway database, no Keychain and a stand-in grader.
-        let arguments = ProcessInfo.processInfo.arguments
-        let isUITest = arguments.contains("-UITests") || arguments.contains("-DemoData")
+        let throwaway = usesThrowawayLibrary
         do {
-            let store = CardsStore(modelContainer: try PersistenceController.makeContainer(inMemory: isUITest))
-            let keys: any APIKeyStore = isUITest ? InMemoryKeyStore() : KeychainKeyStore()
+            let store = CardsStore(modelContainer: try PersistenceController.makeContainer(inMemory: throwaway))
+            let keys: any APIKeyStore = throwaway ? InMemoryKeyStore() : KeychainKeyStore()
             let settings = GradingSettings()
-            let grader: any AnswerGrader = isUITest ? UITestGrader() : AnthropicGrader(keys: keys, settings: settings)
+            let grader: any AnswerGrader = throwaway ? UITestGrader() : AnthropicGrader(keys: keys, settings: settings)
             let improver: any CardImprover =
-                isUITest ? UITestImprover() : AnthropicCardImprover(keys: keys, settings: settings)
+                throwaway ? UITestImprover() : AnthropicCardImprover(keys: keys, settings: settings)
             return .ready(
                 AppParts(
                     environment: AppEnvironment(
                         decks: store, cards: store, reviews: store, grader: grader, improver: improver, apiKeys: keys,
-                        gradingSettings: settings, snapshots: isUITest ? nil : snapshots(of: store))))
+                        gradingSettings: settings, snapshots: throwaway ? nil : snapshots(of: store))))
         } catch {
             return .failed("The database could not be opened (\(String(describing: type(of: error)))).")
         }

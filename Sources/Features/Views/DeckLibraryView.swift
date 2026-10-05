@@ -80,7 +80,7 @@ struct DeckLibraryView: View {
         ) { deck in
             Button("Delete “\(deck.title)”", role: .destructive) { Task { await model.delete(deck) } }
         } message: { _ in
-            Text("It moves to Recently Deleted, and you can restore it within 30 days.")
+            Text("It moves to Recently Deleted, and you can restore it within \(Deck.retentionDays) days.")
         }
         .errorAlert($model.errorMessage)
     }

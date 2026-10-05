@@ -2,7 +2,8 @@ import Domain
 import Foundation
 import SwiftData
 
-/// Schema v1. Records are an implementation detail; callers only see Domain types.
+/// Records are an implementation detail; callers only see Domain types. Which schema version added each record is in
+/// `Schema.swift`.
 /// Decks and cards are linked by `deckID` (not a SwiftData relationship) to keep migrations simple;
 /// the store enforces the cascade.
 @Model
@@ -46,7 +47,7 @@ final class DeckRecord {
 final class CardRecord {
     @Attribute(.unique) var id: UUID
     var deckID = UUID()
-    /// Written but never read: kept because removing columns needs a V2 migration.
+    /// Written but never read: kept because removing a column needs a new schema version and migration.
     var kindRaw = ""
     var prompt = ""
     /// JSON-encoded `CardContent`.
