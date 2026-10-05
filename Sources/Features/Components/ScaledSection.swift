@@ -22,13 +22,20 @@ struct ScaledSection<Content: View, Header: View, Footer: View>: View {
 
     var body: some View {
         Section {
-            content.listRowBackground(Rectangle().fill(.surface))
+            content
+                .listRowBackground(Rectangle().fill(.surface))
+                // The list's dividers are drawn at a different width from the panel, which looked like the edge of
+                // another box behind it.
+                .listRowSeparator(.hidden)
         } header: {
             header.scaledFont(.subheadline, weight: .semibold)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.pageBackground)
         } footer: {
-            footer.scaledFont(.caption)
+            footer.scaledFont(.caption).listRowSeparator(.hidden)
         }
         .scaledFont(.body)
+        .listSectionSeparator(.hidden)
         #if os(macOS)
             .buttonStyle(ScaledButtonStyle())
         #endif
