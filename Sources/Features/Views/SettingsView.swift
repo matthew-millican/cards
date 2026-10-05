@@ -8,7 +8,6 @@ struct SettingsView: View {
     @State private var isShowingDiagnostics = false
     private let environment: AppEnvironment
     private let appearance: AppearanceModel
-    @Environment(\.dismiss) private var dismiss
 
     init(environment: AppEnvironment, ambient: AmbientViewModel, appearance: AppearanceModel) {
         self.environment = environment
@@ -35,11 +34,6 @@ struct SettingsView: View {
             .background(.pageBackground)
             .themedToolbar()
             .navigationTitle("Settings")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    ToolbarButton("Done") { dismiss() }.keyboardShortcut(.defaultAction)
-                }
-            }
             .sheet(isPresented: $isShowingDiagnostics) { DiagnosticsView(environment: environment).themedSheet() }
             .task {
                 await model.load()
@@ -47,6 +41,7 @@ struct SettingsView: View {
             }
             .errorAlert($model.errorMessage)
         }
+        .sheetActions { SheetDoneButton() }
         #if os(macOS)
             .sheetSized(minWidth: 480)
         #endif
@@ -148,6 +143,7 @@ struct SettingsView: View {
             .foregroundStyle(model.hasKey ? ThemeStyle.success : ThemeStyle.secondaryText)
             SecureField("API key", text: $model.keyDraft, prompt: Text("Paste your Anthropic API key"))
                 .labelsHidden()
+                .themedField()
                 .accessibilityIdentifier("apiKeyField")
             FittingStack {
                 Button("Check and Save") { Task { await model.saveKey() } }

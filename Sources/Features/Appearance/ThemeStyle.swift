@@ -68,4 +68,5 @@ extension ShapeStyle where Self == ThemeStyle {
     static var dangerFill: ThemeStyle { ThemeStyle(colour: \.dangerFill) }
     static var chip: ThemeStyle { ThemeStyle(colour: \.chip) }
     static var divider: ThemeStyle { ThemeStyle(colour: \.divider) }
+    static var outline: ThemeStyle { ThemeStyle(colour: \.outline) }
 }

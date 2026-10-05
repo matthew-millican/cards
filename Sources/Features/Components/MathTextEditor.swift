@@ -32,9 +32,7 @@ struct MathTextEditor: View {
                             .allowsHitTesting(false)
                     }
                 }
-                .scaledPadding(6)
-                .background(.pageBackground, in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.divider))
+                .themedField()
                 .accessibilityLabel(title)
                 .accessibilityIdentifier("editor-\(title)")
             if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {

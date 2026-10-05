@@ -73,6 +73,7 @@ public struct CardEditorView: View {
                             axis: .vertical
                         )
                         .labelsHidden()
+                        .themedField()
                         .accessibilityIdentifier("option-\(index + 1)")
                         if model.canRemoveOption {
                             Button(role: .destructive) {

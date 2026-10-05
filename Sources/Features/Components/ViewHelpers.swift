@@ -49,21 +49,18 @@ private struct EditorChrome: ViewModifier {
                 #if os(iOS)
                     .navigationBarTitleDisplayMode(.inline)
                 #endif
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        ToolbarButton("Cancel") {
-                            if isDirty { confirmDiscard = true } else { dismiss() }
-                        }
-                        .keyboardShortcut(.cancelAction)
+                .sheetActions {
+                    Button("Cancel") {
+                        if isDirty { confirmDiscard = true } else { dismiss() }
                     }
-                    ToolbarItem(placement: .confirmationAction) {
-                        ToolbarButton("Save") {
-                            Task { if await save() { dismiss() } }
-                        }
-                        .keyboardShortcut("s", modifiers: .command)
-                        .disabled(isSaving)
-                        .accessibilityIdentifier("saveButton")
+                    .keyboardShortcut(.cancelAction)
+                    Button("Save") {
+                        Task { if await save() { dismiss() } }
                     }
+                    .buttonStyle(.prominent)
+                    .keyboardShortcut("s", modifiers: .command)
+                    .disabled(isSaving)
+                    .accessibilityIdentifier("saveButton")
                 }
                 .interactiveDismissDisabled(isDirty)
                 .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard) {

@@ -62,6 +62,7 @@ private struct StudySetupView: View {
                     """)
             }
             Button("Start Studying") { Task { await model.start() } }
+                .buttonStyle(.prominent)
                 .keyboardShortcut(.defaultAction)
                 .accessibilityIdentifier("startSessionButton")
         }
@@ -106,6 +107,7 @@ private struct StudySummaryView: View {
             FittingStack {
                 Button("Study Again") { model.restart() }
                 Button("Done", action: onDone)
+                    .buttonStyle(.prominent)
                     .keyboardShortcut(.defaultAction)
                     .accessibilityIdentifier("doneButton")
             }

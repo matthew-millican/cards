@@ -40,6 +40,7 @@ struct WelcomeView: View {
                 )
                 FittingStack(spacing: 12) {
                     Button("Create Your First Deck", action: onCreateDeck)
+                        .buttonStyle(.prominent)
                         .keyboardShortcut(.defaultAction)
                         .accessibilityIdentifier("createFirstDeckButton")
                     Button("Not Now", action: onSkip)

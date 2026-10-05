@@ -13,7 +13,7 @@ struct WrittenQuestionView: View {
             FittingStack {
                 Button("Submit Answer") { Task { await model.submitAnswer(text) } }
                     .keyboardShortcut(.return, modifiers: .command)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.prominent)
                     .disabled(text.isBlank)
                     .accessibilityIdentifier("submitAnswerButton")
                 Button("I don't know") { Task { await model.dontKnow() } }

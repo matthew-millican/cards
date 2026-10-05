@@ -4,7 +4,6 @@ public import SwiftUI
 public struct RecentlyDeletedView: View {
     @State private var model: RecentlyDeletedViewModel
     @State private var pendingPermanentDelete: Deck?
-    @Environment(\.dismiss) private var dismiss
     private let changes: ChangeTracker
 
     public init(environment: AppEnvironment, changes: ChangeTracker) {
@@ -18,10 +17,11 @@ public struct RecentlyDeletedView: View {
         NavigationStack {
             Group {
                 if model.rows.isEmpty {
-                    ContentUnavailableView(
+                    EmptyState(
                         "Nothing here", systemImage: "trash",
-                        description: Text(
-                            "Deleted decks stay here for \(Deck.retentionDays) days before they are removed for good."))
+                        description:
+                            "Deleted decks stay here for \(Deck.retentionDays) days before they are removed for good."
+                    )
                 } else {
                     List(model.rows) { row in
                         HStack {
@@ -43,9 +43,6 @@ public struct RecentlyDeletedView: View {
             .background(.pageBackground)
             .themedToolbar()
             .navigationTitle("Recently Deleted")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { ToolbarButton("Done") { dismiss() } }
-            }
             .task(id: changes.revision) { await model.load() }
             .confirmationDialog(
                 "Delete permanently?", isPresented: $pendingPermanentDelete.isPresent(), titleVisibility: .visible,
@@ -59,6 +56,7 @@ public struct RecentlyDeletedView: View {
             }
             .errorAlert($model.errorMessage)
         }
+        .sheetActions { SheetDoneButton() }
         #if os(macOS)
             .sheetSized(minWidth: 480)
         #endif

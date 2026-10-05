@@ -8,6 +8,8 @@ public struct Theme: Identifiable, Equatable, Sendable {
     /// The four colours as chosen, as hex codes, for the swatch in the picker.
     public let swatches: [String]
     let palette: ThemePalette
+    /// The colours to use when the user has turned on Increase Contrast.
+    let increasedContrastPalette: ThemePalette
 
     /// Where a role's colour comes from: one of the four chosen colours, or one of them mixed towards another.
     private enum Source {
@@ -38,9 +40,14 @@ public struct Theme: Identifiable, Equatable, Sendable {
         name = definition.name
         isDark = definition.isDark
         swatches = definition.swatches
-        palette = ThemePalette(
-            background: resolve(definition.background), text: resolve(definition.text),
-            accent: resolve(definition.accent), highlight: resolve(definition.highlight), isDark: definition.isDark)
+        func makePalette(_ targets: ContrastTargets) -> ThemePalette {
+            ThemePalette(
+                background: resolve(definition.background), text: resolve(definition.text),
+                accent: resolve(definition.accent), highlight: resolve(definition.highlight), isDark: definition.isDark,
+                targets: targets)
+        }
+        palette = makePalette(.standard)
+        increasedContrastPalette = makePalette(.increased)
     }
 
     private static let definitions = [

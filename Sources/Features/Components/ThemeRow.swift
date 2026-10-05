@@ -38,7 +38,7 @@ struct ThemeRow: View {
                     Circle()
                         .fill(RGB(hex: swatches[index])?.color ?? .clear)
                         .scaledFrame(minWidth: Self.swatchSize, maxWidth: Self.swatchSize, minHeight: Self.swatchSize)
-                        .overlay(Circle().strokeBorder(.divider))
+                        .overlay(Circle().strokeBorder(.outline))
                 }
             }
             .accessibilityHidden(true)

@@ -90,11 +90,9 @@ public struct RootView: View {
                 }
                 .id(selection)
             } else {
-                ContentUnavailableView(
+                EmptyState(
                     "Select a deck", systemImage: "rectangle.stack",
-                    description: Text("Choose a deck from the list, or create a new one.")
-                )
-                .scaledFont(.body)
+                    description: "Choose a deck from the list, or create a new one.")
             }
         }
         .task(id: changes.revision) {

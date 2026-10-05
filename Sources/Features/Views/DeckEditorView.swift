@@ -20,6 +20,7 @@ public struct DeckEditorView: View {
             ScaledSection("Title") {
                 TextField("Title", text: $model.draft.title, prompt: Text("e.g. Linear Algebra: Eigenvalues"))
                     .labelsHidden()
+                    .themedField()
                     .accessibilityIdentifier("deckTitleField")
             }
             tagsSection
@@ -47,6 +48,7 @@ public struct DeckEditorView: View {
             }
             TextField("Add tag", text: $model.newTagText, prompt: Text("Add a tag, then press Return"))
                 .labelsHidden()
+                .themedField()
                 .onSubmit(model.commitTagText)
                 .onChange(of: model.newTagText) { _, text in
                     if text.contains(",") { model.commitTagText() }
@@ -68,6 +70,7 @@ public struct DeckEditorView: View {
                         prompt: Text("What should you be able to do or explain?"), axis: .vertical
                     )
                     .labelsHidden()
+                    .themedField()
                     .focused($focusedOutcome, equals: outcome.id)
                     Button(role: .destructive) {
                         model.removeOutcome(id: outcome.id)

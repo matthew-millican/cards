@@ -44,7 +44,7 @@ public struct DeckDetailView: View {
             if let deck = model.deck {
                 content(for: deck)
             } else if model.isMissing {
-                ContentUnavailableView("Deck not found", systemImage: "rectangle.stack.badge.minus")
+                EmptyState("Deck not found", systemImage: "rectangle.stack.badge.minus")
             } else {
                 ProgressView()
             }
@@ -172,14 +172,12 @@ public struct DeckDetailView: View {
 
     /// Centred in the panel, which is one solid colour from edge to edge.
     private var emptyCards: some View {
-        ContentUnavailableView {
-            Label("No cards yet", systemImage: "rectangle.on.rectangle.slash")
-        } description: {
-            Text("Add multiple choice or free-text cards to this deck.")
-        } actions: {
+        EmptyState(
+            "No cards yet", systemImage: "rectangle.on.rectangle.slash",
+            description: "Add multiple choice or free-text cards to this deck."
+        ) {
             Button("Add Card") { sheet = .newCard }
         }
-        .scaledFont(.body)
         .frame(maxWidth: .infinity, minHeight: Self.emptyPanelHeight)
         .listRowInsets(EdgeInsets())
         .listRowSeparator(.hidden)

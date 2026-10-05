@@ -84,20 +84,22 @@ extension View {
 private struct Styling: ViewModifier {
     let appearance: AppearanceModel
     @Environment(\.colorScheme) private var deviceScheme
+    @Environment(\.colorSchemeContrast) private var systemContrast
 
     func body(content: Content) -> some View {
         let theme = appearance.effectiveTheme(deviceScheme: deviceScheme)
+        let palette = systemContrast == .increased ? theme.increasedContrastPalette : theme.palette
         content
             .modifier(TextSizing(textSize: appearance.textSize))
-            .environment(\.palette, theme.palette)
-            .tint(theme.palette.accentFill.color)
+            .environment(\.palette, palette)
+            .tint(palette.accentFill.color)
             .foregroundStyle(.primaryText)
             .scrollContentBackground(.hidden)
             // Drawn outside the themed area, so it takes the colour itself.
-            .background(theme.palette.background.color)
+            .background(palette.background.color)
             #if os(macOS)
-                .containerBackground(theme.palette.background.color, for: .window)
-                .toolbarBackground(theme.palette.background.color, for: .windowToolbar)
+                .containerBackground(palette.background.color, for: .window)
+                .toolbarBackground(palette.background.color, for: .windowToolbar)
             #endif
             // The system's own controls are drawn light or dark to match the theme in use.
             .preferredColorScheme(theme.isDark ? .dark : .light)

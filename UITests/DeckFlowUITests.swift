@@ -150,9 +150,7 @@ final class DeckFlowUITests: XCTestCase {
         questionField.click()
         questionField.typeText(question)
         for (id, text) in [("option-1", correct), ("option-2", wrong), ("option-3", "Neither"), ("option-4", "Both")] {
-            let field = app.descendants(matching: .any)[id].firstMatch
-            field.click()
-            field.typeText(text)
+            type(text, intoField: id, in: app)
         }
         app.buttons["Mark option 1 as correct"].click()
         app.buttons["saveButton"].click()

@@ -28,7 +28,6 @@ struct CardRewriteView: View {
             }
             .themedToolbar()
             .navigationTitle("Suggested rewrite")
-            .toolbar { ToolbarItem(placement: .cancellationAction) { ToolbarButton("Close") { dismiss() } } }
             .task { await model.suggest() }
             .onChange(of: model.isApplied) { _, applied in
                 if applied {
@@ -38,17 +37,17 @@ struct CardRewriteView: View {
             }
             .errorAlert($model.errorMessage)
         }
+        .sheetActions { Button("Close") { dismiss() }.keyboardShortcut(.cancelAction) }
         #if os(macOS)
             .sheetSized(minWidth: 560)
         #endif
     }
 
     private var idle: some View {
-        ContentUnavailableView {
-            Label("No suggestion", systemImage: "wand.and.stars")
-        } description: {
-            Text("The AI could not suggest a rewrite just now.")
-        } actions: {
+        EmptyState(
+            "No suggestion", systemImage: "wand.and.stars",
+            description: "The AI could not suggest a rewrite just now."
+        ) {
             Button("Try Again") { Task { await model.suggest() } }
         }
     }
@@ -72,6 +71,7 @@ struct CardRewriteView: View {
             }
             ScaledSection {
                 Button("Use This Version") { Task { await model.apply() } }
+                    .buttonStyle(.prominent)
                     .keyboardShortcut(.defaultAction)
                 Button("Try Again") { Task { await model.suggest() } }
                 Button("Discard") { dismiss() }

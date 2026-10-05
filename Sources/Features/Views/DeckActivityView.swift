@@ -5,11 +5,11 @@ import SwiftUI
 /// How a deck has been studied: a streak, a calendar of reviews, accuracy over time and the reviews coming up.
 struct DeckActivityView: View {
     let activity: DeckActivity
+    @Environment(\.palette) private var palette
 
     private static let chartHeight: CGFloat = 120
-    /// A day with this many reviews is drawn at full strength in the calendar.
-    private static let busyDay = 20.0
-    private static let quietDayStrength = 0.25
+    /// The fewest reviews for each of the calendar's shades, from the quietest day to the busiest.
+    private static let reviewsPerLevel = [1, 5, 10, 20]
     private static let squareSize: CGFloat = 14
     private static let squareGap: CGFloat = 2
     private static let squareCorner: CGFloat = 3
@@ -20,16 +20,25 @@ struct DeckActivityView: View {
                 activity.streak > 0 ? ThemeStyle.highlight : ThemeStyle.secondaryText)
             chart(
                 "Reviews",
-                caption: "Each block is a day over the last 12 weeks. Darker means more cards reviewed."
-            ) { reviewCalendar.accessibilityValue(calendarSummary) }
+                caption: "Each block is a day over the last 12 weeks. A stronger colour means more cards reviewed."
+            ) {
+                ScaledVStack(alignment: .trailing, spacing: 6) {
+                    reviewCalendar
+                    calendarKey
+                }
+                // One summary for VoiceOver, not one stop for every day.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Review calendar")
+                .accessibilityValue(calendarSummary)
+            }
             chart(
                 "Accuracy",
                 caption: "The share of answers you got right each day. Days without reviews are left out."
-            ) { accuracy.accessibilityValue(accuracySummary) }
+            ) { accuracy.frame(height: Self.chartHeight).accessibilityValue(accuracySummary) }
             chart(
                 "Coming up",
                 caption: "Cards due for review each day over the next two weeks. Overdue cards count as today."
-            ) { forecast.accessibilityValue(forecastSummary) }
+            ) { forecast.frame(height: Self.chartHeight).accessibilityValue(forecastSummary) }
         }
         .scaledPadding(.vertical, 8)
     }
@@ -64,12 +73,12 @@ struct DeckActivityView: View {
     private func chart(_ title: String, caption: String, @ViewBuilder content: () -> some View) -> some View {
         ScaledVStack(alignment: .leading, spacing: 8) {
             Text(title).scaledFont(.subheadline).foregroundStyle(.secondaryText).accessibilityAddTraits(.isHeader)
-            content().frame(height: Self.chartHeight)
+            content()
             Text(caption).scaledFont(.caption).foregroundStyle(.secondaryText)
         }
     }
 
-    /// One cell per day, a column per week, darker the more was reviewed. The columns share the full width.
+    /// One cell per day, a column per week, stronger the more was reviewed. The columns share the full width.
     private var reviewCalendar: some View {
         let calendar = Calendar.current
         // Empty cells before the first day, so the columns line up with real weeks.
@@ -89,20 +98,33 @@ struct DeckActivityView: View {
     @ViewBuilder
     private func cell(for index: Int) -> some View {
         if activity.history.indices.contains(index) {
-            let day = activity.history[index]
-            RoundedRectangle(cornerRadius: Self.squareCorner)
-                .fill(.chip)
-                .overlay(RoundedRectangle(cornerRadius: Self.squareCorner).fill(.accentFill.opacity(strength(of: day))))
+            square(colour(forReviews: activity.history[index].reviews))
                 .frame(maxWidth: .infinity, minHeight: Self.squareSize, maxHeight: Self.squareSize)
-                .accessibilityLabel(day.date.formatted(date: .abbreviated, time: .omitted))
-                .accessibilityValue("\(day.reviews) reviews")
         } else {
             Color.clear.frame(height: Self.squareSize)
         }
     }
 
-    private func strength(of day: DeckActivity.Day) -> Double {
-        day.reviews == 0 ? 0 : min(1, Self.quietDayStrength + Double(day.reviews) / Self.busyDay)
+    /// "Less", an empty day and each shade, then "More".
+    private var calendarKey: some View {
+        ScaledHStack(spacing: Self.squareGap) {
+            Text("Less").padding(.trailing, Self.squareGap)
+            ForEach([0] + Self.reviewsPerLevel, id: \.self) { reviews in
+                square(colour(forReviews: reviews)).frame(width: Self.squareSize, height: Self.squareSize)
+            }
+            Text("More").padding(.leading, Self.squareGap)
+        }
+        .scaledFont(.caption2)
+        .foregroundStyle(.secondaryText)
+    }
+
+    private func square(_ colour: Color) -> some View {
+        RoundedRectangle(cornerRadius: Self.squareCorner).fill(colour)
+    }
+
+    private func colour(forReviews reviews: Int) -> Color {
+        guard let level = Self.reviewsPerLevel.lastIndex(where: { reviews >= $0 }) else { return palette.chip.color }
+        return palette.activityLevels[level].color
     }
 
     private var accuracy: some View {

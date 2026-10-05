@@ -91,7 +91,6 @@ struct CardHealthDetailView: View {
             .background(.pageBackground)
             .themedToolbar()
             .navigationTitle("Needs attention")
-            .toolbar { ToolbarItem(placement: .confirmationAction) { ToolbarButton("Done") { dismiss() } } }
             .onChange(of: model.isHandled) { _, handled in if handled { dismiss() } }
             .sheet(isPresented: $isRewriting) {
                 CardRewriteView(
@@ -106,6 +105,7 @@ struct CardHealthDetailView: View {
             }
             .errorAlert($model.errorMessage)
         }
+        .sheetActions { SheetDoneButton() }
         #if os(macOS)
             .sheetSized(minWidth: 480)
         #endif
@@ -147,7 +147,6 @@ struct NeedsAttentionView: View {
 
     @State private var model: NeedsAttentionViewModel
     @State private var selection: Selection?
-    @Environment(\.dismiss) private var dismiss
 
     private let environment: AppEnvironment
     private let changes: ChangeTracker
@@ -162,9 +161,9 @@ struct NeedsAttentionView: View {
         NavigationStack {
             Group {
                 if model.groups.isEmpty {
-                    ContentUnavailableView(
+                    EmptyState(
                         "Nothing needs attention", systemImage: "checkmark.seal",
-                        description: Text("Cards that keep being answered badly will show up here."))
+                        description: "Cards that keep being answered badly will show up here.")
                 } else {
                     List {
                         ForEach(model.groups) { group in
@@ -186,7 +185,6 @@ struct NeedsAttentionView: View {
             .background(.pageBackground)
             .themedToolbar()
             .navigationTitle("Needs attention")
-            .toolbar { ToolbarItem(placement: .confirmationAction) { ToolbarButton("Done") { dismiss() } } }
             .task(id: changes.revision) { await model.load() }
             .sheet(item: $selection) { selected in
                 CardHealthDetailView(
@@ -196,6 +194,7 @@ struct NeedsAttentionView: View {
             }
             .errorAlert($model.errorMessage)
         }
+        .sheetActions { SheetDoneButton() }
         #if os(macOS)
             .sheetSized(minWidth: 480)
         #endif

@@ -78,7 +78,7 @@ struct OptionList: View {
             .scaledPadding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(fill(for: option), in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.divider))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.outline))
         }
         .buttonStyle(.plain)
         .keyboardShortcut(KeyEquivalent(Character("\(number)")), modifiers: [])
@@ -171,7 +171,7 @@ struct ContinueButton: View {
     var body: some View {
         Button("Continue", action: action)
             .keyboardShortcut(.defaultAction)
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.prominent)
             .accessibilityIdentifier("continueButton")
     }
 }

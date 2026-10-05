@@ -91,6 +91,28 @@ struct ThemeTests {
         check(palette.primaryText, on: palette.dangerFill, atLeast: 4.5, "text on a wrong answer")
         check(palette.divider, on: palette.background, atLeast: 1.3, "divider")
         check(palette.chip, on: palette.surface, atLeast: 1.1, "tag against a panel")
+        check(palette.secondaryText, on: palette.chip, atLeast: 4.5, "secondary text on a chip")
+        check(palette.accentFill, on: palette.chip, atLeast: 3, "a selected segment against its control")
+        for ground in [palette.background, palette.surface] {
+            check(palette.outline, on: ground, atLeast: 3, "the edge of a field")
+        }
+        for (index, level) in palette.activityLevels.enumerated() {
+            check(level, on: palette.chip, atLeast: 3, "calendar shade \(index + 1) against an empty day")
+        }
+        let strengths = palette.activityLevels.map { $0.contrast(with: palette.chip) }
+        #expect(strengths == strengths.sorted(), "\(name): calendar shades grow stronger")
+    }
+
+    @Test("with Increase Contrast, every theme reaches the higher targets", arguments: Theme.all)
+    func increasedContrast(theme: Theme) {
+        let palette = theme.increasedContrastPalette
+        let targets = ContrastTargets.increased
+        for ground in [palette.background, palette.surface] {
+            #expect(palette.primaryText.contrast(with: ground) >= targets.mainText, "\(theme.name): main text")
+            #expect(palette.secondaryText.contrast(with: ground) >= targets.text, "\(theme.name): secondary text")
+            #expect(palette.accentFill.contrast(with: ground) >= targets.graphic, "\(theme.name): accent fill")
+            #expect(palette.outline.contrast(with: ground) >= targets.graphic, "\(theme.name): field edge")
+        }
     }
 
     @Test("the panel colour differs from the background")

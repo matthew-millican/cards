@@ -89,18 +89,19 @@ struct DeckLibraryView: View {
     private var emptyState: some View {
         if model.hasLoaded, model.visibleRows.isEmpty {
             if model.rows.isEmpty {
-                ContentUnavailableView {
-                    Label("No decks yet", systemImage: "rectangle.stack")
-                } description: {
-                    Text("Create a deck to start building flash cards.")
-                } actions: {
+                EmptyState(
+                    "No decks yet", systemImage: "rectangle.stack",
+                    description: "Create a deck to start building flash cards."
+                ) {
                     Button("New Deck", action: onNewDeck)
                 }
             } else if !model.searchText.isEmpty || model.selectedTag != nil {
-                ContentUnavailableView.search(text: model.searchText)
+                let title =
+                    model.searchText.isEmpty
+                    ? "No matching decks" : "No results for \u{201C}\(model.searchText)\u{201D}"
+                EmptyState(title, systemImage: "magnifyingglass", description: "Try another search or tag.")
             } else {
-                ContentUnavailableView(
-                    "No \(model.statusFilter.title.lowercased()) decks", systemImage: "rectangle.stack")
+                EmptyState("No \(model.statusFilter.title.lowercased()) decks", systemImage: "rectangle.stack")
             }
         }
     }
