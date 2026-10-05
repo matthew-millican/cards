@@ -18,6 +18,8 @@ struct SegmentedChoice<Value: Hashable>: View {
                 } label: {
                     Text(title(option))
                         .scaledFont(.body)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                         .scaledPadding(.vertical, 4)
                         .scaledPadding(.horizontal, 8)
                         .frame(maxWidth: .infinity)

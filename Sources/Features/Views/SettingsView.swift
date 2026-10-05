@@ -48,7 +48,7 @@ struct SettingsView: View {
             .errorAlert($model.errorMessage)
         }
         #if os(macOS)
-            .scaledFrame(minWidth: 480, minHeight: 640)
+            .sheetSized(minWidth: 480)
         #endif
     }
 

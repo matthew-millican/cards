@@ -32,7 +32,7 @@ public struct DeckEditorView: View {
             errorMessage: $model.errorMessage, save: model.save
         )
         #if os(macOS)
-            .scaledFrame(minWidth: 520, idealWidth: 560, minHeight: 560, idealHeight: 640)
+            .sheetSized(minWidth: 520, idealWidth: 560)
         #endif
     }
 

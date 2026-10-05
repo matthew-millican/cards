@@ -36,7 +36,7 @@ struct DiagnosticsView: View {
             .errorAlert($model.errorMessage)
         }
         #if os(macOS)
-            .scaledFrame(minWidth: 480, minHeight: 360)
+            .sheetSized(minWidth: 480)
         #endif
     }
 

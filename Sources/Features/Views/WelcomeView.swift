@@ -51,7 +51,7 @@ struct WelcomeView: View {
         }
         .scaledFont(.body)
         #if os(macOS)
-            .scaledFrame(minWidth: 520, minHeight: 520)
+            .sheetSized(minWidth: 520)
         #endif
     }
 

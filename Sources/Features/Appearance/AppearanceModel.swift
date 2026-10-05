@@ -152,6 +152,12 @@ extension View {
         modifier(ScaledFont(style: style, weight: weight))
     }
 
+    /// The size of a sheet on the Mac. The width grows with the text size, but the height does not: the contents
+    /// scroll, and a sheet taller than its window would be cut off at the bottom.
+    func sheetSized(minWidth: CGFloat, idealWidth: CGFloat? = nil) -> some View {
+        scaledFrame(minWidth: minWidth, idealWidth: idealWidth).frame(minHeight: 420, idealHeight: 560)
+    }
+
     /// A width limit or window size that grows with the text size, so more text still fits.
     func scaledFrame(
         minWidth: CGFloat? = nil, idealWidth: CGFloat? = nil, maxWidth: CGFloat? = nil, minHeight: CGFloat? = nil,

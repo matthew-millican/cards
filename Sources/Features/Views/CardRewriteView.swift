@@ -39,7 +39,7 @@ struct CardRewriteView: View {
             .errorAlert($model.errorMessage)
         }
         #if os(macOS)
-            .scaledFrame(minWidth: 560, minHeight: 600)
+            .sheetSized(minWidth: 560)
         #endif
     }
 

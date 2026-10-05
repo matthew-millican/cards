@@ -105,7 +105,7 @@ struct CardHealthDetailView: View {
             .errorAlert($model.errorMessage)
         }
         #if os(macOS)
-            .scaledFrame(minWidth: 480, minHeight: 560)
+            .sheetSized(minWidth: 480)
         #endif
     }
 
@@ -189,7 +189,7 @@ struct NeedsAttentionView: View {
             .errorAlert($model.errorMessage)
         }
         #if os(macOS)
-            .scaledFrame(minWidth: 480, minHeight: 480)
+            .sheetSized(minWidth: 480)
         #endif
     }
 }
