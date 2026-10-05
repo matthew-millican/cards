@@ -37,6 +37,13 @@
 
         private static let templates = [
             Template(
+                title: "Tagged",
+                tags: [
+                    "algebra", "calculus", "statistics", "probability", "linear-algebra", "optimisation", "proofs",
+                    "exam", "revision", "week-1", "week-2", "week-3", "week-4", "lecture-notes", "past-papers",
+                ],
+                outcomes: [], questions: [], examInDays: nil, startedShare: 0, accuracy: 0),
+            Template(
                 title: "Blank", tags: [], outcomes: [], questions: [], examInDays: nil, startedShare: 0,
                 accuracy: 0),
             Template(

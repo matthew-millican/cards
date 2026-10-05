@@ -15,6 +15,9 @@ struct DeckLibraryView: View {
     let onShowSettings: () -> Void
 
     @State private var deckPendingDelete: Deck?
+    @State private var showsAllTags = false
+    /// How many lines of tag chips the filter shows before offering "Show all".
+    private static let collapsedTagLines = 2
 
     var body: some View {
         // Rows are buttons, not the list's own selection, so the selected row is one colour that the theme controls.
@@ -106,32 +109,49 @@ struct DeckLibraryView: View {
         ScaledVStack(spacing: 8) {
             SegmentedChoice(selection: $model.statusFilter, options: DeckStatus.allCases, title: \.title)
                 .accessibilityLabel("Status")
-            if !model.availableTags.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    ScaledHStack(spacing: 6) {
-                        ForEach(model.availableTags, id: \.self) { tag in
-                            let isSelected = model.selectedTag == tag
-                            Button {
-                                model.selectedTag = isSelected ? nil : tag
-                            } label: {
-                                Text(tag)
-                                    .scaledFont(.caption)
-                                    .scaledPadding(.horizontal, 8)
-                                    .scaledPadding(.vertical, 3)
-                                    .background(isSelected ? ThemeStyle.accentFill : ThemeStyle.chip, in: Capsule())
-                                    .foregroundStyle(isSelected ? ThemeStyle.onAccent : ThemeStyle.primaryText)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(isSelected ? .isSelected : [])
-                            .accessibilityLabel("Filter by tag \(tag)")
-                        }
-                    }
-                }
-            }
+            if !model.availableTags.isEmpty { tagFilter }
         }
         .scaledPadding(.horizontal, 12)
         .scaledPadding(.vertical, 8)
         .background(.pageBackground)
+    }
+
+    /// Every tag as a chip, wrapping onto up to two lines, with a control to show the rest.
+    private var tagFilter: some View {
+        FlowLayout(maxLines: Self.collapsedTagLines, isExpanded: showsAllTags) {
+            ForEach(model.availableTags, id: \.self) { tag in
+                let isSelected = model.selectedTag == tag
+                Button {
+                    model.selectedTag = isSelected ? nil : tag
+                } label: {
+                    chip(tag, isSelected: isSelected)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityLabel("Filter by tag \(tag)")
+            }
+            Button {
+                showsAllTags.toggle()
+            } label: {
+                Text(showsAllTags ? "Show fewer" : "Show all")
+                    .scaledFont(.caption)
+                    .scaledPadding(.horizontal, 8)
+                    .scaledPadding(.vertical, 3)
+                    .foregroundStyle(.accentText)
+            }
+            .buttonStyle(.plain)
+            .flowToggle()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func chip(_ tag: String, isSelected: Bool) -> some View {
+        Text(tag)
+            .scaledFont(.caption)
+            .scaledPadding(.horizontal, 8)
+            .scaledPadding(.vertical, 3)
+            .background(isSelected ? ThemeStyle.accentFill : ThemeStyle.chip, in: Capsule())
+            .foregroundStyle(isSelected ? ThemeStyle.onAccent : ThemeStyle.primaryText)
     }
 
     @ViewBuilder
@@ -182,8 +202,7 @@ private struct DeckRow: View {
             .scaledFont(.caption)
             .foregroundStyle(secondary)
             if !row.deck.tags.isEmpty {
-                Text(row.deck.tags.map { "#\($0)" }.joined(separator: " "))
-                    .scaledFont(.caption2).foregroundStyle(secondary).lineLimit(1)
+                TagSummary(tags: row.deck.tags).scaledFont(.caption2).foregroundStyle(secondary)
             }
         }
         .scaledPadding(.vertical, 8)
