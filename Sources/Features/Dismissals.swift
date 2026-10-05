@@ -13,6 +13,7 @@ public struct Dismissals {
 
     public static func learntKey(_ deckID: UUID) -> String { "learntSuggestion.dismissed.\(deckID)" }
     public static func cardKey(_ cardID: UUID) -> String { "cardHealth.dismissed.\(cardID)" }
+    public static let welcomeKey = "welcome.dismissed"
 
     public func dismissedAt(_ key: String) -> Date? {
         defaults.object(forKey: key) as? Date

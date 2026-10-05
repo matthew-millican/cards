@@ -34,8 +34,14 @@ struct CardsApp: App {
             if arguments.contains("-OpenSettings") { return .settings }
             if arguments.contains("-OpenNeedsAttention") { return .needsAttention }
             if arguments.contains("-OpenNewDeck") { return .newDeck }
+            if arguments.contains("-OpenWelcome") { return .welcome }
         #endif
         return nil
+    }
+
+    private var isDemoOrTest: Bool {
+        let arguments = ProcessInfo.processInfo.arguments
+        return arguments.contains("-UITests") || arguments.contains("-DemoData")
     }
 
     /// Debug builds only: `-DemoData` fills a throwaway database with sample decks, `-SeedDemoData` adds them to the
@@ -76,7 +82,7 @@ struct CardsApp: App {
         case .ready(let app):
             RootView(
                 environment: app.environment, changes: app.changes, modes: app.modes, ambient: app.ambient,
-                appearance: app.appearance, start: startScreen
+                appearance: app.appearance, start: startScreen, showsWelcome: !isDemoOrTest
             )
             .textSized(by: app.appearance)
             .task {
