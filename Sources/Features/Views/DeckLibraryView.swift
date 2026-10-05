@@ -17,22 +17,28 @@ struct DeckLibraryView: View {
     @State private var deckPendingDelete: Deck?
 
     var body: some View {
-        List(selection: $selection) {
+        // Rows are buttons, not the list's own selection, so the selected row is one colour that the theme controls.
+        List {
             ForEach(model.visibleRows) { row in
-                DeckRow(row: row, now: now, isSelected: selection == row.id)
-                    .tag(row.id)
-                    .contextMenu { actions(for: row.deck) }
-                    .swipeActions(edge: .trailing) {
-                        Button(role: .destructive) {
-                            deckPendingDelete = row.deck
-                        } label: {
-                            Label("Delete", systemImage: "trash")
-                        }
+                Button {
+                    selection = row.id
+                } label: {
+                    DeckRow(row: row, now: now, isSelected: selection == row.id).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+                .contextMenu { actions(for: row.deck) }
+                .swipeActions(edge: .trailing) {
+                    Button(role: .destructive) {
+                        deckPendingDelete = row.deck
+                    } label: {
+                        Label("Delete", systemImage: "trash")
                     }
+                }
             }
         }
-        // The selection is drawn by each row, in the theme's colours, so the system's highlight is made invisible.
-        .tint(Color.clear)
+        .listStyle(.plain)
         .background(.pageBackground)
         .overlay { emptyState }
         .safeAreaInset(edge: .top, spacing: 0) { filterBar }

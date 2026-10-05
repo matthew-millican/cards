@@ -19,6 +19,9 @@ public struct DeckDetailView: View {
         }
     }
 
+    /// The height of the panel shown for a deck with no cards, before the text size is applied.
+    private static let emptyPanelHeight: CGFloat = 320
+
     @State private var model: DeckDetailViewModel
     @State private var sheet: Sheet?
     @State private var confirmDeleteDeck = false
@@ -163,16 +166,26 @@ public struct DeckDetailView: View {
         }
     }
 
+    /// Centred in the panel, which is one solid colour from edge to edge.
+    private var emptyCards: some View {
+        ContentUnavailableView {
+            Label("No cards yet", systemImage: "rectangle.on.rectangle.slash")
+        } description: {
+            Text("Add multiple choice or free-text cards to this deck.")
+        } actions: {
+            Button("Add Card") { sheet = .newCard }
+        }
+        .scaledFont(.body)
+        .frame(maxWidth: .infinity, minHeight: Self.emptyPanelHeight)
+        .listRowInsets(EdgeInsets())
+        .listRowSeparator(.hidden)
+        .listRowBackground(Rectangle().fill(.surface))
+    }
+
     private func cardsSection(_ deck: Deck) -> some View {
         ScaledSection {
             if model.cards.isEmpty {
-                ContentUnavailableView {
-                    Label("No cards yet", systemImage: "rectangle.on.rectangle.slash")
-                } description: {
-                    Text("Add multiple choice or free-text cards to this deck.")
-                } actions: {
-                    Button("Add Card") { sheet = .newCard }
-                }
+                emptyCards
             }
             ForEach(model.cards) { card in
                 Button {

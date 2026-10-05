@@ -37,6 +37,9 @@
 
         private static let templates = [
             Template(
+                title: "Blank", tags: [], outcomes: [], questions: [], examInDays: nil, startedShare: 0,
+                accuracy: 0),
+            Template(
                 title: "Calculus", tags: ["maths"], outcomes: ["Differentiate powers", "Spot the power rule"],
                 questions: (2...13).map(derivative), examInDays: nil, startedShare: 1, accuracy: 0.97),
             Template(
