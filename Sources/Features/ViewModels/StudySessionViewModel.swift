@@ -80,6 +80,9 @@ public final class StudySessionViewModel: ErrorReporting {
     /// The decks and tags the user can choose to study.
     public private(set) var availableDecks: [Deck] = []
     public var scope = StudyScope.allDecks
+    /// Practice goes through every card in scope, due or not, in a random order, and saves nothing: schedules,
+    /// history and progress stay as they were.
+    public var isPractice = false
     public var sessionSize: Int {
         didSet { settings.sessionSize = sessionSize }
     }
@@ -137,11 +140,14 @@ public final class StudySessionViewModel: ErrorReporting {
             let studyable = try await studyableCards()
             states = try await reviews.memoryStates()
             cardIDsInScope = Set(studyable.map(\.id))
-            queue = StudyQueue.build(
-                cards: studyable, states: states, at: clock.now, limit: sessionSize,
-                newCardLimit: StudyQueue.newCardLimit(
-                    newCardLimit, decks: scopedDecks, cards: studyable, states: states, at: clock.now),
-                fsrs: fsrs)
+            queue =
+                isPractice
+                ? studyable.filter { !$0.suspended }.shuffled()
+                : StudyQueue.build(
+                    cards: studyable, states: states, at: clock.now, limit: sessionSize,
+                    newCardLimit: StudyQueue.newCardLimit(
+                        newCardLimit, decks: scopedDecks, cards: studyable, states: states, at: clock.now),
+                    fsrs: fsrs)
             results = Results()
             retried = []
             answered = 0
@@ -235,7 +241,9 @@ public final class StudySessionViewModel: ErrorReporting {
 
     private func finish() {
         let now = clock.now
-        nextDue = states.filter { cardIDsInScope.contains($0.key) }.values.map(\.dueAt).filter { $0 > now }.min()
+        let upcoming = states.filter { cardIDsInScope.contains($0.key) }.values.map(\.dueAt).filter { $0 > now }
+        // Practice changes no schedule, so there is nothing new to say about when cards are next due.
+        nextDue = isPractice ? nil : upcoming.min()
         phase = .finished
     }
 
@@ -277,7 +285,8 @@ public final class StudySessionViewModel: ErrorReporting {
     }
 
     /// Records the review, moves the card's schedule on, and updates the session. Returns false if it could not be
-    /// saved. A nil `rating` means: rate by the outcome and how quickly it was answered (multiple choice).
+    /// saved. A nil `rating` means: rate by the outcome and how quickly it was answered (multiple choice). In
+    /// practice nothing is recorded; only the session's tally and retries change.
     private func save(
         _ question: Question, outcome: ReviewOutcome, rating: Rating?, seconds: TimeInterval, chosen: UUID?,
         writtenAnswer: FreeTextAnswer? = nil
@@ -289,9 +298,10 @@ public final class StudySessionViewModel: ErrorReporting {
         let event = ReviewEvent(
             cardID: card.id, deckID: card.deckID, reviewedAt: now, mode: .session, outcome: outcome, rating: rating,
             responseTime: seconds, selectedOptionID: chosen, freeText: writtenAnswer)
-        guard await attempt({ try await reviews.record(event, state: newState) }) else { return false }
-
-        states[card.id] = newState
+        if !isPractice {
+            guard await attempt({ try await reviews.record(event, state: newState) }) else { return false }
+            states[card.id] = newState
+        }
         answered += 1
         switch outcome {
         case .correct: results.correct += 1

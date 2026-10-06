@@ -150,6 +150,15 @@ final class DeckFlowUITests: XCTestCase {
         app.buttons["End Session"].click()
         app.buttons["doneButton"].click()
         XCTAssertTrue(study.waitForExistence(timeout: 5))
+
+        // Practice goes through the card again, though it is no longer due
+        app.buttons["practiseButton"].click()
+        XCTAssertTrue(app.buttons["answerOption-1"].waitForExistence(timeout: 5))
+        app.buttons["answerOption-1"].click()
+        app.buttons["End Session"].click()
+        XCTAssertTrue(app.staticTexts["Practice complete"].waitForExistence(timeout: 5))
+        app.buttons["doneButton"].click()
+
         app.buttons["todayRow"].click()
         XCTAssertTrue(app.buttons["studyAllButton"].waitForExistence(timeout: 5))
         snap(app, "study-deck-2-today")

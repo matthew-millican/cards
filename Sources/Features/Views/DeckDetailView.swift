@@ -30,11 +30,16 @@ public struct DeckDetailView: View {
     private let environment: AppEnvironment
     private let changes: ChangeTracker
     private let onStudy: () -> Void
+    private let onPractise: () -> Void
 
-    public init(deckID: UUID, environment: AppEnvironment, changes: ChangeTracker, onStudy: @escaping () -> Void) {
+    public init(
+        deckID: UUID, environment: AppEnvironment, changes: ChangeTracker, onStudy: @escaping () -> Void,
+        onPractise: @escaping () -> Void
+    ) {
         self.environment = environment
         self.changes = changes
         self.onStudy = onStudy
+        self.onPractise = onPractise
         _model = State(
             initialValue: DeckDetailViewModel(
                 deckID: deckID, decks: environment.decks, cards: environment.cards, reviews: environment.reviews,
@@ -134,6 +139,10 @@ public struct DeckDetailView: View {
                             .disabled(ready.total == 0)
                             .accessibilityIdentifier("studyDeckButton")
                         Text(ready.summary).foregroundStyle(.secondaryText)
+                        Button("Practise All Cards", action: onPractise)
+                            .disabled(!model.cards.contains { !$0.suspended })
+                            .help("Go through every card, due or not. Practice changes no schedule.")
+                            .accessibilityIdentifier("practiseButton")
                     }
                 }
                 if let completedAt = deck.completedAt, deck.status == .completed {

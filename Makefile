@@ -45,8 +45,10 @@ test:
 	swift test
 
 # End-to-end UI tests (macOS). Needs a logged-in desktop session, so it is not part of `check`.
+# System log archives are not collected: each one is hundreds of megabytes.
 ui-test: project
-	xcodebuild -project Cards.xcodeproj -scheme Cards -destination 'platform=macOS' test
+	xcodebuild -project Cards.xcodeproj -scheme Cards -destination 'platform=macOS' test \
+		-collect-test-diagnostics never
 
 lint:
 	swiftlint --strict

@@ -32,10 +32,14 @@ public struct StudyView: View {
         }
     }
 
-    /// Pass a `scope` to start studying it at once, or nil to let the user choose.
-    public init(environment: AppEnvironment, scope: StudyScope?, onDone: @escaping () -> Void) {
+    /// Pass a `scope` to start studying it at once, or nil to let the user choose. Practice goes through every card
+    /// in the scope and saves nothing.
+    public init(
+        environment: AppEnvironment, scope: StudyScope?, isPractice: Bool = false, onDone: @escaping () -> Void
+    ) {
         let model = StudySessionViewModel(environment: environment)
         if let scope { model.scope = scope }
+        model.isPractice = isPractice
         _model = State(initialValue: model)
         startsAtOnce = scope != nil
         self.onDone = onDone
@@ -44,7 +48,7 @@ public struct StudyView: View {
     public var body: some View {
         phaseView
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .navigationTitle("Study")
+            .navigationTitle(model.isPractice ? "Practice" : "Study")
             .task { if startsAtOnce { await model.start() } }
             .errorAlert($model.errorMessage)
     }
@@ -94,8 +98,7 @@ private struct StudySummaryView: View {
                 .accessibilityHidden(true)
                 .font(.system(size: Self.symbolSize * textScale))
                 .foregroundStyle(.secondaryText)
-            Text(model.results.total == 0 ? "Nothing to study right now" : "Session complete")
-                .scaledFont(.title)
+            Text(title).scaledFont(.title)
             if model.results.total > 0 {
                 ScaledVStack(alignment: .leading, spacing: 6) {
                     Label("\(model.results.correct) correct", systemImage: "checkmark.circle").foregroundStyle(.success)
@@ -104,7 +107,9 @@ private struct StudySummaryView: View {
                         .foregroundStyle(.warning)
                 }
             }
-            if let nextDue = model.nextDue {
+            if model.isPractice {
+                Text("Practice doesn't change when cards are next due.").foregroundStyle(.secondaryText)
+            } else if let nextDue = model.nextDue {
                 Text("Next review: \(nextDue.formatted(date: .abbreviated, time: .omitted))")
                     .foregroundStyle(.secondaryText)
             } else if model.results.total == 0 {
@@ -112,7 +117,11 @@ private struct StudySummaryView: View {
                     .foregroundStyle(.secondaryText)
             }
             FittingStack {
-                Button("Study Again") { model.restart() }
+                if model.isPractice {
+                    Button("Practise Again") { Task { await model.start() } }
+                } else {
+                    Button("Study Again") { model.restart() }
+                }
                 Button("Done", action: onDone)
                     .buttonStyle(.prominent)
                     .keyboardShortcut(.defaultAction)
@@ -120,5 +129,10 @@ private struct StudySummaryView: View {
             }
         }
         .scaledPadding(24)
+    }
+
+    private var title: String {
+        if model.results.total == 0 { return "Nothing to study right now" }
+        return model.isPractice ? "Practice complete" : "Session complete"
     }
 }
