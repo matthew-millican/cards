@@ -56,6 +56,8 @@ struct DeckActivityTests {
                 == 3)
         #expect(activity(events: [review(daysAgo: 1), review(daysAgo: 2)]).streak == 2)
         #expect(activity(events: [review(daysAgo: 2), review(daysAgo: 3)]).streak == 0)
+        let longer = (0..<120).map { review(daysAgo: Double($0)) }
+        #expect(activity(events: longer).streak == 120, "longer than the calendar's history")
     }
 
     @Test("the forecast counts cards by due day, with overdue cards today and suspended cards left out")

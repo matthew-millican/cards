@@ -41,8 +41,13 @@ public struct DeckActivity: Equatable, Sendable {
             let reviews = eventsByDay[day(offset)] ?? []
             return Day(date: day(offset), reviews: reviews.count, correct: reviews.count { $0.outcome == .correct })
         }
-        let studiedToday = (history.last?.reviews ?? 0) > 0
-        let streak = history.reversed().dropFirst(studiedToday ? 0 : 1).prefix { $0.reviews > 0 }.count
+        // Counted from every review, not just the days in `history`, so a long streak is not cut short.
+        var streakDay = eventsByDay[today] == nil ? day(-1) : today
+        var streak = 0
+        while eventsByDay[streakDay] != nil {
+            streak += 1
+            streakDay = calendar.date(byAdding: .day, value: -1, to: streakDay) ?? .distantPast
+        }
 
         var dueCounts = [Int](repeating: 0, count: forecastDays)
         for card in cards where !card.suspended {
