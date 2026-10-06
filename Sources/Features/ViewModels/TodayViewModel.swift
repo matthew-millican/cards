@@ -22,6 +22,8 @@ public final class TodayViewModel: ErrorReporting {
         public var id: UUID { deck.id }
     }
 
+    /// The day the overview is for.
+    public private(set) var date = Date.distantPast
     /// What a session of every active deck would start with.
     public private(set) var ready = StudyQueue.Ready(due: 0, new: 0)
     /// The decks with cards ready, the most first.
@@ -51,6 +53,7 @@ public final class TodayViewModel: ErrorReporting {
     public func load() async {
         await attempt {
             let now = clock.now
+            date = now
             let active = try await decks.decks().filter { $0.status == .active }
             let states = try await reviews.memoryStates()
             var allCards: [Card] = []

@@ -38,6 +38,7 @@ extension DeckStatus {
     var title: String { rawValue.capitalized }
 }
 
+/// A completed or archived deck's status. It takes the font around it.
 struct StatusBadge: View {
     let status: DeckStatus
 
@@ -46,13 +47,14 @@ struct StatusBadge: View {
         case .active:
             EmptyView()
         case .completed:
-            Label("Completed", systemImage: "checkmark.seal.fill").foregroundStyle(.success).scaledFont(.caption)
+            Label("Completed", systemImage: "checkmark.seal.fill").foregroundStyle(.success)
         case .archived:
-            Label("Archived", systemImage: "archivebox.fill").foregroundStyle(.secondaryText).scaledFont(.caption)
+            Label("Archived", systemImage: "archivebox.fill").foregroundStyle(.secondaryText)
         }
     }
 }
 
+/// How long until the exam. It takes the font around it.
 struct ExamBadge: View {
     let days: Int
     /// True when the badge sits on the accent colour, where the usual colours may not be readable.
@@ -64,7 +66,7 @@ struct ExamBadge: View {
         } icon: {
             Image(systemName: "calendar").foregroundStyle(color)
         }
-        .scaledFont(.caption).foregroundStyle(color)
+        .foregroundStyle(color)
     }
 
     private var text: String {

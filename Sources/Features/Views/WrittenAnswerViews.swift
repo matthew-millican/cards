@@ -58,7 +58,7 @@ struct ReviewView: View {
 
     private func graded(_ grade: Grade) -> some View {
         let rating = Rating(score: grade.score)
-        return ScaledVStack(alignment: .leading, spacing: 14) {
+        return ScaledVStack(alignment: .leading, spacing: 20) {
             ScaledHStack(spacing: 10) {
                 Text("\(Int((grade.score * 100).rounded()))%").scaledFont(.title, weight: .bold).monospacedDigit()
                 Text(rating.verdict).scaledFont(.headline).foregroundStyle(.secondaryText)
@@ -84,7 +84,7 @@ struct ReviewView: View {
     }
 
     private func ungraded(_ problem: String) -> some View {
-        ScaledVStack(alignment: .leading, spacing: 14) {
+        ScaledVStack(alignment: .leading, spacing: 20) {
             Label(problem, systemImage: "exclamationmark.triangle.fill")
                 .foregroundStyle(.warning)
                 .accessibilityIdentifier("gradingProblem")
@@ -127,7 +127,7 @@ private struct PointList: View {
     var body: some View {
         if !points.isEmpty {
             ScaledVStack(alignment: .leading, spacing: 4) {
-                Text(title).scaledFont(.subheadline).foregroundStyle(.secondaryText)
+                Text(title).scaledFont(.headline).foregroundStyle(.secondaryText).accessibilityAddTraits(.isHeader)
                 // By position: the grader can list the same point twice.
                 ForEach(Array(points.enumerated()), id: \.offset) { _, point in
                     Label {

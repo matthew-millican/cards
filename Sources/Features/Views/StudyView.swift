@@ -100,12 +100,22 @@ private struct StudySummaryView: View {
                 .foregroundStyle(.secondaryText)
             Text(title).scaledFont(.title)
             if model.results.total > 0 {
+                // Only what happened: a red "0 incorrect" reads as a problem when there was none.
                 ScaledVStack(alignment: .leading, spacing: 6) {
-                    Label("\(model.results.correct) correct", systemImage: "checkmark.circle").foregroundStyle(.success)
-                    Label("\(model.results.incorrect) incorrect", systemImage: "xmark.circle").foregroundStyle(.danger)
-                    Label("\(model.results.dontKnow) marked \"I don't know\"", systemImage: "questionmark.circle")
-                        .foregroundStyle(.warning)
+                    if model.results.correct > 0 {
+                        Label("\(model.results.correct) correct", systemImage: "checkmark.circle")
+                            .foregroundStyle(.success)
+                    }
+                    if model.results.incorrect > 0 {
+                        Label("\(model.results.incorrect) incorrect", systemImage: "xmark.circle")
+                            .foregroundStyle(.danger)
+                    }
+                    if model.results.dontKnow > 0 {
+                        Label("\(model.results.dontKnow) marked \"I don't know\"", systemImage: "questionmark.circle")
+                            .foregroundStyle(.warning)
+                    }
                 }
+                .scaledFont(.title3)
             }
             if model.isPractice {
                 Text("Practice doesn't change when cards are next due.").foregroundStyle(.secondaryText)

@@ -1,0 +1,85 @@
+import SwiftUI
+
+/// A screen's content as one centred column that scrolls, with the same width, gutters and gaps on every page, so
+/// lines stay a comfortable length in a wide window.
+struct PageColumn<Content: View>: View {
+    private static var maxWidth: CGFloat { 720 }
+
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView {
+            ScaledVStack(alignment: .leading, spacing: 24) { content }
+                .scaledPadding(.horizontal, 24)
+                .scaledPadding(.vertical, 20)
+                .scaledFrame(maxWidth: Self.maxWidth)
+                .frame(maxWidth: .infinity)
+        }
+        .background(.pageBackground)
+    }
+}
+
+/// A page's title, a line about it, and anything that belongs under them, such as tags.
+struct PageHeader<Detail: View>: View {
+    let title: String
+    @ViewBuilder let detail: Detail
+
+    var body: some View {
+        ScaledVStack(alignment: .leading, spacing: 8) {
+            Text(title).scaledFont(.largeTitle, weight: .bold).accessibilityAddTraits(.isHeader)
+            detail.foregroundStyle(.secondaryText)
+        }
+    }
+}
+
+/// Related content on a rounded panel, with an optional heading and a note about it above.
+struct Panel<Content: View>: View {
+    private static var corner: CGFloat { 12 }
+    private static var outlineWidth: CGFloat { 0.5 }
+
+    private let title: String?
+    private let note: String?
+    private let content: Content
+
+    init(_ title: String? = nil, note: String? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.note = note
+        self.content = content()
+    }
+
+    var body: some View {
+        ScaledVStack(alignment: .leading, spacing: 6) {
+            ScaledVStack(alignment: .leading, spacing: 2) {
+                if let title {
+                    Text(title).scaledFont(.headline).foregroundStyle(.secondaryText).accessibilityAddTraits(.isHeader)
+                }
+                if let note { Text(note).scaledFont(.callout).foregroundStyle(.secondaryText) }
+            }
+            .scaledPadding(.horizontal, 4)
+            ScaledVStack(alignment: .leading, spacing: 12) { content }
+                .scaledPadding(.horizontal, 20)
+                .scaledPadding(.vertical, 16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.surface, in: RoundedRectangle(cornerRadius: Self.corner))
+                .overlay(
+                    RoundedRectangle(cornerRadius: Self.corner).strokeBorder(.divider, lineWidth: Self.outlineWidth))
+        }
+    }
+}
+
+/// Rows on a panel, with a line between each.
+struct PanelRows<Item: Identifiable, Row: View>: View {
+    let items: [Item]
+    @ViewBuilder let row: (Item) -> Row
+
+    var body: some View {
+        ScaledVStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                if index > 0 { Rectangle().fill(.divider).frame(height: 1) }
+                row(item)
+                    .scaledPadding(.top, index == 0 ? 0 : 10)
+                    .scaledPadding(.bottom, index == items.count - 1 ? 0 : 10)
+            }
+        }
+    }
+}

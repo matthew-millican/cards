@@ -42,7 +42,7 @@ struct NeedsAttentionRow: View {
     var body: some View {
         ScaledVStack(alignment: .leading, spacing: 4) {
             RichText(health.card.content.prompt, size: 15)
-            Text(health.concerns.map(\.title).joined(separator: " · ")).scaledFont(.caption).foregroundStyle(.warning)
+            Text(health.concerns.map(\.title).joined(separator: " · ")).scaledFont(.callout).foregroundStyle(.warning)
         }
         .accessibilityElement(children: .combine)
     }

@@ -2,14 +2,6 @@ import Domain
 import Scheduling
 import SwiftUI
 
-extension StudyQueue.Ready {
-    /// For example "8 due · 3 new".
-    var summary: String {
-        let parts = [due > 0 ? "\(due) due" : nil, new > 0 ? "\(new) new" : nil].compactMap { $0 }
-        return parts.isEmpty ? "Nothing due right now" : parts.joined(separator: " · ")
-    }
-}
-
 /// Shown when no deck is open: what is ready to study, the streak, the decks with cards ready and the exams coming.
 struct TodayView: View {
     let model: TodayViewModel
@@ -39,12 +31,42 @@ struct TodayView: View {
                     Button("New Deck", action: onNewDeck)
                 }
             } else {
-                Form {
-                    readySection
-                    if !model.decksWithCards.isEmpty { decksSection }
-                    if !model.exams.isEmpty { examsSection }
+                PageColumn {
+                    PageHeader(title: "Today") {
+                        FittingStack(spacing: 12) {
+                            Text(model.date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                            if model.streak > 0 {
+                                Label("\(model.streak) day streak", systemImage: "flame.fill")
+                                    .foregroundStyle(.highlight)
+                            }
+                        }
+                    }
+                    ReadyPanel(ready: model.ready) {
+                        Button("Choose What to Study…") { onStudy(nil) }
+                            .accessibilityIdentifier("chooseStudyButton")
+                        Button("Start Studying") { onStudy(.allDecks) }
+                            .buttonStyle(.prominent)
+                            .keyboardShortcut(.defaultAction)
+                            .disabled(model.ready.total == 0)
+                            .accessibilityIdentifier("studyAllButton")
+                    }
+                    if !model.decksWithCards.isEmpty {
+                        Panel("Ready to study") {
+                            PanelRows(items: model.decksWithCards) { line in
+                                row(line.deck.title, opening: line.deck) {
+                                    Text(line.ready.summary).foregroundStyle(.secondaryText)
+                                }
+                            }
+                        }
+                    }
+                    if !model.exams.isEmpty {
+                        Panel("Exams coming up") {
+                            PanelRows(items: model.exams) { exam in
+                                row(exam.deck.title, opening: exam.deck) { ExamBadge(days: exam.daysLeft) }
+                            }
+                        }
+                    }
                 }
-                .formStyle(.grouped)
             }
         }
         .background(.pageBackground)
@@ -52,53 +74,12 @@ struct TodayView: View {
         .errorAlert(Bindable(model).errorMessage)
     }
 
-    private var readySection: some View {
-        ScaledSection {
-            ScaledVStack(alignment: .leading, spacing: 10) {
-                Text(model.ready.total == 1 ? "1 card ready" : "\(model.ready.total) cards ready")
-                    .scaledFont(.title, weight: .bold)
-                Text(model.ready.summary).foregroundStyle(.secondaryText)
-                if model.streak > 0 {
-                    Label("\(model.streak) day streak", systemImage: "flame.fill").foregroundStyle(.highlight)
-                }
-                FittingStack {
-                    Button("Start Studying") { onStudy(.allDecks) }
-                        .buttonStyle(.prominent)
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(model.ready.total == 0)
-                        .accessibilityIdentifier("studyAllButton")
-                    Button("Choose What to Study…") { onStudy(nil) }
-                        .accessibilityIdentifier("chooseStudyButton")
-                }
-            }
-            .scaledPadding(.vertical, 8)
-        }
-    }
-
-    private var decksSection: some View {
-        ScaledSection("Ready to study") {
-            ForEach(model.decksWithCards) { line in
-                row(line.deck.title, opening: line.deck) {
-                    Text(line.ready.summary).foregroundStyle(.secondaryText)
-                }
-            }
-        }
-    }
-
-    private var examsSection: some View {
-        ScaledSection("Exams coming up") {
-            ForEach(model.exams) { exam in
-                row(exam.deck.title, opening: exam.deck) { ExamBadge(days: exam.daysLeft) }
-            }
-        }
-    }
-
     private func row(_ title: String, opening deck: Deck, @ViewBuilder detail: () -> some View) -> some View {
         Button {
             onSelectDeck(deck.id)
         } label: {
             HStack(alignment: .firstTextBaseline) {
-                Text(title)
+                Text(title).scaledFont(.title3)
                 Spacer()
                 detail()
                 Image(systemName: "chevron.right").foregroundStyle(.secondaryText).accessibilityHidden(true)

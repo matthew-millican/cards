@@ -40,7 +40,6 @@ struct DeckActivityView: View {
                 caption: "Cards due for review each day over the next two weeks. Overdue cards count as today."
             ) { forecast.frame(height: Self.chartHeight).accessibilityValue(forecastSummary) }
         }
-        .scaledPadding(.vertical, 8)
     }
 
     private var streakText: String {
@@ -72,9 +71,9 @@ struct DeckActivityView: View {
 
     private func chart(_ title: String, caption: String, @ViewBuilder content: () -> some View) -> some View {
         ScaledVStack(alignment: .leading, spacing: 8) {
-            Text(title).scaledFont(.subheadline).foregroundStyle(.secondaryText).accessibilityAddTraits(.isHeader)
+            Text(title).scaledFont(.callout, weight: .semibold).accessibilityAddTraits(.isHeader)
             content()
-            Text(caption).scaledFont(.caption).foregroundStyle(.secondaryText)
+            Text(caption).scaledFont(.callout).foregroundStyle(.secondaryText)
         }
     }
 

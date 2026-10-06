@@ -19,9 +19,6 @@ public struct DeckDetailView: View {
         }
     }
 
-    /// The height of the panel shown for a deck with no cards, before the text size is applied.
-    private static let emptyPanelHeight: CGFloat = 320
-
     @State private var model: DeckDetailViewModel
     @State private var sheet: Sheet?
     @State private var confirmDeleteDeck = false
@@ -61,30 +58,33 @@ public struct DeckDetailView: View {
     }
 
     private func content(for deck: Deck) -> some View {
-        List {
-            DeckHeaderSection(
-                deck: deck, now: environment.clock.now, ready: model.ready,
-                canPractise: model.cards.contains { !$0.suspended }, onStudy: onStudy, onPractise: onPractise)
+        PageColumn {
+            DeckHeader(deck: deck, cardCount: model.cards.count, now: environment.clock.now)
+            // A deck with no cards has nothing to study: its Cards panel says how to add some.
+            if let ready = model.ready, !model.cards.isEmpty {
+                DeckStudyPanel(
+                    ready: ready, canPractise: model.cards.contains { !$0.suspended }, onStudy: onStudy,
+                    onPractise: onPractise)
+            }
             if model.examHasPassed {
-                ExamPassedSection(
+                ExamPassedPanel(
                     onComplete: { Task { await model.setStatus(.completed) } }, onSetDate: { sheet = .editDeck })
             } else if let outlook = model.examOutlook {
-                ExamSection(outlook: outlook)
+                ExamPanel(outlook: outlook)
             }
             if model.isSuggestingCompletion {
-                LearntSection(
+                LearntPanel(
                     onComplete: { Task { await model.setStatus(.completed) } }, onNotYet: { model.dismissSuggestion() })
             }
-            outcomesSection(deck)
+            outcomesPanel(deck)
             if !model.needsAttention.isEmpty {
-                NeedsAttentionSection(items: model.needsAttention) { sheet = .health($0) }
+                NeedsAttentionPanel(items: model.needsAttention) { sheet = .health($0) }
             }
             if let activity = model.activity, activity.hasHistory {
-                ScaledSection("Activity") { DeckActivityView(activity: activity) }
+                Panel("Activity") { DeckActivityView(activity: activity) }
             }
-            cardsSection(deck)
+            cardsPanel
         }
-        .background(.pageBackground)
         .navigationTitle(deck.title)
         .toolbar { toolbar(for: deck) }
         .sheet(item: $sheet) { sheetContent($0, deck: deck).themedSheet() }
@@ -126,86 +126,34 @@ public struct DeckDetailView: View {
 
     // MARK: Sections
 
-    private func outcomesSection(_ deck: Deck) -> some View {
-        ScaledSection {
+    private func outcomesPanel(_ deck: Deck) -> some View {
+        Panel("Learning outcomes") {
             if deck.outcomes.isEmpty {
                 Text("No learning outcomes yet. Edit the deck to add some.").foregroundStyle(.secondaryText)
             }
-            ForEach(model.progress?.outcomes ?? []) { item in
-                ScaledVStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(item.outcome.text)
-                        Spacer()
-                        coverageLabel(item)
-                    }
-                    if let recall = item.recall {
-                        ScaledHStack(spacing: 10) {
-                            ProgressView(value: recall).accessibilityHidden(true)
-                            Text("\(recall.formatted(.percent.precision(.fractionLength(0)))) remembered")
-                                .scaledFont(.caption).monospacedDigit().foregroundStyle(.secondaryText)
-                        }
-                    }
-                }
-                .accessibilityElement(children: .combine)
+            PanelRows(items: model.progress?.outcomes ?? []) { item in
+                OutcomeRow(item: item, cardsPerOutcome: model.cardsPerOutcome)
             }
-        } header: {
-            Text("Learning outcomes")
         }
     }
 
-    @ViewBuilder
-    private func coverageLabel(_ item: OutcomeProgress) -> some View {
-        if item.cardCount == 0 {
-            Label("No cards", systemImage: "exclamationmark.triangle.fill").scaledFont(.caption).foregroundStyle(
-                .warning)
-        } else if item.cardCount < model.cardsPerOutcome {
-            Label("Add \(model.cardsPerOutcome - item.cardCount) more", systemImage: "plus.circle")
-                .scaledFont(.caption).foregroundStyle(.warning)
-        } else {
-            Text("\(item.cardCount) cards").scaledFont(.caption).foregroundStyle(.secondaryText)
-        }
-    }
-
-    /// Centred in the panel, which is one solid colour from edge to edge.
-    private var emptyCards: some View {
-        EmptyState(
-            "No cards yet", systemImage: "rectangle.on.rectangle.slash",
-            description: "Add multiple choice or free-text cards to this deck."
-        ) {
-            Button("Add Card") { sheet = .newCard }
-        }
-        .frame(maxWidth: .infinity, minHeight: Self.emptyPanelHeight)
-        .listRowInsets(EdgeInsets())
-        .listRowSeparator(.hidden)
-        .listRowBackground(Rectangle().fill(.surface))
-    }
-
-    private func cardsSection(_ deck: Deck) -> some View {
-        ScaledSection {
+    private var cardsPanel: some View {
+        Panel("Cards (\(model.cards.count))") {
             if model.cards.isEmpty {
-                emptyCards
+                EmptyState(
+                    "No cards yet", systemImage: "rectangle.on.rectangle.slash",
+                    description: "Add multiple choice or free-text cards to this deck."
+                ) {
+                    Button("Add Card") { sheet = .newCard }
+                }
             }
-            ForEach(model.cards) { card in
+            PanelRows(items: model.cards) { card in
                 Button {
                     sheet = .editCard(card)
                 } label: {
-                    CardRow(card: card, model: model).contentShape(Rectangle())
+                    CardRow(card: card, model: model)
                 }
                 .buttonStyle(.plain)
-                .swipeActions(edge: .trailing) {
-                    Button(role: .destructive) {
-                        cardPendingDelete = card
-                    } label: {
-                        Label("Delete", systemImage: "trash")
-                    }
-                    Button {
-                        Task { await model.toggleSuspended(card) }
-                    } label: {
-                        Label(
-                            card.suspended ? "Resume" : "Suspend",
-                            systemImage: card.suspended ? "play.circle" : "pause.circle")
-                    }
-                }
                 .contextMenu {
                     Button("Edit") { sheet = .editCard(card) }
                     Button(card.suspended ? "Resume" : "Suspend") { Task { await model.toggleSuspended(card) } }
@@ -213,8 +161,6 @@ public struct DeckDetailView: View {
                     Button("Delete", role: .destructive) { cardPendingDelete = card }
                 }
             }
-        } header: {
-            Text("Cards (\(model.cards.count))")
         }
     }
 
@@ -269,10 +215,49 @@ private struct CardRow: View {
                             .lineLimit(1).foregroundStyle(.secondaryText)
                     }
                 }
-                .scaledFont(.caption)
+                .scaledFont(.callout)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .opacity(card.suspended ? 0.6 : 1)
+    }
+}
+
+/// One learning outcome: how much of it is remembered, and whether it has enough cards.
+private struct OutcomeRow: View {
+    let item: OutcomeProgress
+    let cardsPerOutcome: Int
+
+    var body: some View {
+        ScaledVStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(item.outcome.text).scaledFont(.title3)
+                Spacer()
+                if let recall = item.recall {
+                    Text(recall.formatted(.percent.precision(.fractionLength(0))))
+                        .scaledFont(.title3, weight: .semibold).monospacedDigit()
+                        .accessibilityLabel("\(recall.formatted(.percent.precision(.fractionLength(0)))) remembered")
+                }
+            }
+            if let recall = item.recall { ProgressView(value: recall).accessibilityHidden(true) }
+            coverage.scaledFont(.callout)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var coverage: some View {
+        if item.cardCount == 0 {
+            Label("No cards yet", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.warning)
+        } else if item.cardCount < cardsPerOutcome {
+            Label(
+                "\(item.cardCount) of \(cardsPerOutcome) cards. Add \(cardsPerOutcome - item.cardCount) more.",
+                systemImage: "plus.circle"
+            )
+            .foregroundStyle(.warning)
+        } else {
+            Text(item.cardCount == 1 ? "1 card" : "\(item.cardCount) cards").foregroundStyle(.secondaryText)
+        }
     }
 }
