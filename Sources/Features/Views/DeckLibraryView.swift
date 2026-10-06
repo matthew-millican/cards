@@ -5,7 +5,12 @@ import SwiftUI
 struct DeckLibraryView: View {
     @Bindable var model: DeckLibraryViewModel
     @Binding var selection: UUID?
+    /// True while the Today screen is shown, so its row is highlighted.
+    let isShowingToday: Bool
+    /// How many cards are ready across every active deck.
+    let cardsReady: Int
     let now: Date
+    let onShowToday: () -> Void
     let onNewDeck: () -> Void
     let onEditDeck: (Deck) -> Void
     let onShowDeleted: () -> Void
@@ -26,7 +31,7 @@ struct DeckLibraryView: View {
                 Button {
                     selection = row.id
                 } label: {
-                    DeckRow(row: row, now: now, isSelected: selection == row.id).contentShape(Rectangle())
+                    DeckRow(row: row, now: now, isSelected: selection == row.id)
                 }
                 .buttonStyle(.plain)
                 .listRowSeparator(.hidden)
@@ -109,6 +114,7 @@ struct DeckLibraryView: View {
 
     private var filterBar: some View {
         ScaledVStack(spacing: 8) {
+            todayRow
             SearchField(prompt: "Search decks", text: $model.searchText)
             SegmentedChoice(selection: $model.statusFilter, options: DeckStatus.allCases, title: \.title)
                 .accessibilityLabel("Status")
@@ -117,6 +123,24 @@ struct DeckLibraryView: View {
         .scaledPadding(.horizontal, 12)
         .scaledPadding(.vertical, 8)
         .background(.pageBackground)
+    }
+
+    /// Always at the top, above the search, so the overview is one click away whatever the list shows.
+    private var todayRow: some View {
+        Button(action: onShowToday) {
+            ScaledHStack(spacing: 8) {
+                Label("Today", systemImage: "sun.max").scaledFont(.headline)
+                Spacer(minLength: 0)
+                if cardsReady > 0 { Text("\(cardsReady) ready").scaledFont(.caption).monospacedDigit() }
+            }
+            .foregroundStyle(isShowingToday ? ThemeStyle.onAccent : ThemeStyle.primaryText)
+            .sidebarRow(isSelected: isShowingToday)
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut("t")
+        .help("Today (⌘T)")
+        .accessibilityAddTraits(isShowingToday ? .isSelected : [])
+        .accessibilityIdentifier("todayRow")
     }
 
     /// Every tag as a chip, wrapping onto up to two lines, with a control to show the rest.
@@ -208,13 +232,21 @@ private struct DeckRow: View {
                 TagSummary(tags: row.deck.tags).scaledFont(.caption2).foregroundStyle(secondary)
             }
         }
-        .scaledPadding(.vertical, 8)
-        .scaledPadding(.horizontal, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            isSelected ? ThemeStyle.accentFill : ThemeStyle.pageBackground, in: RoundedRectangle(cornerRadius: 8)
-        )
+        .sidebarRow(isSelected: isSelected)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("deckRow")
+    }
+}
+
+extension View {
+    /// A row of the sidebar: the accent colour behind it when selected, the page colour otherwise.
+    fileprivate func sidebarRow(isSelected: Bool) -> some View {
+        scaledPadding(.vertical, 8)
+            .scaledPadding(.horizontal, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                isSelected ? ThemeStyle.accentFill : ThemeStyle.pageBackground, in: RoundedRectangle(cornerRadius: 8)
+            )
+            .contentShape(Rectangle())
     }
 }

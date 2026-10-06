@@ -12,19 +12,18 @@ extension StudyQueue.Ready {
 
 /// Shown when no deck is open: what is ready to study, the streak, the decks with cards ready and the exams coming.
 struct TodayView: View {
-    @State private var model: TodayViewModel
-    private let changes: ChangeTracker
+    let model: TodayViewModel
     /// Starts a session of `scope`, or, given nil, lets the user choose what to study.
     private let onStudy: (StudyScope?) -> Void
     private let onSelectDeck: (UUID) -> Void
     private let onNewDeck: () -> Void
 
+    /// `model` is loaded by the main window, which also shows its count in the sidebar.
     init(
-        environment: AppEnvironment, changes: ChangeTracker, onStudy: @escaping (StudyScope?) -> Void,
-        onSelectDeck: @escaping (UUID) -> Void, onNewDeck: @escaping () -> Void
+        model: TodayViewModel, onStudy: @escaping (StudyScope?) -> Void, onSelectDeck: @escaping (UUID) -> Void,
+        onNewDeck: @escaping () -> Void
     ) {
-        _model = State(initialValue: TodayViewModel(environment: environment))
-        self.changes = changes
+        self.model = model
         self.onStudy = onStudy
         self.onSelectDeck = onSelectDeck
         self.onNewDeck = onNewDeck
@@ -50,8 +49,7 @@ struct TodayView: View {
         }
         .background(.pageBackground)
         .navigationTitle("Today")
-        .task(id: changes.revision) { await model.load() }
-        .errorAlert($model.errorMessage)
+        .errorAlert(Bindable(model).errorMessage)
     }
 
     private var readySection: some View {

@@ -43,6 +43,7 @@ public struct RootView: View {
     @Environment(\.textScale) private var textScale
     @State private var hasStarted = false
     @State private var library: DeckLibraryViewModel
+    @State private var today: TodayViewModel
     @State private var selection: UUID?
     /// What the session in progress studies; nil when the user is choosing.
     @State private var studyScope: StudyScope?
@@ -63,6 +64,7 @@ public struct RootView: View {
         _backup = State(initialValue: BackupViewModel(environment: environment, changes: changes))
         _library = State(
             initialValue: DeckLibraryViewModel(decks: environment.decks, changes: changes, clock: environment.clock))
+        _today = State(initialValue: TodayViewModel(environment: environment))
     }
 
     public var body: some View {
@@ -70,7 +72,10 @@ public struct RootView: View {
             DeckLibraryView(
                 model: library,
                 selection: $selection,
+                isShowingToday: selection == nil && modes.mode != .session,
+                cardsReady: today.ready.total,
                 now: environment.clock.now,
+                onShowToday: showToday,
                 onNewDeck: { sheet = .newDeck },
                 onEditDeck: { sheet = .editDeck($0) },
                 onShowDeleted: { sheet = .recentlyDeleted },
@@ -97,13 +102,13 @@ public struct RootView: View {
             } else {
                 NavigationStack {
                     TodayView(
-                        environment: environment, changes: changes, onStudy: study, onSelectDeck: { selection = $0 },
-                        onNewDeck: { sheet = .newDeck })
+                        model: today, onStudy: study, onSelectDeck: { selection = $0 }, onNewDeck: { sheet = .newDeck })
                 }
             }
         }
         .task(id: changes.revision) {
             await library.load()
+            await today.load()
             openStartScreen()
             if let selection, !library.rows.contains(where: { $0.id == selection }) { self.selection = nil }
         }
@@ -149,6 +154,12 @@ public struct RootView: View {
         case .newDeck: sheet = .newDeck
         case .welcome: sheet = .welcome
         }
+    }
+
+    /// Shows the Today screen, leaving any session.
+    private func showToday() {
+        selection = nil
+        if modes.mode == .session { modes.select(.off) }
     }
 
     /// Opens a session of `scope`, or, given nil, one where the user chooses what to study.
