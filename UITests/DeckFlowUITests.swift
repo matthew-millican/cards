@@ -61,19 +61,24 @@ final class DeckFlowUITests: XCTestCase {
     @MainActor
     /// Types into a field of the open sheet, scrolling the sheet first if the field is hidden behind its button bar.
     private func type(_ text: String, intoField identifier: String, in app: XCUIApplication) {
-        let sheet = app.sheets.firstMatch
         let field = app.descendants(matching: .any)[identifier].firstMatch
+        scrollIntoView(field, in: app)
+        field.click()
+        field.typeText(text)
+    }
+
+    /// Scrolls the open sheet until `element` is clear of its button bar, so a click reaches it.
+    private func scrollIntoView(_ element: XCUIElement, in app: XCUIApplication) {
+        let sheet = app.sheets.firstMatch
         let buttonBarHeight = 100.0
         var delta = -150.0
         var scrolls = 0
-        while field.frame.maxY > sheet.frame.maxY - buttonBarHeight && scrolls < 10 {
-            let before = field.frame.minY
+        while element.frame.maxY > sheet.frame.maxY - buttonBarHeight && scrolls < 10 {
+            let before = element.frame.minY
             sheet.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: delta)
-            if field.frame.minY > before { delta = -delta }
+            if element.frame.minY > before { delta = -delta }
             scrolls += 1
         }
-        field.click()
-        field.typeText(text)
     }
 
     private func snap(_ app: XCUIApplication, _ name: String) {
@@ -279,7 +284,9 @@ final class DeckFlowUITests: XCTestCase {
         let sheet = app.sheets.firstMatch
         XCTAssertGreaterThan(brightness(of: sheet), 0.6, "A picked Light theme is light")
 
-        app.buttons["Match this device"].firstMatch.click()
+        let matchDevice = app.buttons["Match this device"].firstMatch
+        scrollIntoView(matchDevice, in: app)
+        matchDevice.click()
         sleep(1)
         XCTAssertLessThan(brightness(of: sheet), 0.4, "Match this device follows the Mac's dark mode")
     }

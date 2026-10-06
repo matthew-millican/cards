@@ -9,7 +9,9 @@ struct NeedsAttentionSection: View {
 
     var body: some View {
         ScaledSection {
-            ForEach(items) { health in
+            // Identified apart from the same cards in the deck's Cards section: rows sharing an id in one list are
+            // drawn with each other's content.
+            ForEach(items, id: \.attentionRowID) { health in
                 Button {
                     onSelect(health)
                 } label: {
@@ -24,6 +26,10 @@ struct NeedsAttentionSection: View {
             Text("Cards that keep being answered badly. Open one to see why and what to do.")
         }
     }
+}
+
+extension CardHealth {
+    fileprivate var attentionRowID: String { "attention-\(id)" }
 }
 
 /// Shown once the exam date has passed and the deck is still active.

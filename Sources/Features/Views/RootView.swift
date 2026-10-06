@@ -123,11 +123,16 @@ public struct RootView: View {
     /// library has loaded.
     private func openStartScreen() {
         guard !hasStarted else { return }
-        hasStarted = true
         let isFirstRun = showsWelcome && library.rows.isEmpty && dismissals.dismissedAt(Dismissals.welcomeKey) == nil
-        guard let screen = start ?? (isFirstRun ? .welcome : nil) else { return }
+        let screen = start ?? (isFirstRun ? .welcome : nil)
+        if case .deck(let title) = screen {
+            // Demo data may still be loading, so try again when the library next changes.
+            guard let row = library.rows.first(where: { $0.deck.title == title }) else { return }
+            selection = row.id
+        }
+        hasStarted = true
         switch screen {
-        case .deck(let title): selection = library.rows.first { $0.deck.title == title }?.id
+        case .deck, nil: break
         case .settings: sheet = .settings
         case .needsAttention: sheet = .needsAttention
         case .newDeck: sheet = .newDeck
@@ -167,5 +172,7 @@ public struct RootView: View {
         .accessibilityLabel("Study mode")
         .accessibilityIdentifier("modePicker")
         .scaledPadding(12)
+        // Opaque, so the decks scrolling underneath do not show through.
+        .background(.pageBackground)
     }
 }

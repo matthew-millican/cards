@@ -45,7 +45,6 @@ struct DeckLibraryView: View {
         .background(.pageBackground)
         .overlay { emptyState }
         .safeAreaInset(edge: .top, spacing: 0) { filterBar }
-        .searchable(text: $model.searchText, placement: .sidebar, prompt: "Search decks")
         .navigationTitle("Decks")
         .background {
             // The Settings shortcut lives here, since the menu's own button only works while the menu is open.
@@ -108,6 +107,7 @@ struct DeckLibraryView: View {
 
     private var filterBar: some View {
         ScaledVStack(spacing: 8) {
+            SearchField(prompt: "Search decks", text: $model.searchText)
             SegmentedChoice(selection: $model.statusFilter, options: DeckStatus.allCases, title: \.title)
                 .accessibilityLabel("Status")
             if !model.availableTags.isEmpty { tagFilter }

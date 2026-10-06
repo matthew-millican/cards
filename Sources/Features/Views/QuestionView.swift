@@ -67,7 +67,7 @@ struct OptionList: View {
             // Once answered the options stay readable, so they are not disabled, which would dim their text.
             if answer == nil { onChoose(option) }
         } label: {
-            ScaledHStack(alignment: .top, spacing: 12) {
+            ScaledHStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text("\(number)").scaledFont(.callout).monospacedDigit().foregroundStyle(.secondaryText)
                 RichText(option.text)
                 if let verdict = verdict(for: option) {
