@@ -105,8 +105,9 @@ final class DeckFlowUITests: XCTestCase {
         createDeck(app, title: "Capitals")
         addMultipleChoiceCard(app, question: "Capital of France?", correct: "Paris", wrong: "Lyon")
 
-        // Start a session in Session mode
-        app.buttons["Session"].click()
+        // Start a session from Today, choosing what to study
+        app.buttons["todayRow"].click()
+        app.buttons["chooseStudyButton"].click()
         app.buttons["startSessionButton"].click()
         let dontKnow = app.buttons["dontKnowButton"]
         XCTAssertTrue(dontKnow.waitForExistence(timeout: 5))
@@ -165,6 +166,20 @@ final class DeckFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testAmbientSwitchSaysWhenTheNextCardComes() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITests"]
+        app.launch()
+        let ambientSwitch = app.descendants(matching: .any)["ambientSwitch"].firstMatch
+        XCTAssertTrue(ambientSwitch.waitForExistence(timeout: 5))
+        ambientSwitch.click()
+        let nextCard = app.staticTexts.containing(NSPredicate(format: "value BEGINSWITH 'Next card'")).firstMatch
+        XCTAssertTrue(nextCard.waitForExistence(timeout: 5))
+        ambientSwitch.click()
+        XCTAssertFalse(nextCard.waitForExistence(timeout: 2))
+    }
+
+    @MainActor
     func testWrittenAnswerIsGradedAndOverridden() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-UITests"]
@@ -185,7 +200,8 @@ final class DeckFlowUITests: XCTestCase {
         XCTAssertFalse(app.buttons["saveButton"].waitForExistence(timeout: 3))
 
         // Study it
-        app.buttons["Session"].click()
+        app.buttons["todayRow"].click()
+        app.buttons["chooseStudyButton"].click()
         app.buttons["startSessionButton"].click()
         let answer = app.textViews["editor-Your answer"]
         XCTAssertTrue(answer.waitForExistence(timeout: 5))

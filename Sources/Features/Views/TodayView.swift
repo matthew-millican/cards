@@ -68,6 +68,7 @@ struct TodayView: View {
                         .disabled(model.ready.total == 0)
                         .accessibilityIdentifier("studyAllButton")
                     Button("Choose What to Study…") { onStudy(nil) }
+                        .accessibilityIdentifier("chooseStudyButton")
                 }
             }
             .scaledPadding(.vertical, 8)

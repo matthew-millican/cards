@@ -89,13 +89,15 @@ public struct RootView: View {
                 onImport: { backup.isImporting = true },
                 onShowSettings: { sheet = .settings }
             )
-            .safeAreaInset(edge: .bottom, spacing: 0) { modeBar }
+            #if os(macOS)
+                .safeAreaInset(edge: .bottom, spacing: 0) { AmbientBar(modes: modes, ambient: ambient) }
+            #endif
             .navigationSplitViewColumnWidth(min: 260 * textScale, ideal: 300 * textScale, max: 420 * textScale)
         } detail: {
             if modes.mode == .session {
                 NavigationStack {
                     StudyView(environment: environment, scope: session.scope, isPractice: session.isPractice) {
-                        modes.select(.off)
+                        modes.endSession()
                     }
                 }
                 .id(session)
@@ -134,11 +136,7 @@ public struct RootView: View {
             Text(backup.notice ?? "")
         }
         .onChange(of: selection) { _, newSelection in
-            if newSelection != nil, modes.mode == .session { modes.select(.off) }
-        }
-        .onChange(of: modes.mode) { _, mode in
-            // The mode bar's Session lets the user choose, so a scope only lasts for the session it started.
-            if mode != .session { session = SessionRequest() }
+            if newSelection != nil { modes.endSession() }
         }
         .sheet(item: $sheet, onDismiss: { changes.didChange() }, content: { sheetContent($0).themedSheet() })
     }
@@ -167,7 +165,7 @@ public struct RootView: View {
     /// Shows the Today screen, leaving any session.
     private func showToday() {
         selection = nil
-        if modes.mode == .session { modes.select(.off) }
+        modes.endSession()
     }
 
     /// Opens a session of `scope`, or, given nil, one where the user chooses what to study.
@@ -177,7 +175,7 @@ public struct RootView: View {
 
     private func startSession(_ request: SessionRequest) {
         session = request
-        modes.select(.session)
+        modes.startSession()
     }
 
     private func finishWelcome(thenCreateDeck: Bool) {
@@ -202,17 +200,5 @@ public struct RootView: View {
             WelcomeView(
                 onCreateDeck: { finishWelcome(thenCreateDeck: true) }, onSkip: { finishWelcome(thenCreateDeck: false) })
         }
-    }
-
-    private var modeBar: some View {
-        SegmentedChoice(
-            selection: Binding(get: { modes.mode }, set: { modes.select($0) }), options: ModeController.available,
-            title: { $0.rawValue.capitalized }
-        )
-        .accessibilityLabel("Study mode")
-        .accessibilityIdentifier("modePicker")
-        .scaledPadding(12)
-        // Opaque, so the decks scrolling underneath do not show through.
-        .background(.pageBackground)
     }
 }

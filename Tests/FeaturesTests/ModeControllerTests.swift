@@ -18,32 +18,54 @@ struct ModeControllerTests {
         #expect(makeController().mode == .off)
     }
 
-    @Test("switching between off and session works and is remembered on the next launch")
+    @Test("ambient is remembered on the next launch; a session never is")
     func persists() {
         let defaults = Harness.freshDefaults()
         let controller = makeController(defaults)
-        controller.select(.session)
-        #expect(controller.mode == .session)
-        #expect(makeController(defaults).mode == .session)
-        controller.select(.off)
+        controller.setAmbient(true)
+        #expect(makeController(defaults).mode == .ambient)
+        controller.startSession()
+        #expect(makeController(defaults).mode == .ambient)
+        controller.endSession()
+        controller.setAmbient(false)
         #expect(makeController(defaults).mode == .off)
     }
 
-    @Test("ambient mode starts the card schedule, and leaving it stops it")
-    func ambientRunsTheSchedule() async {
+    @Test("a session pauses ambient cards, and ending it brings them back")
+    func sessionPausesAmbient() async {
         let ambient = harness.ambient()
         let modes = harness.modes(ambient: ambient)
-        modes.select(.ambient)
+        modes.setAmbient(true)
+        while ambient.nextCardAt == nil { await Task.yield() }
+
+        modes.startSession()
+        #expect(modes.mode == .session)
+        #expect(modes.isAmbientOn)
+        #expect(ambient.nextCardAt == nil)
+
+        modes.endSession()
         #expect(modes.mode == .ambient)
         while ambient.nextCardAt == nil { await Task.yield() }
-        modes.select(.session)
-        #expect(ambient.nextCardAt == nil)
     }
 
-    @Test("a saved mode that is unknown falls back to off")
+    @Test("turning ambient off during a session takes effect when it ends")
+    func ambientOffDuringSession() {
+        let modes = makeController()
+        modes.setAmbient(true)
+        modes.startSession()
+        modes.setAmbient(false)
+        #expect(!modes.isAmbientOn)
+        #expect(modes.mode == .session)
+        modes.endSession()
+        #expect(modes.mode == .off)
+    }
+
+    @Test("a saved mode that is unknown, or a saved session, falls back to off")
     func badSavedValue() {
         let defaults = Harness.freshDefaults()
         defaults.set("nonsense", forKey: "appMode")
+        #expect(makeController(defaults).mode == .off)
+        defaults.set("session", forKey: "appMode")
         #expect(makeController(defaults).mode == .off)
     }
 }
