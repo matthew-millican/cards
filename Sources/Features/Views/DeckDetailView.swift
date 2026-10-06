@@ -62,7 +62,9 @@ public struct DeckDetailView: View {
 
     private func content(for deck: Deck) -> some View {
         List {
-            headerSection(deck)
+            DeckHeaderSection(
+                deck: deck, now: environment.clock.now, ready: model.ready,
+                canPractise: model.cards.contains { !$0.suspended }, onStudy: onStudy, onPractise: onPractise)
             if model.examHasPassed {
                 ExamPassedSection(
                     onComplete: { Task { await model.setStatus(.completed) } }, onSetDate: { sheet = .editDeck })
@@ -123,35 +125,6 @@ public struct DeckDetailView: View {
     }
 
     // MARK: Sections
-
-    private func headerSection(_ deck: Deck) -> some View {
-        ScaledSection {
-            ScaledVStack(alignment: .leading, spacing: 8) {
-                FittingStack(spacing: 12) {
-                    StatusBadge(status: deck.status)
-                    if let days = deck.daysUntilExam(now: environment.clock.now) { ExamBadge(days: days) }
-                }
-                if !deck.tags.isEmpty { TagList(tags: deck.tags) }
-                if let ready = model.ready {
-                    FittingStack(spacing: 12) {
-                        Button("Study This Deck", action: onStudy)
-                            .buttonStyle(.prominent)
-                            .disabled(ready.total == 0)
-                            .accessibilityIdentifier("studyDeckButton")
-                        Text(ready.summary).foregroundStyle(.secondaryText)
-                        Button("Practise All Cards", action: onPractise)
-                            .disabled(!model.cards.contains { !$0.suspended })
-                            .help("Go through every card, due or not. Practice changes no schedule.")
-                            .accessibilityIdentifier("practiseButton")
-                    }
-                }
-                if let completedAt = deck.completedAt, deck.status == .completed {
-                    Text("Completed \(completedAt.formatted(date: .abbreviated, time: .omitted))")
-                        .scaledFont(.caption).foregroundStyle(.secondaryText)
-                }
-            }
-        }
-    }
 
     private func outcomesSection(_ deck: Deck) -> some View {
         ScaledSection {

@@ -2,6 +2,63 @@ import Domain
 import Scheduling
 import SwiftUI
 
+/// The top of a deck's page: its status, exam countdown and tags, and the ways to study it.
+struct DeckHeaderSection: View {
+    let deck: Deck
+    let now: Date
+    /// What a session would start with. Nil when the deck is not studied, as only active decks are.
+    let ready: StudyQueue.Ready?
+    let canPractise: Bool
+    let onStudy: () -> Void
+    let onPractise: () -> Void
+
+    var body: some View {
+        ScaledSection {
+            ScaledVStack(alignment: .leading, spacing: 8) {
+                FittingStack(spacing: 12) {
+                    StatusBadge(status: deck.status)
+                    if let days = deck.daysUntilExam(now: now) { ExamBadge(days: days) }
+                }
+                if !deck.tags.isEmpty { TagList(tags: deck.tags) }
+                if let ready {
+                    // Practise sits at the far end of the row; when the row does not fit, all three stack.
+                    ViewThatFits(in: .horizontal) {
+                        ScaledHStack(spacing: 12) {
+                            studyActions(ready)
+                            Spacer(minLength: 0)
+                            practiseButton
+                        }
+                        ScaledVStack(alignment: .leading, spacing: 12) {
+                            studyActions(ready)
+                            practiseButton
+                        }
+                    }
+                }
+                if let completedAt = deck.completedAt, deck.status == .completed {
+                    Text("Completed \(completedAt.formatted(date: .abbreviated, time: .omitted))")
+                        .scaledFont(.caption).foregroundStyle(.secondaryText)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func studyActions(_ ready: StudyQueue.Ready) -> some View {
+        Button("Study This Deck", action: onStudy)
+            .buttonStyle(.prominent)
+            .disabled(ready.total == 0)
+            .accessibilityIdentifier("studyDeckButton")
+        Text(ready.summary).foregroundStyle(.secondaryText)
+    }
+
+    private var practiseButton: some View {
+        Button("Practise All Cards", action: onPractise)
+            .disabled(!canPractise)
+            .help("Go through every card, due or not. Practice changes no schedule.")
+            .accessibilityIdentifier("practiseButton")
+    }
+}
+
 /// The deck's problem cards, each opening its evidence.
 struct NeedsAttentionSection: View {
     let items: [CardHealth]
