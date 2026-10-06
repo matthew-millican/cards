@@ -11,7 +11,7 @@ struct DeckDetailViewModelTests {
         DeckDetailViewModel(
             deckID: deck.id, decks: harness.store, cards: harness.store, reviews: harness.store,
             changes: harness.changes, clock: harness.clock,
-            dismissals: Dismissals(defaults: Harness.freshDefaults()))
+            dismissals: Dismissals(defaults: Harness.freshDefaults()), settings: harness.studySettings)
     }
 
     @Test("loads the deck and its cards")
@@ -25,6 +25,23 @@ struct DeckDetailViewModelTests {
         #expect(detail.deck?.title == "D")
         #expect(detail.cards.count == 1)
         #expect(!detail.isMissing)
+    }
+
+    @Test("an active deck says what a session would study; a completed one is not studied")
+    func ready() async throws {
+        let harness = Harness()
+        let deck = harness.deck("D")
+        try await harness.store.save(deck)
+        try await harness.store.save(harness.mcCard(deckID: deck.id))
+        try await harness.store.save(harness.mcCard(deckID: deck.id))
+        let detail = model(harness, deck: deck)
+        await detail.load()
+        #expect(detail.ready?.new == 2)
+        #expect(detail.ready?.due == 0)
+
+        try await harness.store.save(deck.withStatus(.completed, at: harness.clock.now))
+        await detail.load()
+        #expect(detail.ready == nil)
     }
 
     @Test("a missing or deleted deck is reported as missing")

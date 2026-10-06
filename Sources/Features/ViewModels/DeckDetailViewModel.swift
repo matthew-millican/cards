@@ -19,6 +19,8 @@ public final class DeckDetailViewModel: ViewModel {
     public private(set) var needsAttention: [CardHealth] = []
     /// Study history and the reviews coming up.
     public private(set) var activity: DeckActivity?
+    /// What a session of this deck would start with. Nil unless the deck is active, as only active decks are studied.
+    public private(set) var ready: StudyQueue.Ready?
     /// True while the deck looks learnt, the user has not said "Not yet" since their last review, and it is active.
     public private(set) var isSuggestingCompletion = false
     public var errorMessage: String?
@@ -81,6 +83,11 @@ public final class DeckDetailViewModel: ViewModel {
         examOutlook = ExamOutlook.evaluate(deck: deck, cards: cards, states: states, now: clock.now)
         examHasPassed = deck.status == .active && (deck.daysUntilExam(now: clock.now) ?? 0) < 0
         activity = DeckActivity.evaluate(cards: cards, states: states, events: events, now: clock.now)
+        let newCardLimit = StudyQueue.newCardLimit(
+            settings.newCardLimit, decks: [deck], cards: cards, states: states, at: clock.now)
+        ready =
+            deck.status == .active
+            ? StudyQueue.ready(cards: cards, states: states, at: clock.now, newCardLimit: newCardLimit) : nil
         let dismissedAt = dismissals.dismissedAt(Dismissals.learntKey(deckID))
         let reviewedSince = dismissedAt.map { dismissed in events.contains { $0.reviewedAt > dismissed } } ?? true
         isSuggestingCompletion = deck.status == .active && progress?.isLearnt == true && reviewedSince

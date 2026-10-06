@@ -29,10 +29,12 @@ public struct DeckDetailView: View {
 
     private let environment: AppEnvironment
     private let changes: ChangeTracker
+    private let onStudy: () -> Void
 
-    public init(deckID: UUID, environment: AppEnvironment, changes: ChangeTracker) {
+    public init(deckID: UUID, environment: AppEnvironment, changes: ChangeTracker, onStudy: @escaping () -> Void) {
         self.environment = environment
         self.changes = changes
+        self.onStudy = onStudy
         _model = State(
             initialValue: DeckDetailViewModel(
                 deckID: deckID, decks: environment.decks, cards: environment.cards, reviews: environment.reviews,
@@ -125,6 +127,15 @@ public struct DeckDetailView: View {
                     if let days = deck.daysUntilExam(now: environment.clock.now) { ExamBadge(days: days) }
                 }
                 if !deck.tags.isEmpty { TagList(tags: deck.tags) }
+                if let ready = model.ready {
+                    FittingStack(spacing: 12) {
+                        Button("Study This Deck", action: onStudy)
+                            .buttonStyle(.prominent)
+                            .disabled(ready.total == 0)
+                            .accessibilityIdentifier("studyDeckButton")
+                        Text(ready.summary).foregroundStyle(.secondaryText)
+                    }
+                }
                 if let completedAt = deck.completedAt, deck.status == .completed {
                     Text("Completed \(completedAt.formatted(date: .abbreviated, time: .omitted))")
                         .scaledFont(.caption).foregroundStyle(.secondaryText)

@@ -117,4 +117,21 @@ struct StudyQueueTests {
         let later = card("later")
         #expect(build([later], [later.id: state(reviewedDaysAgo: 1, dueInDays: 5)]).isEmpty)
     }
+
+    @Test("ready counts due cards and new cards up to the limit, and leaves out suspended and later cards")
+    func ready() {
+        let due = card("due")
+        let later = card("later")
+        let new = (1...3).map { card("new \($0)") }
+        let suspended = card("suspended", suspended: true)
+        let states = [
+            due.id: state(reviewedDaysAgo: 5, dueInDays: -1),
+            later.id: state(reviewedDaysAgo: 1, dueInDays: 4),
+        ]
+        let ready = StudyQueue.ready(
+            cards: [due, later, suspended] + new, states: states, at: now, newCardLimit: 2, calendar: utc)
+        #expect(ready == StudyQueue.Ready(due: 1, new: 2))
+        #expect(ready.total == 3)
+        #expect(build([due, later, suspended] + new, states, newLimit: 2).count == ready.total)
+    }
 }

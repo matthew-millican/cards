@@ -44,6 +44,8 @@ public struct RootView: View {
     @State private var hasStarted = false
     @State private var library: DeckLibraryViewModel
     @State private var selection: UUID?
+    /// What the session in progress studies; nil when the user is choosing.
+    @State private var studyScope: StudyScope?
     @State private var sheet: Sheet?
     @State private var backup: BackupViewModel
 
@@ -82,17 +84,22 @@ public struct RootView: View {
         } detail: {
             if modes.mode == .session {
                 NavigationStack {
-                    StudyView(environment: environment) { modes.select(.off) }
+                    StudyView(environment: environment, scope: studyScope) { modes.select(.off) }
                 }
+                .id(studyScope)
             } else if let selection {
                 NavigationStack {
-                    DeckDetailView(deckID: selection, environment: environment, changes: changes)
+                    DeckDetailView(deckID: selection, environment: environment, changes: changes) {
+                        study(.deck(selection))
+                    }
                 }
                 .id(selection)
             } else {
-                EmptyState(
-                    "Select a deck", systemImage: "rectangle.stack",
-                    description: "Choose a deck from the list, or create a new one.")
+                NavigationStack {
+                    TodayView(
+                        environment: environment, changes: changes, onStudy: study, onSelectDeck: { selection = $0 },
+                        onNewDeck: { sheet = .newDeck })
+                }
             }
         }
         .task(id: changes.revision) {
@@ -116,6 +123,10 @@ public struct RootView: View {
         .onChange(of: selection) { _, newSelection in
             if newSelection != nil, modes.mode == .session { modes.select(.off) }
         }
+        .onChange(of: modes.mode) { _, mode in
+            // The mode bar's Session lets the user choose, so a scope only lasts for the session it started.
+            if mode != .session { studyScope = nil }
+        }
         .sheet(item: $sheet, onDismiss: { changes.didChange() }, content: { sheetContent($0).themedSheet() })
     }
 
@@ -138,6 +149,12 @@ public struct RootView: View {
         case .newDeck: sheet = .newDeck
         case .welcome: sheet = .welcome
         }
+    }
+
+    /// Opens a session of `scope`, or, given nil, one where the user chooses what to study.
+    private func study(_ scope: StudyScope?) {
+        studyScope = scope
+        modes.select(.session)
     }
 
     private func finishWelcome(thenCreateDeck: Bool) {

@@ -139,9 +139,8 @@ public final class StudySessionViewModel: ErrorReporting {
             cardIDsInScope = Set(studyable.map(\.id))
             queue = StudyQueue.build(
                 cards: studyable, states: states, at: clock.now, limit: sessionSize,
-                newCardLimit: max(
-                    newCardLimit,
-                    ExamPlan.newCardsNeeded(decks: scopedDecks, cards: studyable, states: states, now: clock.now)),
+                newCardLimit: StudyQueue.newCardLimit(
+                    newCardLimit, decks: scopedDecks, cards: studyable, states: states, at: clock.now),
                 fsrs: fsrs)
             results = Results()
             retried = []

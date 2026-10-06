@@ -3,6 +3,18 @@ public import Foundation
 
 /// Chooses which cards to show in a study session.
 public enum StudyQueue {
+    /// What a session would start with: cards due now, and never-studied cards up to the new-card limit.
+    public struct Ready: Equatable, Sendable {
+        public let due: Int
+        public let new: Int
+        public var total: Int { due + new }
+
+        public init(due: Int, new: Int) {
+            self.due = due
+            self.new = new
+        }
+    }
+
     /// Due cards first, the ones most likely to be forgotten leading, then never-studied cards up to
     /// `newCardLimit`, oldest first. Suspended cards are never included. At most `limit` cards are returned.
     /// A card is due from the start of the day it falls due, so studying a little earlier than yesterday does
@@ -11,11 +23,10 @@ public enum StudyQueue {
         cards: [Card], states: [UUID: MemoryState], at date: Date, limit: Int, newCardLimit: Int,
         fsrs: FSRS = FSRS(), calendar: Calendar = .current
     ) -> [Card] {
-        let today = calendar.startOfDay(for: date)
         let studyable = cards.filter { !$0.suspended }
 
         let due = studyable.compactMap { card in states[card.id].map { (card: card, state: $0) } }
-            .filter { calendar.startOfDay(for: $0.state.dueAt) <= today }
+            .filter { isDue($0.state, at: date, calendar: calendar) }
             .sorted { first, second in
                 let firstRecall = fsrs.retrievability(of: first.state, at: date)
                 let secondRecall = fsrs.retrievability(of: second.state, at: date)
@@ -26,5 +37,28 @@ public enum StudyQueue {
         let new = studyable.filter { states[$0.id] == nil }.sorted { $0.createdAt < $1.createdAt }
 
         return Array((due + new.prefix(newCardLimit)).prefix(limit))
+    }
+
+    /// How many cards `build` would choose, before the session's size limit.
+    public static func ready(
+        cards: [Card], states: [UUID: MemoryState], at date: Date, newCardLimit: Int, calendar: Calendar = .current
+    ) -> Ready {
+        let studyable = cards.filter { !$0.suspended }
+        let due = studyable.count { card in states[card.id].map { isDue($0, at: date, calendar: calendar) } ?? false }
+        let new = studyable.count { states[$0.id] == nil }
+        return Ready(due: due, new: min(new, newCardLimit))
+    }
+
+    /// The most new cards a session should start: the user's limit, or more when decks with an exam need them to
+    /// stay on pace.
+    public static func newCardLimit(
+        _ limit: Int, decks: [Deck], cards: [Card], states: [UUID: MemoryState], at date: Date,
+        calendar: Calendar = .current
+    ) -> Int {
+        max(limit, ExamPlan.newCardsNeeded(decks: decks, cards: cards, states: states, now: date, calendar: calendar))
+    }
+
+    private static func isDue(_ state: MemoryState, at date: Date, calendar: Calendar) -> Bool {
+        calendar.startOfDay(for: state.dueAt) <= calendar.startOfDay(for: date)
     }
 }

@@ -1,9 +1,11 @@
-import Domain
+public import Domain
 public import SwiftUI
 
 /// Session mode: choose what to study, answer one card at a time, then see the results.
 public struct StudyView: View {
     @State private var model: StudySessionViewModel
+    /// True when the scope was chosen before the session opened, so it starts without asking.
+    private let startsAtOnce: Bool
     private let onDone: () -> Void
 
     @ViewBuilder
@@ -30,8 +32,12 @@ public struct StudyView: View {
         }
     }
 
-    public init(environment: AppEnvironment, onDone: @escaping () -> Void) {
-        _model = State(initialValue: StudySessionViewModel(environment: environment))
+    /// Pass a `scope` to start studying it at once, or nil to let the user choose.
+    public init(environment: AppEnvironment, scope: StudyScope?, onDone: @escaping () -> Void) {
+        let model = StudySessionViewModel(environment: environment)
+        if let scope { model.scope = scope }
+        _model = State(initialValue: model)
+        startsAtOnce = scope != nil
         self.onDone = onDone
     }
 
@@ -39,6 +45,7 @@ public struct StudyView: View {
         phaseView
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .navigationTitle("Study")
+            .task { if startsAtOnce { await model.start() } }
             .errorAlert($model.errorMessage)
     }
 }

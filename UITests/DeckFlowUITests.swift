@@ -196,6 +196,28 @@ final class DeckFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testStudyThisDeckStartsAtOnce() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITests"]
+        app.launch()
+        createDeck(app, title: "Rivers")
+        addMultipleChoiceCard(app, question: "Longest river in France?", correct: "Loire", wrong: "Seine")
+
+        // The deck's own Study button skips choosing what to study
+        let study = app.buttons["studyDeckButton"]
+        XCTAssertTrue(study.waitForExistence(timeout: 5))
+        snap(app, "study-deck-1-button")
+        study.click()
+        XCTAssertTrue(app.buttons["answerOption-1"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["startSessionButton"].exists)
+
+        // Ending the session goes back to the deck
+        app.buttons["End Session"].click()
+        app.buttons["doneButton"].click()
+        XCTAssertTrue(study.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testWrittenAnswerIsGradedAndOverridden() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-UITests"]
