@@ -58,6 +58,7 @@ struct DeckLibraryView: View {
             ToolbarItem {
                 Button(action: onNewDeck) { Label("New Deck", systemImage: "plus") }
                     .keyboardShortcut("n", modifiers: .command)
+                    .help("New deck (⌘N)")
                     .accessibilityIdentifier("newDeckButton")
             }
             ToolbarItem {
@@ -71,6 +72,7 @@ struct DeckLibraryView: View {
                     Divider()
                     Button("Settings…", action: onShowSettings)
                 }
+                .help("Needs Attention, Recently Deleted, import and export, and Settings")
             }
         }
         .confirmationDialog(

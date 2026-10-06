@@ -146,8 +146,11 @@ public struct DeckDetailView: View {
                         coverageLabel(item)
                     }
                     if let recall = item.recall {
-                        ProgressView(value: recall).accessibilityLabel("Remembered").accessibilityValue(
-                            recall.formatted(.percent.precision(.fractionLength(0))))
+                        ScaledHStack(spacing: 10) {
+                            ProgressView(value: recall).accessibilityHidden(true)
+                            Text("\(recall.formatted(.percent.precision(.fractionLength(0)))) remembered")
+                                .scaledFont(.caption).monospacedDigit().foregroundStyle(.secondaryText)
+                        }
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -231,6 +234,7 @@ public struct DeckDetailView: View {
                 Label("Add Card", systemImage: "plus")
             }
             .keyboardShortcut("n", modifiers: [.command, .shift])
+            .help("Add a card to this deck (⇧⌘N)")
             .accessibilityIdentifier("addCardButton")
         }
         ToolbarItem {
@@ -241,6 +245,7 @@ public struct DeckDetailView: View {
                 Divider()
                 Button("Delete Deck…", role: .destructive) { confirmDeleteDeck = true }
             }
+            .help("Edit, complete, archive or delete this deck")
             .accessibilityIdentifier("deckActionsMenu")
         }
     }

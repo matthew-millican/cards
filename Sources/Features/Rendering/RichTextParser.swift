@@ -72,7 +72,8 @@ enum RichTextParser {
 
             if let close = findInlineClose(chars, openIndex: index) {
                 flush()
-                segments.append(.inlineMath(String(chars[(index + 1)..<close])))
+                let body = String(chars[(index + 1)..<close])
+                segments.append(plainArithmetic(body).map(RichSegment.text) ?? .inlineMath(body))
                 index = close + 1
             } else {
                 buffer.append("$")
@@ -81,6 +82,24 @@ enum RichTextParser {
         }
         flush()
         return segments
+    }
+
+    /// A formula that is only numbers and arithmetic, such as `15+4`, as ordinary text, so it is not set in the maths
+    /// font in the middle of a sentence. It is spaced as LaTeX would space it, with a true minus sign. Nil for any
+    /// other formula.
+    static func plainArithmetic(_ latex: String) -> String? {
+        let allowed = Set("0123456789+-=.,() ")
+        guard latex.contains(where: \.isNumber), latex.allSatisfy(allowed.contains) else { return nil }
+        var result = ""
+        for char in latex where char != " " {
+            switch char {
+            case "+", "=": result += " \(char) "
+            // A minus after a number or a bracket subtracts; anywhere else it makes a number negative.
+            case "-": result += result.last.map { $0.isNumber || $0 == ")" } == true ? " \u{2212} " : "\u{2212}"
+            default: result.append(char)
+            }
+        }
+        return result
     }
 
     /// Index of the first `$` of a closing `$$`, skipping escaped characters.

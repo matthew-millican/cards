@@ -18,6 +18,14 @@ struct RichTextParserTests {
         #expect(parse("$a$") == [.inlineMath("a")])
     }
 
+    @Test("a formula of only numbers and arithmetic becomes ordinary text, spaced, with a true minus sign")
+    func plainArithmetic() {
+        #expect(parse("What is $15+4$?") == [.text("What is "), .text("15 + 4"), .text("?")])
+        #expect(parse("$-3 - (2-1) = -4$") == [.text("\u{2212}3 \u{2212} (2 \u{2212} 1) = \u{2212}4")])
+        #expect(parse("$x+1$") == [.inlineMath("x+1")])
+        #expect(parse("$($") == [.inlineMath("(")], "needs a number to count as arithmetic")
+    }
+
     @Test("display maths is split out and trimmed")
     func display() {
         #expect(

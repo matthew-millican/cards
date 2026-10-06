@@ -61,11 +61,12 @@ public struct Theme: Identifiable, Equatable, Sendable {
         Definition(
             id: "rosewood", name: "Rosewood", isDark: true, swatches: ["#D786B9", "#DB8332", "#ECB86A", "#581F38"],
             background: .swatch(3), text: .swatch(2), accent: .swatch(0), highlight: .swatch(1)),
-        // This palette has no light colour, so its text is the slate blue mixed towards white.
+        // This palette has no light colour, so its text is the slate blue mixed towards white. The slate looked
+        // greyed out as a highlight, so the highlight is the red, lightened to stand apart from the accent.
         Definition(
             id: "harbour", name: "Harbour", isDark: true, swatches: ["#AA3134", "#4D5673", "#222D45", "#AA3134"],
             background: .swatch(2), text: .tinted(1, towards: .white, amount: 0.85), accent: .swatch(0),
-            highlight: .swatch(1)),
+            highlight: .tinted(0, towards: .white, amount: 0.45)),
         // A light theme: the aqua is mixed towards white for the background.
         Definition(
             id: "lagoon", name: "Lagoon", isDark: false, swatches: ["#5BB1B8", "#B5C871", "#367786", "#96E889"],
