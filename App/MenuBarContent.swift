@@ -11,9 +11,7 @@
 
         var body: some View {
             Toggle("Ambient Mode", isOn: Binding(get: { modes.isAmbientOn }, set: { modes.setAmbient($0) }))
-            if modes.mode == .ambient, let next = ambient.nextCardAt {
-                Text(ambient.isPaused ? "Paused" : "Next card \(next, format: .relative(presentation: .named))")
-            }
+            if modes.isAmbientOn { Text(modes.ambientStatus(now: Date())) }
             if modes.mode == .ambient {
                 if ambient.isPaused {
                     Button("Resume") { ambient.resume() }

@@ -14,7 +14,7 @@ struct NeedsAttentionTests {
     private func detail(_ deck: Deck) -> DeckDetailViewModel {
         DeckDetailViewModel(
             deckID: deck.id, decks: harness.store, cards: harness.store, reviews: harness.store,
-            changes: harness.changes, clock: harness.clock, dismissals: dismissals)
+            changes: harness.changes, clock: harness.clock, dismissals: dismissals, settings: harness.studySettings)
     }
 
     /// The deck's first problem card, as the deck screen lists it.

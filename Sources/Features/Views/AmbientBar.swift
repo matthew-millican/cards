@@ -7,14 +7,15 @@
         private static let refreshInterval: TimeInterval = 30
 
         let modes: ModeController
-        let ambient: AmbientViewModel
 
         var body: some View {
             ScaledHStack(spacing: 12) {
                 ScaledVStack(alignment: .leading, spacing: 2) {
                     Text("Ambient mode").scaledFont(.headline)
-                    TimelineView(.periodic(from: .now, by: Self.refreshInterval)) { _ in
-                        Text(status).scaledFont(.caption).foregroundStyle(.secondaryText)
+                    TimelineView(.periodic(from: .now, by: Self.refreshInterval)) { context in
+                        Text(modes.ambientStatus(now: context.date))
+                            .scaledFont(.callout)
+                            .foregroundStyle(.secondaryText)
                     }
                 }
                 Spacer(minLength: 0)
@@ -27,14 +28,6 @@
             .background(.pageBackground)
             .overlay(alignment: .top) { Rectangle().fill(.divider).frame(height: 1) }
             .help("Ambient mode shows a quick question now and then while you work.")
-        }
-
-        private var status: String {
-            if !modes.isAmbientOn { return "A quick card now and then while you work" }
-            if modes.mode == .session { return "Resumes after this session" }
-            if ambient.isPaused { return "Paused" }
-            guard let next = ambient.nextCardAt else { return "On" }
-            return "Next card \(next.formatted(.relative(presentation: .named)))"
         }
     }
 #endif

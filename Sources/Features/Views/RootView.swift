@@ -79,6 +79,7 @@ public struct RootView: View {
                 selection: $selection,
                 isShowingToday: selection == nil && modes.mode != .session,
                 cardsReady: today.ready.total,
+                readyByDeck: today.readyByDeck,
                 now: environment.clock.now,
                 onShowToday: showToday,
                 onNewDeck: { sheet = .newDeck },
@@ -90,7 +91,7 @@ public struct RootView: View {
                 onShowSettings: { sheet = .settings }
             )
             #if os(macOS)
-                .safeAreaInset(edge: .bottom, spacing: 0) { AmbientBar(modes: modes, ambient: ambient) }
+                .safeAreaInset(edge: .bottom, spacing: 0) { AmbientBar(modes: modes) }
             #endif
             .navigationSplitViewColumnWidth(min: 260 * textScale, ideal: 300 * textScale, max: 420 * textScale)
         } detail: {

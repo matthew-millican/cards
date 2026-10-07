@@ -17,11 +17,26 @@ struct AmbientScheduleTests {
         utc.date(from: DateComponents(year: 2026, month: 10, day: day, hour: hour, minute: minute)) ?? .distantPast
     }
 
+    private func nextCard(
+        now: Date, lastShown: Date? = nil, shownToday: Int = 0, config: AmbientConfig = AmbientConfig()
+    ) -> NextAmbientCard {
+        AmbientSchedule.nextCard(now: now, lastShown: lastShown, shownToday: shownToday, config: config, calendar: utc)
+    }
+
     private func next(
         now: Date, lastShown: Date? = nil, shownToday: Int = 0, config: AmbientConfig = AmbientConfig()
     ) -> Date {
-        AmbientSchedule.nextCardTime(
-            now: now, lastShown: lastShown, shownToday: shownToday, config: config, calendar: utc)
+        nextCard(now: now, lastShown: lastShown, shownToday: shownToday, config: config).time
+    }
+
+    @Test("the next card says what decided its time")
+    func reasons() {
+        #expect(nextCard(now: time(10, 5), lastShown: time(10, 0)).reason == .interval)
+        #expect(nextCard(now: time(22)).reason == .activeHours)
+        var paused = AmbientConfig()
+        paused.pausedUntil = time(12)
+        #expect(nextCard(now: time(10), config: paused).reason == .pause)
+        #expect(nextCard(now: time(10), shownToday: AmbientConfig.defaultDailyCap).reason == .dailyCap)
     }
 
     @Test("the next card comes one interval after the last, inside active hours")
@@ -52,9 +67,9 @@ struct AmbientScheduleTests {
         // 29 March 2026: at 01:00 the clocks went forward to 02:00.
         let night = try #require(london.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: 0, minute: 30)))
         let opening = try #require(london.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: 9)))
-        let result = AmbientSchedule.nextCardTime(
+        let result = AmbientSchedule.nextCard(
             now: night, lastShown: nil, shownToday: 0, config: AmbientConfig(), calendar: london)
-        #expect(result == opening)
+        #expect(result.time == opening)
     }
 
     @Test("a pause delays the next card until it ends")

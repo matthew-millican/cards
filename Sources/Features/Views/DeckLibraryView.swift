@@ -1,4 +1,5 @@
 import Domain
+import Scheduling
 import SwiftUI
 
 /// The sidebar: searchable, filterable list of decks.
@@ -9,6 +10,8 @@ struct DeckLibraryView: View {
     let isShowingToday: Bool
     /// How many cards are ready across every active deck.
     let cardsReady: Int
+    /// How many cards are ready in each active deck, by deck id.
+    let readyByDeck: [UUID: StudyQueue.Ready]
     let now: Date
     let onShowToday: () -> Void
     let onNewDeck: () -> Void
@@ -31,7 +34,9 @@ struct DeckLibraryView: View {
                 Button {
                     selection = row.id
                 } label: {
-                    DeckRow(row: row, now: now, isSelected: selection == row.id)
+                    DeckRow(
+                        row: row, cardsReady: readyByDeck[row.id]?.total ?? 0, now: now,
+                        isSelected: selection == row.id)
                 }
                 .buttonStyle(.plain)
                 .listRowSeparator(.hidden)
@@ -212,24 +217,31 @@ struct DeckStatusActions: View {
 
 private struct DeckRow: View {
     let row: DeckLibraryViewModel.Row
+    let cardsReady: Int
     let now: Date
     let isSelected: Bool
 
     /// Text on the selected row sits on the accent colour, so it takes the colour made for that.
     private var secondary: ThemeStyle { isSelected ? .onAccent : .secondaryText }
 
+    /// For example "24 cards · 13 ready".
+    private var counts: String {
+        let cards = row.cardCount == 1 ? "1 card" : "\(row.cardCount) cards"
+        return cardsReady > 0 ? "\(cards) · \(cardsReady) ready" : cards
+    }
+
     var body: some View {
         ScaledVStack(alignment: .leading, spacing: 4) {
             Text(row.deck.title).scaledFont(.headline).lineLimit(2)
                 .foregroundStyle(isSelected ? ThemeStyle.onAccent : ThemeStyle.primaryText)
             ScaledHStack(spacing: 8) {
-                Text(row.cardCount == 1 ? "1 card" : "\(row.cardCount) cards")
+                Text(counts)
                 if let days = row.deck.daysUntilExam(now: now) { ExamBadge(days: days, isOnAccent: isSelected) }
             }
-            .scaledFont(.caption)
+            .scaledFont(.callout)
             .foregroundStyle(secondary)
             if !row.deck.tags.isEmpty {
-                TagSummary(tags: row.deck.tags).scaledFont(.caption2).foregroundStyle(secondary)
+                TagSummary(tags: row.deck.tags).scaledFont(.caption).foregroundStyle(secondary)
             }
         }
         .sidebarRow(isSelected: isSelected)

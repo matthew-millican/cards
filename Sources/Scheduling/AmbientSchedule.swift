@@ -1,20 +1,43 @@
 public import Domain
 public import Foundation
 
+/// When ambient mode's next card comes, and what decided that.
+public struct NextAmbientCard: Equatable, Sendable {
+    public enum Reason: Equatable, Sendable {
+        /// One interval after the last card, or now.
+        case interval
+        case pause
+        /// Today's limit is reached, so the next card waits for tomorrow's active hours.
+        case dailyCap
+        /// The time falls outside the active hours, so the card waits for them to start.
+        case activeHours
+    }
+
+    public let time: Date
+    public let reason: Reason
+}
+
 /// Works out when ambient mode should show its next card.
 public enum AmbientSchedule {
     /// One interval after the last card, but not before `now`, the end of any pause, or the start of the active
     /// hours. Once the daily cap is reached, the next card waits for the next day's active hours.
-    public static func nextCardTime(
+    public static func nextCard(
         now: Date, lastShown: Date?, shownToday: Int, config: AmbientConfig, calendar: Calendar = .current
-    ) -> Date {
+    ) -> NextAmbientCard {
         var time = now
+        var reason = NextAmbientCard.Reason.interval
         if let lastShown { time = max(time, lastShown.addingTimeInterval(TimeInterval(config.intervalMinutes * 60))) }
-        if let pausedUntil = config.pausedUntil { time = max(time, pausedUntil) }
+        if let pausedUntil = config.pausedUntil, pausedUntil > time {
+            time = pausedUntil
+            reason = .pause
+        }
         if shownToday >= config.dailyCap, calendar.isDate(time, inSameDayAs: now) {
             time = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? time
+            reason = .dailyCap
         }
-        return withinActiveHours(time, config: config, calendar: calendar)
+        let allowed = withinActiveHours(time, config: config, calendar: calendar)
+        if allowed != time, reason != .dailyCap { reason = .activeHours }
+        return NextAmbientCard(time: allowed, reason: reason)
     }
 
     private static func withinActiveHours(_ time: Date, config: AmbientConfig, calendar: Calendar) -> Date {

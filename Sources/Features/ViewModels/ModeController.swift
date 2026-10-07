@@ -19,7 +19,7 @@ public final class ModeController {
     /// Whether ambient cards are wanted: running now, or waiting for the session in progress to end.
     public var isAmbientOn: Bool { (mode == .session ? modeBeforeSession : mode) == .ambient }
 
-    private let ambient: AmbientViewModel
+    let ambient: AmbientViewModel
     private let defaults: UserDefaults
     private let defaultsKey = "appMode"
     /// The mode to return to when the session in progress ends.

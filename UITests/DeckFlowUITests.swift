@@ -172,11 +172,13 @@ final class DeckFlowUITests: XCTestCase {
         app.launch()
         let ambientSwitch = app.descendants(matching: .any)["ambientSwitch"].firstMatch
         XCTAssertTrue(ambientSwitch.waitForExistence(timeout: 5))
+        // The status changes from describing ambient mode to saying when its next card comes, whatever the reason.
+        let offStatus = app.staticTexts.containing(NSPredicate(format: "value BEGINSWITH 'A quick card'")).firstMatch
+        XCTAssertTrue(offStatus.waitForExistence(timeout: 5))
         ambientSwitch.click()
-        let nextCard = app.staticTexts.containing(NSPredicate(format: "value BEGINSWITH 'Next card'")).firstMatch
-        XCTAssertTrue(nextCard.waitForExistence(timeout: 5))
+        XCTAssertFalse(offStatus.waitForExistence(timeout: 2))
         ambientSwitch.click()
-        XCTAssertFalse(nextCard.waitForExistence(timeout: 2))
+        XCTAssertTrue(offStatus.waitForExistence(timeout: 5))
     }
 
     @MainActor

@@ -173,11 +173,13 @@ struct SettingsView: View {
                 in: 5...120, step: 5)
             MenuPicker(
                 title: "From", selection: $ambient.config.activeFromHour,
-                options: (0..<ambient.config.activeUntilHour).map { PickerOption(value: $0, title: Self.hourName($0)) })
+                options: (0..<ambient.config.activeUntilHour).map {
+                    PickerOption(value: $0, title: AmbientConfig.hourName($0))
+                })
             MenuPicker(
                 title: "Until", selection: $ambient.config.activeUntilHour,
                 options: ((ambient.config.activeFromHour + 1)...24).map {
-                    PickerOption(value: $0, title: Self.hourName($0))
+                    PickerOption(value: $0, title: AmbientConfig.hourName($0))
                 })
             Stepper("At most \(ambient.config.dailyCap) cards a day", value: $ambient.config.dailyCap, in: 1...100)
             ScopePicker(scope: $ambient.config.scope, decks: ambient.availableDecks)
@@ -202,12 +204,6 @@ struct SettingsView: View {
                 to date. Cards you are about to forget come first.
                 """)
         }
-    }
-
-    /// "9 AM", "9 PM" and so on, in the user's own hour format.
-    private static func hourName(_ hour: Int) -> String {
-        let date = Calendar.current.date(bySettingHour: hour % 24, minute: 0, second: 0, of: Date()) ?? Date()
-        return date.formatted(date: .omitted, time: .shortened)
     }
 
     private var modelSection: some View {

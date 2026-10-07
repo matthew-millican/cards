@@ -13,6 +13,8 @@ public struct AmbientCardView: View {
 
     let model: AmbientViewModel
     let appearance: AppearanceModel
+    /// When the card on screen appeared or was answered, for the countdown until it goes away.
+    @State private var phaseStart = Date.now
 
     public init(model: AmbientViewModel, appearance: AppearanceModel) {
         self.model = model
@@ -28,8 +30,15 @@ public struct AmbientCardView: View {
                 header
                 RichText(question.prompt, size: 16)
                 OptionList(question: question, answer: nil) { option in Task { await model.choose(option) } }
-                DontKnowButton { Task { await model.dontKnow() } }
+                FittingStack {
+                    DontKnowButton { Task { await model.dontKnow() } }
+                    Button("Later") { model.later() }
+                        .help("Hide this card, and ask it again next time")
+                }
                 if let message = model.errorMessage { Text(message).foregroundStyle(.danger) }
+                // The panel never takes the keyboard by itself, so the keys work only after a click.
+                Text("Click the card, then press 1–\(question.options.count) to answer, or 0 for I don't know.")
+                    .scaledFont(.callout).foregroundStyle(.secondaryText)
             case .revealed(let question, let chosen, let outcome):
                 header
                 RichText(question.prompt, size: 16)
@@ -37,6 +46,7 @@ public struct AmbientCardView: View {
                 ResultLabel(outcome: outcome)
                 AnswerKey(question: question)
             }
+            if let timeout { countdown(timeout) }
         }
         .scaledPadding(16)
         .scaledFrame(minWidth: Self.width, maxWidth: Self.width)
@@ -57,13 +67,27 @@ public struct AmbientCardView: View {
         }
     }
 
-    private func dismissAfterTimeout() async {
-        let timeout: Duration
+    /// How long the card on screen stays before it goes away by itself. Nil when there is none.
+    private var timeout: Duration? {
         switch model.phase {
-        case .idle: return
-        case .asking: timeout = Self.unansweredTimeout
-        case .revealed(_, _, let outcome): timeout = outcome == .dontKnow ? Self.dontKnowAnswerTime : Self.answerTime
+        case .idle: nil
+        case .asking: Self.unansweredTimeout
+        case .revealed(_, _, let outcome): outcome == .dontKnow ? Self.dontKnowAnswerTime : Self.answerTime
         }
+    }
+
+    /// A thin line that empties as the card's time runs out.
+    private func countdown(_ timeout: Duration) -> some View {
+        TimelineView(.periodic(from: phaseStart, by: 1)) { context in
+            let elapsed = context.date.timeIntervalSince(phaseStart)
+            ProgressView(value: max(0, 1 - elapsed / Double(timeout.components.seconds)))
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func dismissAfterTimeout() async {
+        guard let timeout else { return }
+        phaseStart = .now
         try? await Task.sleep(for: timeout)
         if !Task.isCancelled { model.dismiss() }
     }

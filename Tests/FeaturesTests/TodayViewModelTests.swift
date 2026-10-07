@@ -24,6 +24,9 @@ struct TodayViewModelTests {
         await today.load()
         #expect(today.ready == StudyQueue.Ready(due: 0, new: 4))
         #expect(today.decksWithCards.map(\.deck.title) == ["Big", "Small"])
+        #expect(today.readyByDeck[big.id] == StudyQueue.Ready(due: 0, new: 3))
+        #expect(today.readyByDeck[empty.id]?.total == 0)
+        #expect(today.readyByDeck[completed.id] == nil)
         #expect(today.hasActiveDecks)
     }
 

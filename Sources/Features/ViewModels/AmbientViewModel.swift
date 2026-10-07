@@ -1,7 +1,7 @@
 public import Domain
 public import Foundation
 public import Observation
-import Scheduling
+public import Scheduling
 
 /// Ambient mode: every so often a multiple-choice card appears, and a quick answer updates its schedule.
 @MainActor
@@ -15,8 +15,9 @@ public final class AmbientViewModel: ViewModel {
     }
 
     public private(set) var phase = Phase.idle
-    /// When the next card is due to appear. Nil while ambient mode is off.
-    public private(set) var nextCardAt: Date?
+    /// When the next card is due to appear, and why then. Nil while ambient mode is off.
+    public private(set) var nextCard: NextAmbientCard?
+    public var nextCardAt: Date? { nextCard?.time }
     public var errorMessage: String?
     /// The decks the user can limit ambient mode to.
     public private(set) var availableDecks: [Deck] = []
@@ -67,7 +68,7 @@ public final class AmbientViewModel: ViewModel {
         schedule?.cancel()
         schedule = nil
         phase = .idle
-        nextCardAt = nil
+        nextCard = nil
         guard running else { return }
         lastShown = clock.now
         startSchedule()
@@ -91,16 +92,16 @@ public final class AmbientViewModel: ViewModel {
     /// out again after every wait, so a card that fell due while asleep is shown only if it is still allowed.
     private func run() async {
         while !Task.isCancelled {
-            let next = nextCardTime()
-            nextCardAt = next
-            try? await Task.sleep(for: .seconds(max(0, next.timeIntervalSince(clock.now))))
-            if !Task.isCancelled, nextCardTime() <= clock.now { await showNextCard() }
+            let next = plannedCard()
+            nextCard = next
+            try? await Task.sleep(for: .seconds(max(0, next.time.timeIntervalSince(clock.now))))
+            if !Task.isCancelled, plannedCard().time <= clock.now { await showNextCard() }
         }
     }
 
-    private func nextCardTime() -> Date {
+    private func plannedCard() -> NextAmbientCard {
         let now = clock.now
-        return AmbientSchedule.nextCardTime(
+        return AmbientSchedule.nextCard(
             now: now, lastShown: lastShown, shownToday: settings.shownCount(on: now), config: config)
     }
 
@@ -146,6 +147,12 @@ public final class AmbientViewModel: ViewModel {
     }
 
     public func dismiss() {
+        phase = .idle
+    }
+
+    /// Hides the card without an answer, and lets it come back next time instead of after every other card.
+    public func later() {
+        if case .asking(let question) = phase { alreadyShown.remove(question.card.id) }
         phase = .idle
     }
 

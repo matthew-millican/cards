@@ -28,6 +28,8 @@ public final class TodayViewModel: ErrorReporting {
     public private(set) var ready = StudyQueue.Ready(due: 0, new: 0)
     /// The decks with cards ready, the most first.
     public private(set) var decksWithCards: [DeckLine] = []
+    /// What a session of each active deck would start with, by deck id, for the sidebar.
+    public private(set) var readyByDeck: [UUID: StudyQueue.Ready] = [:]
     /// Exams still to come, the soonest first.
     public private(set) var exams: [Exam] = []
     /// Consecutive days with a review in any deck.
@@ -66,6 +68,7 @@ public final class TodayViewModel: ErrorReporting {
                 lines.append(DeckLine(deck: deck, ready: ready(of: deckCards, in: [deck], states: states, at: now)))
             }
             ready = ready(of: allCards, in: active, states: states, at: now)
+            readyByDeck = Dictionary(uniqueKeysWithValues: lines.map { ($0.deck.id, $0.ready) })
             decksWithCards = lines.filter { $0.ready.total > 0 }.sorted { $0.ready.total > $1.ready.total }
             exams = active.compactMap { deck in
                 deck.daysUntilExam(now: now).flatMap { $0 >= 0 ? Exam(deck: deck, daysLeft: $0) : nil }

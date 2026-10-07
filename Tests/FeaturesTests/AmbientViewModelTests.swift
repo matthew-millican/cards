@@ -28,6 +28,26 @@ struct AmbientViewModelTests {
         try #require(question.options.first { $0.id == question.correctOptionID })
     }
 
+    @Test("Later hides the card and lets it come back next time; dismissing gives the other cards a turn first")
+    func later() async throws {
+        let (deck, _) = try await deckWithCard(prompt: "First")
+        var second = harness.mcCard(deckID: deck.id, prompt: "Second")
+        second.createdAt = harness.clock.now.addingTimeInterval(1)
+        try await harness.store.save(second)
+        let model = harness.ambient()
+
+        await model.showNextCard()
+        #expect(shownQuestion(model)?.prompt == "First")
+        model.later()
+        #expect(model.phase == .idle)
+        await model.showNextCard()
+        #expect(shownQuestion(model)?.prompt == "First")
+
+        model.dismiss()
+        await model.showNextCard()
+        #expect(shownQuestion(model)?.prompt == "Second")
+    }
+
     @Test("a multiple-choice card is shown, and written cards never are")
     func showsOnlyMultipleChoice() async throws {
         let deck = harness.deck()

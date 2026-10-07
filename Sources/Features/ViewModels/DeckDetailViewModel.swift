@@ -38,7 +38,7 @@ public final class DeckDetailViewModel: ViewModel {
     public init(
         deckID: UUID, decks: any DeckRepository, cards: any CardRepository, reviews: any ReviewRepository,
         changes: ChangeTracker, clock: any AppClock, dismissals: Dismissals = Dismissals(),
-        settings: StudySettings = StudySettings()
+        settings: StudySettings
     ) {
         self.deckID = deckID
         self.decks = decks

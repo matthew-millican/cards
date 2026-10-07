@@ -68,4 +68,29 @@ struct ModeControllerTests {
         defaults.set("session", forKey: "appMode")
         #expect(makeController(defaults).mode == .off)
     }
+
+    @Test("the ambient status says what ambient mode is doing, and why a card waits")
+    func ambientStatus() async {
+        let ambient = harness.ambient()
+        let modes = harness.modes(ambient: ambient)
+        let now = harness.clock.now
+        #expect(modes.ambientStatus(now: now).hasPrefix("A quick card"))
+
+        // Active hours that start after now, so the next card waits for them.
+        let hour = Calendar.current.component(.hour, from: now)
+        ambient.config.activeFromHour = hour < 23 ? hour + 1 : 0
+        ambient.config.activeUntilHour = hour < 23 ? 24 : 23
+        modes.setAmbient(true)
+        while ambient.nextCard == nil { await Task.yield() }
+        #expect(modes.ambientStatus(now: now).contains("Cards come between"))
+
+        modes.startSession()
+        #expect(modes.ambientStatus(now: now) == "Resumes after this session")
+        modes.endSession()
+
+        ambient.config.activeFromHour = 0
+        ambient.config.activeUntilHour = 24
+        while ambient.nextCard?.reason != .interval { await Task.yield() }
+        #expect(modes.ambientStatus(now: now) == "Next card in 30 minutes")
+    }
 }
