@@ -162,11 +162,14 @@ struct AnthropicGraderTests {
         #expect(await slow.requests.count == 3)
     }
 
-    @Test("billing, model and size problems are reported as a refused request, without retrying")
+    @Test("billing and model problems are a refused request, and size problems a request too large, without retrying")
     func requestRejected() async {
-        for code in [400, 402, 404, 413] {
+        for (code, problem) in [
+            (400, .requestRejected), (402, .requestRejected), (404, .requestRejected),
+            (413, GradingProblem.requestTooLarge),
+        ] {
             let http = ScriptedHTTPClient([Fixtures.status(code), Fixtures.reply()])
-            await expectProblem(.requestRejected) { try await grader(http).grade(Fixtures.request()) }
+            await expectProblem(problem) { try await grader(http).grade(Fixtures.request()) }
             #expect(await http.requests.count == 1)
         }
     }

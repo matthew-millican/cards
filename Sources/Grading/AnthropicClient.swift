@@ -196,7 +196,8 @@ struct AnthropicClient {
         case 401, 403: .invalidAPIKey
         case 429: .rateLimited
         case 500...599: .serviceUnavailable
-        case 400, 402, 404, 413: .requestRejected
+        case 400, 402, 404: .requestRejected
+        case 413: .requestTooLarge
         default: .unusableResponse
         }
     }
@@ -287,7 +288,9 @@ extension GradingProblem {
     fileprivate var isTemporary: Bool {
         switch self {
         case .rateLimited, .serviceUnavailable, .timedOut: true
-        case .noAPIKey, .invalidAPIKey, .offline, .spendLimitReached, .requestRejected, .unusableResponse: false
+        case .noAPIKey, .invalidAPIKey, .offline, .spendLimitReached, .requestRejected, .requestTooLarge,
+            .unusableResponse:
+            false
         }
     }
 }

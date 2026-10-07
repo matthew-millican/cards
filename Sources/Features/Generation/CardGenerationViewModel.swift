@@ -76,7 +76,7 @@ public final class CardGenerationViewModel: ErrorReporting {
         phase = .estimating
         var estimates: [GenerationEstimate] = []
         let succeeded = await attempt {
-            for chunk in PDFImport.chunks(of: pages) {
+            for chunk in try pdf.chunks(of: pages) {
                 estimates.append(try await generator.estimate(request(for: chunk)))
             }
         }
@@ -86,7 +86,11 @@ public final class CardGenerationViewModel: ErrorReporting {
     /// Generates the chosen pages, a chunk at a time. Stops at the first failure or when cancelled: the chunks
     /// already done are kept, and the rest are noted in the draft so they can be tried again.
     public func generate() async {
-        await generate(chunks: PDFImport.chunks(of: pages))
+        do {
+            await generate(chunks: try pdf.chunks(of: pages))
+        } catch {
+            errorMessage = Self.message(for: error)
+        }
     }
 
     /// Tries the pages that failed last time again.

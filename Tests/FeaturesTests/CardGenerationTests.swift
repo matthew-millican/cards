@@ -48,10 +48,29 @@ struct CardGenerationTests {
     }
 
     @Test("pages are split into chunks of at most 20, in order, covering every page once")
-    func chunks() {
-        #expect(PDFImport.chunks(of: 1...45) == [1...20, 21...40, 41...45])
-        #expect(PDFImport.chunks(of: 5...5) == [5...5])
-        #expect(PDFImport.chunks(of: 3...22) == [3...22])
+    func chunks() throws {
+        let lecture = try pdf(pages: 45)
+        #expect(try lecture.chunks(of: 1...45) == [1...20, 21...40, 41...45])
+        #expect(try lecture.chunks(of: 5...5) == [5...5])
+        #expect(try lecture.chunks(of: 3...22) == [3...22])
+    }
+
+    @Test("a chunk too large to send is halved until it fits")
+    func largeChunksAreSplit() throws {
+        let data = TestPDF.make(pages: 20)
+        let whole = try PDFImport(data: data, title: "Lecture 3").data(for: 1...20).count
+        let lecture = try PDFImport(data: data, title: "Lecture 3", largestChunk: whole - 1)
+        #expect(try lecture.chunks(of: 1...20) == [1...10, 11...20])
+    }
+
+    @Test("a page too large to send even by itself is named, so it can be left out")
+    func pageTooLarge() throws {
+        let lecture = try PDFImport(data: TestPDF.make(pages: 3), title: "Scan", largestChunk: 1)
+        #expect {
+            try lecture.chunks(of: 1...3)
+        } throws: { error in
+            (error as? AppError)?.userMessage.hasPrefix("Page 1 is too large to send (") == true
+        }
     }
 
     @Test("a chunk's PDF holds exactly its pages")

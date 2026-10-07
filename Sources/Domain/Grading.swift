@@ -91,6 +91,7 @@ public enum GradingProblem: Error, Sendable, Equatable {
     case timedOut
     case spendLimitReached
     case requestRejected
+    case requestTooLarge
     case unusableResponse
 
     public var message: String {
@@ -105,6 +106,7 @@ public enum GradingProblem: Error, Sendable, Equatable {
         case .spendLimitReached: "You have reached this month's AI spend limit. You can raise it in Settings."
         case .requestRejected:
             "Anthropic refused the request. Check your account's billing and credit, or try another model in Settings."
+        case .requestTooLarge: "This was too large for Anthropic to accept. With a PDF, choose fewer pages."
         case .unusableResponse: "The AI's reply could not be understood."
         }
     }
