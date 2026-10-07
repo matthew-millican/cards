@@ -1,0 +1,152 @@
+public import Domain
+import Foundation
+import Grading
+public import Observation
+
+/// Making cards for a deck from a PDF: the user's choices, what it will cost, and the generation itself, a chunk of
+/// pages at a time. Each chunk's suggestions are saved to the deck's draft as soon as they arrive.
+@MainActor
+@Observable
+public final class CardGenerationViewModel: ErrorReporting {
+    public enum Phase: Equatable {
+        case choosing
+        case estimating
+        /// The cost is known, and generating can start.
+        case estimated(GenerationEstimate)
+        /// `pages` are being read; `finished` of `total` chunks are done.
+        case generating(pages: ClosedRange<Int>, finished: Int, total: Int)
+        /// Every chunk has been tried. The draft says what came of it.
+        case finished
+    }
+
+    public let pdf: PDFImport
+    public let deck: Deck
+    public private(set) var phase = Phase.choosing
+    /// The suggestions for the deck so far, including any left from an earlier import.
+    public private(set) var draft: SuggestionDraft
+    public var errorMessage: String?
+
+    // The user's choices. Changing any of them means the estimate no longer applies.
+    public var firstPage: Int { didSet { choicesChanged() } }
+    public var lastPage: Int { didSet { choicesChanged() } }
+    public var kinds = GenerationKinds.both { didSet { choicesChanged() } }
+    public var amount = GenerationAmount.standard { didSet { choicesChanged() } }
+    /// Whether to aim the cards at the deck's learning outcomes. Only offered when the deck has some.
+    public var aimsAtOutcomes: Bool { didSet { choicesChanged() } }
+    public var guidance = "" { didSet { choicesChanged() } }
+
+    private let generator: any CardGenerator
+    private let drafts: SuggestionDrafts
+    private let settings: GradingSettings
+    private let clock: any AppClock
+
+    public init(pdf: PDFImport, deck: Deck, environment: AppEnvironment) throws {
+        self.pdf = pdf
+        self.deck = deck
+        generator = environment.generator
+        drafts = environment.drafts
+        settings = environment.gradingSettings
+        clock = environment.clock
+        firstPage = 1
+        lastPage = pdf.pageCount
+        aimsAtOutcomes = !deck.outcomes.isEmpty
+        draft = try environment.drafts.draft(for: deck.id) ?? SuggestionDraft(deckID: deck.id)
+    }
+
+    public var pages: ClosedRange<Int> { min(firstPage, lastPage)...max(firstPage, lastPage) }
+
+    /// What is left of this month's AI limit, in US dollars.
+    public var remainingBudget: Double { max(0, settings.monthlyCap - settings.spent(inMonthOf: clock.now)) }
+
+    /// Whether the estimated cost fits in what is left of this month's AI limit.
+    public var isAffordable: Bool {
+        guard case .estimated(let estimate) = phase else { return false }
+        return estimate.cost <= remainingBudget
+    }
+
+    public var isWorking: Bool {
+        switch phase {
+        case .estimating, .generating: true
+        case .choosing, .estimated, .finished: false
+        }
+    }
+
+    /// Works out what generating the chosen pages will cost, counting each chunk with the AI service.
+    public func estimate() async {
+        phase = .estimating
+        var estimates: [GenerationEstimate] = []
+        let succeeded = await attempt {
+            for chunk in PDFImport.chunks(of: pages) {
+                estimates.append(try await generator.estimate(request(for: chunk)))
+            }
+        }
+        phase = succeeded ? .estimated(estimates.reduce(.zero, +)) : .choosing
+    }
+
+    /// Generates the chosen pages, a chunk at a time. Stops at the first failure or when cancelled: the chunks
+    /// already done are kept, and the rest are noted in the draft so they can be tried again.
+    public func generate() async {
+        await generate(chunks: PDFImport.chunks(of: pages))
+    }
+
+    /// Tries the pages that failed last time again.
+    public func retryFailedPages() async {
+        let failed = draft.failedPages
+        draft.failedPages = []
+        await generate(chunks: failed)
+    }
+
+    private func generate(chunks: [ClosedRange<Int>]) async {
+        errorMessage = nil
+        for (index, chunk) in chunks.enumerated() {
+            guard !Task.isCancelled else { return stop(leaving: Array(chunks[index...])) }
+            phase = .generating(pages: chunk, finished: index, total: chunks.count)
+            do {
+                let result = try await generator.generate(request(for: chunk))
+                draft.suggestions += result.cards.map(suggestion)
+                draft.unusable += result.unusable
+                saveDraft()
+            } catch {
+                // A cancelled request is not a failure to report.
+                if !Task.isCancelled { errorMessage = Self.message(for: error) }
+                return stop(leaving: Array(chunks[index...]))
+            }
+        }
+        phase = .finished
+    }
+
+    /// Notes the pages not done, so they can be tried again, and ends the generation.
+    private func stop(leaving pages: [ClosedRange<Int>]) {
+        draft.failedPages += pages
+        saveDraft()
+        phase = .finished
+    }
+
+    private func request(for chunk: ClosedRange<Int>) -> GenerationRequest {
+        GenerationRequest(
+            document: pdf.data(for: chunk), documentTitle: pdf.title, pages: chunk, kinds: kinds, amount: amount,
+            learningOutcomes: aimsAtOutcomes ? deck.outcomes.map(\.text) : [], guidance: guidance.trimmedOrNil)
+    }
+
+    /// The suggestion as a card of this deck, linked to the outcomes it was aimed at and to its pages.
+    private func suggestion(from card: SuggestedCard) -> Suggestion {
+        let outcomeIDs = aimsAtOutcomes ? card.outcomeIndices.map { deck.outcomes[$0].id } : []
+        return Suggestion(
+            card: Card(
+                id: card.id, deckID: deck.id, content: card.content, explanation: card.explanation,
+                outcomeIDs: outcomeIDs, source: CardSource(document: pdf.title, pages: card.pages),
+                createdAt: clock.now))
+    }
+
+    private func saveDraft() {
+        do {
+            try drafts.save(draft)
+        } catch {
+            errorMessage = "The suggestions could not be saved, so they may be lost if the app quits."
+        }
+    }
+
+    private func choicesChanged() {
+        if case .estimated = phase { phase = .choosing }
+    }
+}

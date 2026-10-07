@@ -101,12 +101,19 @@ public actor CardsStore: DeckRepository, CardRepository {
     }
 
     public func save(_ card: Card) async throws {
+        try await saveAll([card])
+    }
+
+    public func saveAll(_ cards: [Card]) async throws {
         try run {
-            guard let deck = try deckRecord(id: card.deckID)?.deck() else { throw AppError.notFound }
-            let clean = try card.validatedForSave(in: deck)
-            let record = try cardRecord(id: clean.id) ?? insert(CardRecord(id: clean.id))
-            try record.update(from: clean)
-            try updateSource(clean.source, cardID: clean.id)
+            for card in cards {
+                guard let deck = try deckRecord(id: card.deckID)?.deck() else { throw AppError.notFound }
+                let clean = try card.validatedForSave(in: deck)
+                let record = try cardRecord(id: clean.id) ?? insert(CardRecord(id: clean.id))
+                try record.update(from: clean)
+                try updateSource(clean.source, cardID: clean.id)
+            }
+            // One save for every card: a failure part way through leaves none of them saved.
             try modelContext.save()
         }
     }

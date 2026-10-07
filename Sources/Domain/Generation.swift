@@ -21,6 +21,11 @@ public enum GenerationAmount: String, Sendable, Codable, CaseIterable {
         case .thorough: 2
         }
     }
+
+    /// Roughly how many cards to make from `pageCount` pages: at least one.
+    public func cards(forPages pageCount: Int) -> Int {
+        max(1, Int((Double(pageCount) * cardsPerPage).rounded()))
+    }
 }
 
 /// What the AI is given to make cards from some pages of a document.

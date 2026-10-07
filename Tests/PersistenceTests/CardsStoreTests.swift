@@ -55,6 +55,23 @@ extension SwiftDataSuite {
             #expect(try await store.card(id: card.id)?.source == card.source)
         }
 
+        @Test("saving several cards saves all of them, or none if any is invalid")
+        func saveAll() async throws {
+            let store = try makeStore()
+            let deck = makeDeck()
+            try await store.save(deck)
+            let good = [mcCard(deckID: deck.id, prompt: "One?"), mcCard(deckID: deck.id, prompt: "Two?")]
+            try await store.saveAll(good)
+            #expect(try await store.cards(deckID: deck.id).count == 2)
+
+            let invalid = Card(
+                deckID: deck.id, content: .freeText(prompt: "", referenceAnswer: "", gradingNotes: nil), createdAt: now)
+            await #expect(throws: AppError.self) {
+                try await store.saveAll([mcCard(deckID: deck.id, prompt: "Three?"), invalid])
+            }
+            #expect(try await store.cards(deckID: deck.id).count == 2)
+        }
+
         @Test("a saved deck is read back unchanged, including outcomes and exam date")
         func deckRoundTrip() async throws {
             let store = try makeStore()

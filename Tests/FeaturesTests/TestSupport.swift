@@ -40,6 +40,34 @@ actor FailingReviewRepository: ReviewRepository {
     func restore(events: [ReviewEvent], states: [UUID: MemoryState]) async throws { throw AppError.storage("boom") }
 }
 
+/// A card generator that makes one multiple-choice card per chunk by default, can be told to fail on a chunk, and
+/// remembers what it was asked.
+actor FakeGenerator: CardGenerator {
+    /// The estimate given for each chunk.
+    static let chunkEstimate = GenerationEstimate(inputTokens: 40_000, outputTokens: 6_000, cost: 0.15)
+
+    private(set) var requests: [GenerationRequest] = []
+    private var failingCall: Int?
+
+    /// Makes the `call`-th generation (counting from 1) fail as if the network were down.
+    func fail(onCall call: Int) { failingCall = call }
+
+    func estimate(_ request: GenerationRequest) async throws -> GenerationEstimate { Self.chunkEstimate }
+
+    func generate(_ request: GenerationRequest) async throws -> GenerationResult {
+        requests.append(request)
+        if requests.count == failingCall { throw AppError.grading(.offline) }
+        let options = [ChoiceOption(text: "Yes"), ChoiceOption(text: "No")]
+        let card = SuggestedCard(
+            content: .multipleChoice(
+                prompt: "Question about page \(request.pages.lowerBound)?", options: options,
+                correctOptionID: options[0].id),
+            explanation: "Because.", pages: request.pages.lowerBound...request.pages.lowerBound,
+            outcomeIndices: request.learningOutcomes.isEmpty ? [] : [0])
+        return GenerationResult(cards: [card], unusable: 1)
+    }
+}
+
 /// An improver that gives a scripted result and remembers what it was asked.
 actor FakeImprover: CardImprover {
     private var result: Result<CardRewrite?, AppError>
@@ -175,6 +203,10 @@ struct Harness {
 
     let grader = FakeGrader()
     let improver = FakeImprover()
+    let generator = FakeGenerator()
+    /// Suggestion drafts in a folder of their own, removed by the system with the rest of the temporary files.
+    let drafts = SuggestionDrafts(
+        directory: FileManager.default.temporaryDirectory.appending(path: "cards-drafts-\(UUID().uuidString)"))
     let keys = InMemoryKeyStore()
     /// Settings storage that starts empty and is not shared with other tests or the real app.
     static func freshDefaults() -> UserDefaults {
@@ -205,8 +237,8 @@ struct Harness {
     ) -> AppEnvironment {
         AppEnvironment(
             decks: store, cards: store, reviews: reviews ?? store, grader: grader ?? self.grader,
-            improver: improver ?? self.improver, apiKeys: keys, preferences: preferences, clock: clock,
-            snapshots: snapshots)
+            improver: improver ?? self.improver, generator: generator, apiKeys: keys, preferences: preferences,
+            drafts: drafts, clock: clock, snapshots: snapshots)
     }
 
     func freeTextCard(

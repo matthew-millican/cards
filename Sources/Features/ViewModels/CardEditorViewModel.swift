@@ -28,20 +28,39 @@ public final class CardEditorViewModel: ViewModel {
     private let source: CardSource?
     /// Stands in for "no option chosen", so `currentCard` stays valid (and stable) while the user hasn't picked.
     private let noSelection = UUID()
-    private let cards: any CardRepository
+    /// Where a finished card goes: into the deck, or back to the review of suggested cards.
+    private let store: @MainActor (Card) async throws -> Void
     private let clock: any AppClock
     /// The card as first loaded, to detect unsaved edits.
     private var baseline: Card?
 
     /// Pass `nil` for `card` to create a new card in `deck`.
-    public init(deck: Deck, card: Card?, cards: any CardRepository, changes: ChangeTracker, clock: any AppClock) {
+    public convenience init(
+        deck: Deck, card: Card?, cards: any CardRepository, changes: ChangeTracker, clock: any AppClock
+    ) {
+        self.init(deck: deck, card: card, changes: changes, clock: clock) { try await cards.save($0) }
+    }
+
+    /// Edits a suggested card that is not in the deck yet. Saving hands the card to `onSave`, cleaned and checked
+    /// as the deck would, instead of adding it.
+    public convenience init(
+        suggestion card: Card, deck: Deck, changes: ChangeTracker, clock: any AppClock,
+        onSave: @escaping @MainActor (Card) -> Void
+    ) {
+        self.init(deck: deck, card: card, changes: changes, clock: clock) { onSave(try $0.validatedForSave(in: deck)) }
+    }
+
+    private init(
+        deck: Deck, card: Card?, changes: ChangeTracker, clock: any AppClock,
+        store: @escaping @MainActor (Card) async throws -> Void
+    ) {
         self.deck = deck
         self.isNew = card == nil
         self.cardID = card?.id ?? UUID()
         self.createdAt = card?.createdAt ?? clock.now
         self.suspended = card?.suspended ?? false
         self.source = card?.source
-        self.cards = cards
+        self.store = store
         self.changes = changes
         self.clock = clock
 
@@ -93,13 +112,7 @@ public final class CardEditorViewModel: ViewModel {
 
     /// Problems with LaTeX in any field, for display as warnings. They do not block saving.
     public var latexWarnings: [String] {
-        let fields =
-            [prompt, explanation] + (kind == .multipleChoice ? options.map(\.text) : [referenceAnswer, gradingNotes])
-        var seen = Set<String>()
-        return fields.flatMap(RichTextParser.parse).compactMap(\.latex).compactMap { latex in
-            guard let problem = MathRenderer.validationError(latex), seen.insert(latex).inserted else { return nil }
-            return "\"\(latex)\": \(problem)"
-        }
+        LaTeXCheck.problems(in: currentCard)
     }
 
     // MARK: Options
@@ -134,6 +147,6 @@ public final class CardEditorViewModel: ViewModel {
         defer { isSaving = false }
         var card = currentCard
         card.updatedAt = clock.now
-        return await mutate { try await cards.save(card) }
+        return await mutate { try await store(card) }
     }
 }

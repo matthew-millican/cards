@@ -137,12 +137,25 @@ private enum Startup {
     case ready(AppParts)
     case failed(String)
 
-    /// Daily copies of the library, kept in the app's own Application Support folder.
+    /// The app's own Application Support folder.
+    private static var support: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    }
+
+    /// Daily copies of the library.
     private static func snapshots(of store: CardsStore) -> BackupSnapshots {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return BackupSnapshots(
+        BackupSnapshots(
             service: BackupService(decks: store, cards: store, reviews: store, clock: SystemClock()), decks: store,
             directory: support.appending(path: "Backups"), clock: SystemClock())
+    }
+
+    /// Suggested cards waiting for review. A throwaway library keeps its drafts in a throwaway folder too.
+    private static func drafts(throwaway: Bool) -> SuggestionDrafts {
+        let folder =
+            throwaway
+            ? FileManager.default.temporaryDirectory.appending(path: "Drafts-\(UUID().uuidString)")
+            : support.appending(path: "Drafts")
+        return SuggestionDrafts(directory: folder)
     }
 
     /// UI tests and demo data launch with a throwaway database, no Keychain and a stand-in grader.
@@ -172,11 +185,14 @@ private enum Startup {
             let grader: any AnswerGrader = throwaway ? UITestGrader() : AnthropicGrader(keys: keys, settings: settings)
             let improver: any CardImprover =
                 throwaway ? UITestImprover() : AnthropicCardImprover(keys: keys, settings: settings)
+            let generator: any CardGenerator =
+                throwaway ? UITestGenerator() : AnthropicCardGenerator(keys: keys, settings: settings)
             return .ready(
                 AppParts(
                     environment: AppEnvironment(
-                        decks: store, cards: store, reviews: store, grader: grader, improver: improver, apiKeys: keys,
-                        preferences: preferences, snapshots: throwaway ? nil : snapshots(of: store)),
+                        decks: store, cards: store, reviews: store, grader: grader, improver: improver,
+                        generator: generator, apiKeys: keys, preferences: preferences,
+                        drafts: drafts(throwaway: throwaway), snapshots: throwaway ? nil : snapshots(of: store)),
                     preferences: preferences))
         } catch {
             return .failed("The database could not be opened (\(String(describing: type(of: error)))).")

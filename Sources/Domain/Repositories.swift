@@ -27,6 +27,8 @@ public protocol CardRepository: Sendable {
     func cards(deckID: UUID) async throws -> [Card]
     /// Inserts or updates. Throws `AppError.validation` if the card is invalid.
     func save(_ card: Card) async throws
+    /// Inserts or updates every card, or none of them: if any is invalid, nothing is saved.
+    func saveAll(_ cards: [Card]) async throws
     func delete(id: UUID) async throws
 }
 

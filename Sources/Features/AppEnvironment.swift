@@ -19,10 +19,13 @@ public struct AppEnvironment: Sendable {
     public let reviews: any ReviewRepository
     public let grader: any AnswerGrader
     public let improver: any CardImprover
+    public let generator: any CardGenerator
     public let apiKeys: any APIKeyStore
     public let clock: any AppClock
     /// Daily copies of the library. Nil where none are kept, such as in UI tests.
     public let snapshots: BackupSnapshots?
+    /// Suggested cards waiting for review.
+    public let drafts: SuggestionDrafts
     /// The user's choices, all kept in the same `preferences`.
     public let gradingSettings: GradingSettings
     public let studySettings: StudySettings
@@ -33,14 +36,17 @@ public struct AppEnvironment: Sendable {
     /// test run never changes the user's own.
     public init(
         decks: any DeckRepository, cards: any CardRepository, reviews: any ReviewRepository,
-        grader: any AnswerGrader, improver: any CardImprover, apiKeys: any APIKeyStore, preferences: UserDefaults,
-        clock: any AppClock = SystemClock(), snapshots: BackupSnapshots? = nil
+        grader: any AnswerGrader, improver: any CardImprover, generator: any CardGenerator, apiKeys: any APIKeyStore,
+        preferences: UserDefaults, drafts: SuggestionDrafts, clock: any AppClock = SystemClock(),
+        snapshots: BackupSnapshots? = nil
     ) {
         self.decks = decks
         self.cards = cards
         self.reviews = reviews
         self.grader = grader
         self.improver = improver
+        self.generator = generator
+        self.drafts = drafts
         self.apiKeys = apiKeys
         self.clock = clock
         self.snapshots = snapshots

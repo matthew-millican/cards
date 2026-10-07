@@ -263,6 +263,7 @@ struct BackupTests {
             if saves == 2 { throw AppError.storage("disk full") }
             try await base.save(card)
         }
+        func saveAll(_ cards: [Card]) async throws { try await base.saveAll(cards) }
     }
 
     @Test("a restore that fails part-way leaves no half-imported deck, so retrying works")

@@ -11,6 +11,16 @@ public struct CardEditorView: View {
                 deck: deck, card: card, cards: environment.cards, changes: changes, clock: environment.clock))
     }
 
+    /// Edits a suggested card that is not in the deck yet; saving hands it back through `onSave`.
+    init(
+        suggestion card: Card, deck: Deck, environment: AppEnvironment, changes: ChangeTracker,
+        onSave: @escaping @MainActor (Card) -> Void
+    ) {
+        _model = State(
+            initialValue: CardEditorViewModel(
+                suggestion: card, deck: deck, changes: changes, clock: environment.clock, onSave: onSave))
+    }
+
     public var body: some View {
         Form {
             if !model.visibleIssues.isEmpty {

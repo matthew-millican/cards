@@ -78,6 +78,15 @@ public actor InMemoryStore: DeckRepository, CardRepository, ReviewRepository {
         cardStore[clean.id] = clean
     }
 
+    public func saveAll(_ cards: [Card]) async throws {
+        var clean: [Card] = []
+        for card in cards {
+            guard let deck = deckStore[card.deckID] else { throw AppError.notFound }
+            clean.append(try card.validatedForSave(in: deck))
+        }
+        for card in clean { cardStore[card.id] = card }
+    }
+
     public func delete(id: UUID) async throws {
         guard cardStore.removeValue(forKey: id) != nil else { throw AppError.notFound }
         stateStore[id] = nil

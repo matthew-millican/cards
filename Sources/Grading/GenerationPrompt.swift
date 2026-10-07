@@ -55,9 +55,9 @@ enum GenerationPrompt {
         return [.pdf(request.document), .text(String(data: data, encoding: .utf8) ?? "")]
     }
 
-    /// Roughly how many cards to ask for: at least one.
+    /// Roughly how many cards to ask for.
     static func cardsWanted(_ request: GenerationRequest) -> Int {
-        max(1, Int((Double(request.pages.count) * request.amount.cardsPerPage).rounded()))
+        request.amount.cards(forPages: request.pages.count)
     }
 
     /// The reply format, enforced by the API. Fields that do not apply to a card's kind are left empty, since the
