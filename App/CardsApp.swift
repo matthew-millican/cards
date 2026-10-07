@@ -14,7 +14,20 @@ struct CardsApp: App {
         #if os(macOS)
             Window("Cards", id: Self.mainWindowID) { content }
                 .defaultSize(width: 1000, height: 700)
+                // Opens at launch even if it was closed when the app last quit, so the app never starts with no window.
+                .defaultLaunchBehavior(.presented)
                 .commands { textSizeCommands }
+            Settings {
+                if case .ready(let app) = startup {
+                    SettingsView(
+                        environment: app.environment, ambient: app.ambient, appearance: app.appearance,
+                        changes: app.changes
+                    )
+                    .styled(by: app.appearance)
+                }
+            }
+            // Settings opens when asked for, not because it was open when the app last quit.
+            .restorationBehavior(.disabled)
             MenuBarExtra("Cards", systemImage: "rectangle.stack") {
                 if case .ready(let app) = startup { MenuBarContent(modes: app.modes, ambient: app.ambient) }
             }

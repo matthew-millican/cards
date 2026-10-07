@@ -47,6 +47,9 @@ public struct RootView: View {
     private let showsWelcome: Bool
     private let dismissals = Dismissals()
     @Environment(\.textScale) private var textScale
+    #if os(macOS)
+        @Environment(\.openSettings) private var openSettings
+    #endif
     @State private var hasStarted = false
     @State private var library: DeckLibraryViewModel
     @State private var today: TodayViewModel
@@ -88,7 +91,7 @@ public struct RootView: View {
                 onShowAttention: { sheet = .needsAttention },
                 onExport: { includingHistory in Task { await backup.export(includingHistory: includingHistory) } },
                 onImport: { backup.isImporting = true },
-                onShowSettings: { sheet = .settings }
+                onShowSettings: showSettings
             )
             #if os(macOS)
                 .safeAreaInset(edge: .bottom, spacing: 0) { AmbientBar(modes: modes) }
@@ -156,11 +159,20 @@ public struct RootView: View {
         hasStarted = true
         switch screen {
         case .deck, nil: break
-        case .settings: sheet = .settings
+        case .settings: showSettings()
         case .needsAttention: sheet = .needsAttention
         case .newDeck: sheet = .newDeck
         case .welcome: sheet = .welcome
         }
+    }
+
+    /// The Mac's Settings window, or a sheet on the iPad.
+    private func showSettings() {
+        #if os(macOS)
+            openSettings()
+        #else
+            sheet = .settings
+        #endif
     }
 
     /// Shows the Today screen, leaving any session.
@@ -196,7 +208,13 @@ public struct RootView: View {
         case .needsAttention:
             NeedsAttentionView(environment: environment, changes: changes)
         case .settings:
-            SettingsView(environment: environment, ambient: ambient, appearance: appearance)
+            // The iPad has no Settings window, so there the settings are a sheet.
+            NavigationStack {
+                SettingsView(environment: environment, ambient: ambient, appearance: appearance, changes: changes)
+                    .themedToolbar()
+                    .navigationTitle("Settings")
+            }
+            .sheetActions { SheetDoneButton() }
         case .welcome:
             WelcomeView(
                 onCreateDeck: { finishWelcome(thenCreateDeck: true) }, onSkip: { finishWelcome(thenCreateDeck: false) })

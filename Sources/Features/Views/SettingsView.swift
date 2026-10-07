@@ -1,50 +1,65 @@
 import Domain
 import Grading
-import SwiftUI
+public import SwiftUI
 
-struct SettingsView: View {
+/// Every setting, in four tabs. On the Mac it is the app's Settings window; on the iPad it is shown in a sheet.
+public struct SettingsView: View {
     @State private var model: SettingsViewModel
     @Bindable private var ambient: AmbientViewModel
     @State private var isShowingDiagnostics = false
     private let environment: AppEnvironment
     private let appearance: AppearanceModel
+    private let changes: ChangeTracker
 
-    init(environment: AppEnvironment, ambient: AmbientViewModel, appearance: AppearanceModel) {
+    public init(
+        environment: AppEnvironment, ambient: AmbientViewModel, appearance: AppearanceModel, changes: ChangeTracker
+    ) {
         self.environment = environment
         self.appearance = appearance
+        self.changes = changes
         _model = State(initialValue: SettingsViewModel(environment: environment))
         self.ambient = ambient
     }
 
-    var body: some View {
-        NavigationStack {
-            Form {
+    public var body: some View {
+        TabView {
+            tab("General", systemImage: "gearshape") {
                 appearanceSection
-                keySection
-                if model.snapshots != nil { dataSection }
                 themeSection
+            }
+            tab("Study", systemImage: "rectangle.stack") {
                 StudyRulesSections(model: model)
                 ambientSection
+            }
+            tab("AI", systemImage: "sparkles") {
+                keySection
                 modelSection
                 spendingSection
                 privacySection
+            }
+            tab("Data", systemImage: "externaldrive") {
+                if model.snapshots != nil { dataSection }
                 diagnosticsSection
             }
+        }
+        #if os(macOS)
+            .scaledFrame(minWidth: 520, idealWidth: 580, minHeight: 420, idealHeight: 600)
+        #endif
+        .sheet(isPresented: $isShowingDiagnostics) { DiagnosticsView(environment: environment).themedSheet() }
+        .task {
+            await model.load()
+            await ambient.loadChoices()
+        }
+        // The study rules decide what deck pages show, so they reload once the settings are put away.
+        .onDisappear { changes.didChange() }
+        .errorAlert($model.errorMessage)
+    }
+
+    private func tab(_ title: String, systemImage: String, @ViewBuilder content: () -> some View) -> some View {
+        Form { content() }
             .formStyle(.grouped)
             .background(.pageBackground)
-            .themedToolbar()
-            .navigationTitle("Settings")
-            .sheet(isPresented: $isShowingDiagnostics) { DiagnosticsView(environment: environment).themedSheet() }
-            .task {
-                await model.load()
-                await ambient.loadChoices()
-            }
-            .errorAlert($model.errorMessage)
-        }
-        .sheetActions { SheetDoneButton() }
-        #if os(macOS)
-            .sheetSized(minWidth: 480)
-        #endif
+            .tabItem { Label(title, systemImage: systemImage) }
     }
 
     private var themeSection: some View {

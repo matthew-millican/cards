@@ -56,14 +56,16 @@ struct DeckLibraryView: View {
         .overlay { emptyState }
         .safeAreaInset(edge: .top, spacing: 0) { filterBar }
         .navigationTitle("Decks")
-        .background {
-            // The Settings shortcut lives here, since the menu's own button only works while the menu is open.
-            Button("Settings…", action: onShowSettings)
+        #if os(iOS)
+            .background {
+                // ⌘, opens Settings. On the Mac the Settings window's own menu item has it.
+                Button("Settings…", action: onShowSettings)
                 .keyboardShortcut(",")
                 .opacity(0)
                 .frame(width: 0, height: 0)
                 .accessibilityHidden(true)
-        }
+            }
+        #endif
         .toolbar {
             ToolbarItem {
                 Button(action: onNewDeck) { Label("New Deck", systemImage: "plus") }

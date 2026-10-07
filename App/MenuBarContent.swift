@@ -21,6 +21,7 @@
             }
             Divider()
             Button("Open Cards") { show() }
+            SettingsLink { Text("Settings…") }
             Button("Quit Cards") { NSApplication.shared.terminate(nil) }
                 .keyboardShortcut("q")
         }

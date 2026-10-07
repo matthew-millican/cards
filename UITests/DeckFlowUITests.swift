@@ -233,9 +233,10 @@ final class DeckFlowUITests: XCTestCase {
         app.launch()
         app.buttons["More"].firstMatch.click()
         app.buttons["Settings…"].firstMatch.click()
+        app.buttons["AI"].firstMatch.click()
         XCTAssertTrue(app.secureTextFields["apiKeyField"].waitForExistence(timeout: 5))
         snap(app, "settings")
-        app.buttons["Done"].click()
+        app.typeKey("w", modifierFlags: .command)
         XCTAssertFalse(app.secureTextFields["apiKeyField"].waitForExistence(timeout: 2))
     }
 
@@ -248,16 +249,14 @@ final class DeckFlowUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-UITests", "-appearance.theme", "light"]
         app.launch()
-        app.buttons["More"].firstMatch.click()
-        app.buttons["Settings…"].firstMatch.click()
-        XCTAssertTrue(app.secureTextFields["apiKeyField"].waitForExistence(timeout: 5))
-        let sheet = app.sheets.firstMatch
-        XCTAssertGreaterThan(brightness(of: sheet), 0.6, "A picked Light theme is light")
+        app.typeKey(",", modifierFlags: .command)
+        app.buttons["General"].firstMatch.click()
+        let settings = app.windows["General"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(brightness(of: settings), 0.6, "A picked Light theme is light")
 
-        let matchDevice = app.buttons["Match this device"].firstMatch
-        scrollIntoView(matchDevice, in: app)
-        matchDevice.click()
+        app.buttons["Match this device"].firstMatch.click()
         sleep(1)
-        XCTAssertLessThan(brightness(of: sheet), 0.4, "Match this device follows the Mac's dark mode")
+        XCTAssertLessThan(brightness(of: settings), 0.4, "Match this device follows the Mac's dark mode")
     }
 }
