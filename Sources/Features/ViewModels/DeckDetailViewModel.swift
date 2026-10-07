@@ -23,6 +23,8 @@ public final class DeckDetailViewModel: ViewModel {
     public private(set) var ready: StudyQueue.Ready?
     /// True while the deck looks learnt, the user has not said "Not yet" since their last review, and it is active.
     public private(set) var isSuggestingCompletion = false
+    /// Cards the AI suggested for the deck that have not been reviewed yet, if there are any.
+    public private(set) var waitingSuggestions: SuggestionDraft?
     public var errorMessage: String?
 
     let changes: ChangeTracker
@@ -32,22 +34,19 @@ public final class DeckDetailViewModel: ViewModel {
     private let reviews: any ReviewRepository
     private let dismissals: Dismissals
     private let settings: StudySettings
+    private let drafts: SuggestionDrafts
     private let clock: any AppClock
-    private var lastReviewedAt: Date?
 
-    public init(
-        deckID: UUID, decks: any DeckRepository, cards: any CardRepository, reviews: any ReviewRepository,
-        changes: ChangeTracker, clock: any AppClock, dismissals: Dismissals,
-        settings: StudySettings
-    ) {
+    public init(deckID: UUID, environment: AppEnvironment, changes: ChangeTracker) {
         self.deckID = deckID
-        self.decks = decks
-        self.cardRepository = cards
-        self.reviews = reviews
-        self.dismissals = dismissals
-        self.settings = settings
+        decks = environment.decks
+        cardRepository = environment.cards
+        reviews = environment.reviews
+        dismissals = environment.dismissals
+        settings = environment.studySettings
+        drafts = environment.drafts
+        clock = environment.clock
         self.changes = changes
-        self.clock = clock
     }
 
     /// The fewest cards an outcome should have before it counts as covered.
@@ -64,6 +63,7 @@ public final class DeckDetailViewModel: ViewModel {
             isMissing = deck == nil
             cards = isMissing ? [] : try await cardRepository.cards(deckID: deckID)
             if let deck { try await updateProgress(for: deck) }
+            waitingSuggestions = try drafts.draft(for: deckID).flatMap { $0.suggestions.isEmpty ? nil : $0 }
         }
     }
 

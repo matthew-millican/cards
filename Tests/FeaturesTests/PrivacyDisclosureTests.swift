@@ -6,11 +6,11 @@ import Testing
 struct PrivacyDisclosureTests {
     private let text = PrivacyDisclosure.points.joined(separator: " ")
 
-    @Test("it names everything the two AI requests send")
+    @Test("it names everything the three AI requests send")
     func namesWhatIsSent() {
         for field in [
             "question", "reference answer", "grading notes", "learning outcomes", "your answer", "options",
-            "explanation", "how it has gone",
+            "explanation", "how it has gone", "pages you choose", "file's name",
         ] {
             #expect(text.contains(field), "missing: \(field)")
         }

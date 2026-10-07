@@ -11,10 +11,7 @@ struct NeedsAttentionTests {
     private let harness = Harness()
 
     private func detail(_ deck: Deck) -> DeckDetailViewModel {
-        DeckDetailViewModel(
-            deckID: deck.id, decks: harness.store, cards: harness.store, reviews: harness.store,
-            changes: harness.changes, clock: harness.clock, dismissals: harness.dismissals,
-            settings: harness.studySettings)
+        DeckDetailViewModel(deckID: deck.id, environment: harness.environment(), changes: harness.changes)
     }
 
     /// The deck's first problem card, as the deck screen lists it.

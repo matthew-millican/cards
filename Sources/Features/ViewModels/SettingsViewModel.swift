@@ -21,7 +21,12 @@ public final class SettingsViewModel: ErrorReporting {
         didSet { settings.model = model }
     }
 
-    /// The most to spend on grading in a calendar month, in US dollars.
+    /// The model that makes cards from PDFs.
+    public var generationModel: GradingModel {
+        didSet { settings.generationModel = generationModel }
+    }
+
+    /// The most to spend on the AI features in a calendar month, in US dollars.
     public var monthlyCap: Double {
         didSet { settings.monthlyCap = monthlyCap }
     }
@@ -63,6 +68,7 @@ public final class SettingsViewModel: ErrorReporting {
         grader = environment.grader
         clock = environment.clock
         model = environment.gradingSettings.model
+        generationModel = environment.gradingSettings.generationModel
         monthlyCap = environment.gradingSettings.monthlyCap
     }
 

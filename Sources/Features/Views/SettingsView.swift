@@ -34,6 +34,7 @@ public struct SettingsView: View {
             tab("AI", systemImage: "sparkles") {
                 keySection
                 modelSection
+                generationModelSection
                 spendingSection
                 privacySection
             }
@@ -245,8 +246,28 @@ public struct SettingsView: View {
         } footer: {
             Text(
                 """
-                When the limit is reached, answers are no longer graded and you can mark them yourself. This total \
-                is counted on this device; the limit you set at Anthropic is the one that cannot be bypassed.
+                The limit covers every AI feature. When it is reached, answers are no longer graded and you can mark \
+                them yourself, and cards cannot be made from PDFs until next month. This total is counted on this \
+                device; the limit you set at Anthropic is the one that cannot be bypassed.
+                """)
+        }
+    }
+}
+
+extension SettingsView {
+    fileprivate var generationModelSection: some View {
+        ScaledSection {
+            MenuPicker(
+                title: "Model", selection: $model.generationModel,
+                options: GradingModel.allCases.map { PickerOption(value: $0, title: $0.displayName) })
+            LabeledContent("Price") { Text(model.generationModel.priceDescription).foregroundStyle(.secondaryText) }
+        } header: {
+            Text("Making cards from PDFs")
+        } footer: {
+            Text(
+                """
+                Making cards is worth a capable model: it decides what is worth learning and writes the questions. \
+                About 20 pages cost $0.15 to $0.25, and you see the estimate before anything is made.
                 """)
         }
     }

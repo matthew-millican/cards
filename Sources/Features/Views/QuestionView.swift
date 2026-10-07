@@ -40,6 +40,10 @@ struct AnswerKey: View {
         ScaledVStack(alignment: .leading, spacing: 16) {
             if case .freeText(let reference) = question.kind { section("Reference answer", reference) }
             if let explanation = question.card.explanation { section("Explanation", explanation) }
+            if let source = question.card.source {
+                Label("From \(source.citation)", systemImage: "doc.richtext")
+                    .scaledFont(.callout).foregroundStyle(.secondaryText)
+            }
         }
     }
 

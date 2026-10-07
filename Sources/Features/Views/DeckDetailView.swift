@@ -1,6 +1,7 @@
 import Domain
 import Scheduling
 public import SwiftUI
+import UniformTypeIdentifiers
 
 public struct DeckDetailView: View {
     private enum Sheet: Identifiable {
@@ -8,6 +9,8 @@ public struct DeckDetailView: View {
         case newCard
         case editCard(Card)
         case health(CardHealth)
+        case importPDF(CardGenerationViewModel)
+        case suggestions(SuggestionDraft)
 
         var id: String {
             switch self {
@@ -15,6 +18,8 @@ public struct DeckDetailView: View {
             case .editDeck: "editDeck"
             case .newCard: "newCard"
             case .editCard(let card): "card-\(card.id)"
+            case .importPDF: "importPDF"
+            case .suggestions: "suggestions"
             }
         }
     }
@@ -23,6 +28,9 @@ public struct DeckDetailView: View {
     @State private var sheet: Sheet?
     @State private var confirmDeleteDeck = false
     @State private var cardPendingDelete: Card?
+    @State private var isChoosingPDF = false
+    /// A PDF to make cards from as soon as the deck has loaded, such as one a new deck was made from.
+    @Binding private var startingPDF: PDFImport?
 
     private let environment: AppEnvironment
     private let changes: ChangeTracker
@@ -30,18 +38,16 @@ public struct DeckDetailView: View {
     private let onPractise: () -> Void
 
     public init(
-        deckID: UUID, environment: AppEnvironment, changes: ChangeTracker, onStudy: @escaping () -> Void,
-        onPractise: @escaping () -> Void
+        deckID: UUID, environment: AppEnvironment, changes: ChangeTracker, startingPDF: Binding<PDFImport?>,
+        onStudy: @escaping () -> Void, onPractise: @escaping () -> Void
     ) {
+        _startingPDF = startingPDF
         self.environment = environment
         self.changes = changes
         self.onStudy = onStudy
         self.onPractise = onPractise
         _model = State(
-            initialValue: DeckDetailViewModel(
-                deckID: deckID, decks: environment.decks, cards: environment.cards, reviews: environment.reviews,
-                changes: changes, clock: environment.clock, dismissals: environment.dismissals,
-                settings: environment.studySettings))
+            initialValue: DeckDetailViewModel(deckID: deckID, environment: environment, changes: changes))
     }
 
     public var body: some View {
@@ -54,61 +60,78 @@ public struct DeckDetailView: View {
                 ProgressView()
             }
         }
-        .task(id: changes.revision) { await model.load() }
+        .task(id: changes.revision) {
+            await model.load()
+            if let pdf = startingPDF {
+                startingPDF = nil
+                makeCards(from: pdf)
+            }
+        }
         .errorAlert($model.errorMessage)
     }
 
+    /// The deck's page, from its title down to its cards.
+    @ViewBuilder
+    private func panels(for deck: Deck) -> some View {
+        DeckHeader(deck: deck, cardCount: model.cards.count, now: environment.clock.now)
+        // A deck with no cards has nothing to study: its Cards panel says how to add some.
+        if let ready = model.ready, !model.cards.isEmpty {
+            DeckStudyPanel(
+                ready: ready, canPractise: model.cards.contains { !$0.suspended }, onStudy: onStudy,
+                onPractise: onPractise)
+        }
+        if let draft = model.waitingSuggestions {
+            SuggestionsWaitingPanel(count: draft.suggestions.count) { sheet = .suggestions(draft) }
+        }
+        if model.examHasPassed {
+            ExamPassedPanel(
+                onComplete: { Task { await model.setStatus(.completed) } }, onSetDate: { sheet = .editDeck })
+        } else if let outlook = model.examOutlook {
+            ExamPanel(outlook: outlook)
+        }
+        if model.isSuggestingCompletion {
+            LearntPanel(
+                onComplete: { Task { await model.setStatus(.completed) } }, onNotYet: { model.dismissSuggestion() })
+        }
+        outcomesPanel(deck)
+        if !model.needsAttention.isEmpty {
+            NeedsAttentionPanel(items: model.needsAttention) { sheet = .health($0) }
+        }
+        if let activity = model.activity, activity.hasHistory {
+            Panel("Activity") { DeckActivityView(activity: activity) }
+        }
+        cardsPanel
+    }
+
     private func content(for deck: Deck) -> some View {
-        PageColumn {
-            DeckHeader(deck: deck, cardCount: model.cards.count, now: environment.clock.now)
-            // A deck with no cards has nothing to study: its Cards panel says how to add some.
-            if let ready = model.ready, !model.cards.isEmpty {
-                DeckStudyPanel(
-                    ready: ready, canPractise: model.cards.contains { !$0.suspended }, onStudy: onStudy,
-                    onPractise: onPractise)
+        PageColumn { panels(for: deck) }
+            .navigationTitle(deck.title)
+            .toolbar { toolbar(for: deck) }
+            .sheet(
+                item: $sheet, onDismiss: { Task { await model.load() } },
+                content: { sheetContent($0, deck: deck).themedSheet() }
+            )
+            .modifier(PDFOpening(isChoosing: $isChoosingPDF, open: openPDF))
+            .confirmationDialog(
+                "Delete “\(deck.title)”?", isPresented: $confirmDeleteDeck, titleVisibility: .visible
+            ) {
+                Button("Delete Deck", role: .destructive) { Task { await model.deleteDeck() } }
+            } message: {
+                let count = model.cards.count
+                Text(
+                    """
+                    This deck and its \(count) cards move to Recently Deleted. You can restore them within \
+                    \(Deck.retentionDays) days.
+                    """)
             }
-            if model.examHasPassed {
-                ExamPassedPanel(
-                    onComplete: { Task { await model.setStatus(.completed) } }, onSetDate: { sheet = .editDeck })
-            } else if let outlook = model.examOutlook {
-                ExamPanel(outlook: outlook)
+            .confirmationDialog(
+                "Delete this card?", isPresented: $cardPendingDelete.isPresent(), titleVisibility: .visible,
+                presenting: cardPendingDelete
+            ) { card in
+                Button("Delete Card", role: .destructive) { Task { await model.deleteCard(card) } }
+            } message: { _ in
+                Text("This cannot be undone.")
             }
-            if model.isSuggestingCompletion {
-                LearntPanel(
-                    onComplete: { Task { await model.setStatus(.completed) } }, onNotYet: { model.dismissSuggestion() })
-            }
-            outcomesPanel(deck)
-            if !model.needsAttention.isEmpty {
-                NeedsAttentionPanel(items: model.needsAttention) { sheet = .health($0) }
-            }
-            if let activity = model.activity, activity.hasHistory {
-                Panel("Activity") { DeckActivityView(activity: activity) }
-            }
-            cardsPanel
-        }
-        .navigationTitle(deck.title)
-        .toolbar { toolbar(for: deck) }
-        .sheet(item: $sheet) { sheetContent($0, deck: deck).themedSheet() }
-        .confirmationDialog(
-            "Delete “\(deck.title)”?", isPresented: $confirmDeleteDeck, titleVisibility: .visible
-        ) {
-            Button("Delete Deck", role: .destructive) { Task { await model.deleteDeck() } }
-        } message: {
-            let count = model.cards.count
-            Text(
-                """
-                This deck and its \(count) cards move to Recently Deleted. You can restore them within \
-                \(Deck.retentionDays) days.
-                """)
-        }
-        .confirmationDialog(
-            "Delete this card?", isPresented: $cardPendingDelete.isPresent(), titleVisibility: .visible,
-            presenting: cardPendingDelete
-        ) { card in
-            Button("Delete Card", role: .destructive) { Task { await model.deleteCard(card) } }
-        } message: { _ in
-            Text("This cannot be undone.")
-        }
     }
 
     @ViewBuilder
@@ -122,6 +145,28 @@ public struct DeckDetailView: View {
             CardEditorView(deck: deck, card: card, environment: environment, changes: changes)
         case .health(let health):
             CardHealthDetailView(health: health, deck: deck, environment: environment, changes: changes)
+        case .importPDF(let generation):
+            PDFImportView(model: generation) { self.sheet = .suggestions(generation.draft) }
+        case .suggestions(let draft):
+            SuggestedCardsView(deck: deck, draft: draft, environment: environment, changes: changes)
+        }
+    }
+
+    /// Opens a PDF the user chose or dropped, or says why it cannot be used.
+    private func openPDF(_ url: URL) {
+        do {
+            makeCards(from: try PDFImport(url: url))
+        } catch {
+            model.errorMessage = DeckDetailViewModel.message(for: error)
+        }
+    }
+
+    private func makeCards(from pdf: PDFImport) {
+        guard let deck = model.deck else { return }
+        do {
+            sheet = .importPDF(try CardGenerationViewModel(pdf: pdf, deck: deck, environment: environment))
+        } catch {
+            model.errorMessage = "The suggestions already waiting for this deck could not be read."
         }
     }
 
@@ -180,6 +225,7 @@ public struct DeckDetailView: View {
         ToolbarItem {
             PopoverMenu(title: "Deck Actions", systemImage: "ellipsis.circle") {
                 Button("Edit Deck…") { sheet = .editDeck }
+                Button("Make Cards from a PDF…") { isChoosingPDF = true }
                 Divider()
                 DeckStatusActions(status: deck.status) { status in Task { await model.setStatus(status) } }
                 Divider()
@@ -195,6 +241,13 @@ private struct CardRow: View {
     let card: Card
     let model: DeckDetailViewModel
 
+    /// The outcomes the card evidences, and where it came from: "Find a mean · Lecture 3, p. 12".
+    private var details: String {
+        let outcomes = card.outcomeIDs.compactMap(model.outcomeText(for:))
+        let linked = outcomes.isEmpty ? "No outcomes linked" : outcomes.joined(separator: " · ")
+        return [linked, card.source?.citation].compactMap { $0 }.joined(separator: " · ")
+    }
+
     var body: some View {
         ScaledHStack(alignment: .top, spacing: 10) {
             Image(systemName: card.content.kind == .multipleChoice ? "list.bullet.circle" : "text.alignleft")
@@ -209,12 +262,7 @@ private struct CardRow: View {
                     if card.suspended {
                         Label("Suspended", systemImage: "pause.circle.fill").foregroundStyle(.warning)
                     }
-                    if card.outcomeIDs.isEmpty {
-                        Text("No outcomes linked").foregroundStyle(.secondaryText)
-                    } else {
-                        Text(card.outcomeIDs.compactMap(model.outcomeText(for:)).joined(separator: " · "))
-                            .lineLimit(1).foregroundStyle(.secondaryText)
-                    }
+                    Text(details).lineLimit(1).foregroundStyle(.secondaryText)
                 }
                 .scaledFont(.callout)
             }
@@ -260,5 +308,25 @@ private struct OutcomeRow: View {
         } else {
             Text(item.cardCount == 1 ? "1 card" : "\(item.cardCount) cards").foregroundStyle(.secondaryText)
         }
+    }
+}
+
+/// Opens a PDF chosen with the file picker or dropped on the page, the same way either way.
+private struct PDFOpening: ViewModifier {
+    @Binding var isChoosing: Bool
+    let open: (URL) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .fileImporter(isPresented: $isChoosing, allowedContentTypes: [.pdf]) { result in
+                if case .success(let url) = result { open(url) }
+            }
+            .dropDestination(for: URL.self) { urls, _ in
+                guard let url = urls.first(where: { UTType(filenameExtension: $0.pathExtension) == .pdf }) else {
+                    return false
+                }
+                open(url)
+                return true
+            }
     }
 }

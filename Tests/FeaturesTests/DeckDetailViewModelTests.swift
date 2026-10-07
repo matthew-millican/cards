@@ -8,10 +8,7 @@ import Testing
 @Suite("DeckDetailViewModel")
 struct DeckDetailViewModelTests {
     private func model(_ harness: Harness, deck: Deck) -> DeckDetailViewModel {
-        DeckDetailViewModel(
-            deckID: deck.id, decks: harness.store, cards: harness.store, reviews: harness.store,
-            changes: harness.changes, clock: harness.clock,
-            dismissals: Dismissals(defaults: Harness.freshDefaults()), settings: harness.studySettings)
+        DeckDetailViewModel(deckID: deck.id, environment: harness.environment(), changes: harness.changes)
     }
 
     @Test("loads the deck and its cards")
@@ -42,6 +39,27 @@ struct DeckDetailViewModelTests {
         try await harness.store.save(deck.withStatus(.completed, at: harness.clock.now))
         await detail.load()
         #expect(detail.ready == nil)
+    }
+
+    @Test("suggested cards waiting for review are found; a draft with none is not")
+    func waitingSuggestions() async throws {
+        let harness = Harness()
+        let deck = harness.deck("D")
+        try await harness.store.save(deck)
+        let detail = model(harness, deck: deck)
+        await detail.load()
+        #expect(detail.waitingSuggestions == nil)
+
+        var draft = SuggestionDraft(deckID: deck.id)
+        draft.failedPages = [1...20]
+        try harness.drafts.save(draft)
+        await detail.load()
+        #expect(detail.waitingSuggestions == nil, "nothing to review")
+
+        draft.suggestions = [Suggestion(card: harness.mcCard(deckID: deck.id))]
+        try harness.drafts.save(draft)
+        await detail.load()
+        #expect(detail.waitingSuggestions == draft)
     }
 
     @Test("a missing or deleted deck is reported as missing")

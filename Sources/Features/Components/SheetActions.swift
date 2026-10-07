@@ -4,9 +4,17 @@ extension View {
     /// The buttons along the bottom of a sheet, in the theme's colours. The system's own sheet toolbar keeps its own
     /// colours and draws every button alike, so sheets use this in its place.
     func sheetActions(@ViewBuilder _ actions: () -> some View) -> some View {
+        sheetActions(status: { EmptyView() }, actions)
+    }
+
+    /// Like `sheetActions(_:)`, with a line of status on the left, such as the progress of a long task, so it can
+    /// be seen however far the sheet is scrolled.
+    func sheetActions(@ViewBuilder status: () -> some View, @ViewBuilder _ actions: () -> some View) -> some View {
+        let status = status()
         let actions = actions()
         return safeAreaInset(edge: .bottom, spacing: 0) {
             ScaledHStack(spacing: 12) {
+                status
                 Spacer(minLength: 0)
                 actions
             }

@@ -36,8 +36,8 @@ struct CardsApp: App {
         #endif
     }
 
-    /// Debug builds only: `-OpenDeck <title>`, `-OpenSettings`, `-OpenNeedsAttention` or `-OpenNewDeck`
-    /// start on that screen.
+    /// Debug builds only: `-OpenDeck <title>`, `-OpenSettings`, `-OpenNeedsAttention`, `-OpenNewDeck` or
+    /// `-OpenWelcome` start on that screen, and `-OpenSamplePDF` makes a new deck from a sample PDF.
     private var startScreen: StartScreen? {
         #if DEBUG
             let arguments = ProcessInfo.processInfo.arguments
@@ -48,6 +48,9 @@ struct CardsApp: App {
             if arguments.contains("-OpenNeedsAttention") { return .needsAttention }
             if arguments.contains("-OpenNewDeck") { return .newDeck }
             if arguments.contains("-OpenWelcome") { return .welcome }
+            if arguments.contains("-OpenSamplePDF") {
+                return .newDeckFromPDF(SamplePDF.make(), title: "Sample Lecture")
+            }
         #endif
         return nil
     }

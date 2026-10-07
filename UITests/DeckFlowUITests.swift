@@ -209,6 +209,35 @@ final class DeckFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testMakeCardsFromAPDF() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITests", "-OpenSamplePDF"]
+        app.launch()
+
+        // Choose, then see the cost before anything is made
+        let estimate = app.buttons["estimateButton"]
+        XCTAssertTrue(estimate.waitForExistence(timeout: 10))
+        snap(app, "pdf-1-choices")
+        estimate.click()
+        let generate = app.buttons["generateButton"]
+        XCTAssertTrue(generate.waitForExistence(timeout: 5))
+        generate.click()
+
+        // Review the suggestions, then add them
+        let review = app.buttons["reviewSuggestionsButton"]
+        XCTAssertTrue(review.waitForExistence(timeout: 10))
+        snap(app, "pdf-2-generated")
+        review.click()
+        let add = app.buttons["addSuggestionsButton"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        snap(app, "pdf-3-review")
+        add.click()
+        XCTAssertTrue(add.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Cards (3)"].waitForExistence(timeout: 5))
+        snap(app, "pdf-4-deck")
+    }
+
+    @MainActor
     func testWrittenAnswerIsGradedAndOverridden() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-UITests"]

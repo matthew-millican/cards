@@ -71,18 +71,15 @@ struct StudySettingsTests {
         try await harness.store.save(card)
         for daysAgo in [4.0, 3, 2, 1] { try await harness.recordReview(card, .incorrect, daysAgo: daysAgo) }
 
-        func flaggedCount(_ settings: StudySettings) async -> Int {
+        func flaggedCount() async -> Int {
             let detail = DeckDetailViewModel(
-                deckID: deck.id, decks: harness.store, cards: harness.store, reviews: harness.store,
-                changes: harness.changes, clock: harness.clock,
-                dismissals: Dismissals(defaults: Harness.freshDefaults()),
-                settings: settings)
+                deckID: deck.id, environment: harness.environment(), changes: harness.changes)
             await detail.load()
             return detail.needsAttention.count
         }
 
-        #expect(await flaggedCount(harness.studySettings) == 0)
+        #expect(await flaggedCount() == 0)
         harness.studySettings.cardHealth.reviewsForAccuracy = 3
-        #expect(await flaggedCount(harness.studySettings) == 1)
+        #expect(await flaggedCount() == 1)
     }
 }

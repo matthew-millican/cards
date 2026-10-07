@@ -50,6 +50,27 @@ struct DeckStudyPanel: View {
     }
 }
 
+/// Suggested cards from a PDF that have not been reviewed yet.
+struct SuggestionsWaitingPanel: View {
+    let count: Int
+    let onReview: () -> Void
+
+    var body: some View {
+        Panel {
+            FittingStack(spacing: 12) {
+                Label(
+                    count == 1
+                        ? "1 suggested card is waiting for review" : "\(count) suggested cards are waiting for review",
+                    systemImage: "sparkles")
+                Spacer(minLength: 0)
+                Button("Review", action: onReview)
+                    .buttonStyle(.prominent)
+                    .accessibilityIdentifier("reviewWaitingSuggestionsButton")
+            }
+        }
+    }
+}
+
 /// The deck's problem cards, each opening its evidence.
 struct NeedsAttentionPanel: View {
     let items: [CardHealth]

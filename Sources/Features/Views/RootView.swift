@@ -8,6 +8,8 @@ public enum StartScreen: Equatable, Sendable {
     case needsAttention
     case newDeck
     case welcome
+    /// A new deck made from this PDF, as if it had been chosen with New Deck from a PDF.
+    case newDeckFromPDF(Data, title: String)
 }
 
 /// The app's main screen: deck library on the left, selected deck on the right.
@@ -62,6 +64,9 @@ public struct RootView: View {
     @State private var today: TodayViewModel
     @State private var selection: UUID?
     @State private var session = SessionRequest()
+    @State private var isChoosingPDFForNewDeck = false
+    /// A PDF a new deck was just made from, for its page to start making cards from.
+    @State private var startingPDF: PDFImport?
     @State private var sheet: Sheet?
     @State private var backup: BackupViewModel
 
@@ -98,8 +103,13 @@ public struct RootView: View {
                 onShowAttention: { sheet = .needsAttention },
                 onExport: { includingHistory in Task { await backup.export(includingHistory: includingHistory) } },
                 onImport: { backup.isImporting = true },
+                onNewDeckFromPDF: { isChoosingPDFForNewDeck = true },
                 onShowSettings: showSettings
             )
+            // Its own file picker: the window's one is for importing a library.
+            .fileImporter(isPresented: $isChoosingPDFForNewDeck, allowedContentTypes: [.pdf]) { result in
+                if case .success(let url) = result { Task { await newDeck { try PDFImport(url: url) } } }
+            }
             #if os(macOS)
                 .safeAreaInset(edge: .bottom, spacing: 0) { AmbientBar(modes: modes) }
             #endif
@@ -117,7 +127,7 @@ public struct RootView: View {
             } else if let selection {
                 NavigationStack {
                     DeckDetailView(
-                        deckID: selection, environment: environment, changes: changes,
+                        deckID: selection, environment: environment, changes: changes, startingPDF: $startingPDF,
                         onStudy: { study(.deck(selection)) },
                         onPractise: { startSession(SessionRequest(scope: .deck(selection), isPractice: true)) })
                 }
@@ -172,6 +182,7 @@ public struct RootView: View {
         case .needsAttention: sheet = .needsAttention
         case .newDeck: sheet = .newDeck
         case .welcome: sheet = .welcome
+        case .newDeckFromPDF(let data, let title): Task { await newDeck { try PDFImport(data: data, title: title) } }
         }
     }
 
@@ -182,6 +193,18 @@ public struct RootView: View {
         #else
             sheet = .settings
         #endif
+    }
+
+    /// Makes a deck named after the PDF that `open` opens, opens the deck, and starts making cards from the PDF.
+    private func newDeck(fromPDF open: () throws -> PDFImport) async {
+        do {
+            let pdf = try open()
+            guard let deck = await library.createDeck(titled: pdf.title) else { return }
+            startingPDF = pdf
+            selection = deck.id
+        } catch {
+            library.errorMessage = DeckLibraryViewModel.message(for: error)
+        }
     }
 
     /// Shows the Today screen, leaving any session.

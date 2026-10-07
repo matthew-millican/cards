@@ -11,10 +11,7 @@ struct CardRewriteTests {
     private let harness = Harness()
 
     private func problem(_ deck: Deck) async throws -> CardHealth {
-        let detail = DeckDetailViewModel(
-            deckID: deck.id, decks: harness.store, cards: harness.store, reviews: harness.store,
-            changes: harness.changes, clock: harness.clock, dismissals: Dismissals(defaults: Harness.freshDefaults()),
-            settings: harness.studySettings)
+        let detail = DeckDetailViewModel(deckID: deck.id, environment: harness.environment(), changes: harness.changes)
         await detail.load()
         return try #require(detail.needsAttention.first)
     }
@@ -95,10 +92,7 @@ struct CardRewriteTests {
         await rewrite.suggest()
         await rewrite.apply()
 
-        let detail = DeckDetailViewModel(
-            deckID: deck.id, decks: harness.store, cards: harness.store, reviews: harness.store,
-            changes: harness.changes, clock: harness.clock, dismissals: Dismissals(defaults: Harness.freshDefaults()),
-            settings: harness.studySettings)
+        let detail = DeckDetailViewModel(deckID: deck.id, environment: harness.environment(), changes: harness.changes)
         await detail.load()
         #expect(detail.needsAttention.isEmpty)
     }

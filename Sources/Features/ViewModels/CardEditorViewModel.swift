@@ -25,7 +25,7 @@ public final class CardEditorViewModel: ViewModel {
     private let createdAt: Date
     private let suspended: Bool
     /// Where the card came from. Editing keeps it: the card still draws on the same pages.
-    private let source: CardSource?
+    public let source: CardSource?
     /// Stands in for "no option chosen", so `currentCard` stays valid (and stable) while the user hasn't picked.
     private let noSelection = UUID()
     /// Where a finished card goes: into the deck, or back to the review of suggested cards.

@@ -20,6 +20,7 @@ struct DeckLibraryView: View {
     let onShowAttention: () -> Void
     let onExport: (_ includingHistory: Bool) -> Void
     let onImport: () -> Void
+    let onNewDeckFromPDF: () -> Void
     let onShowSettings: () -> Void
 
     @State private var deckPendingDelete: Deck?
@@ -66,6 +67,8 @@ struct DeckLibraryView: View {
             }
             ToolbarItem {
                 PopoverMenu(title: "More", systemImage: "ellipsis.circle") {
+                    Button("New Deck from a PDF…", action: onNewDeckFromPDF)
+                    Divider()
                     Button("Needs Attention…", action: onShowAttention)
                     Button("Recently Deleted (\(model.deletedCount))", action: onShowDeleted)
                     Divider()
@@ -75,7 +78,7 @@ struct DeckLibraryView: View {
                     Divider()
                     Button("Settings…", action: onShowSettings)
                 }
-                .help("Needs Attention, Recently Deleted, import and export, and Settings")
+                .help("New deck from a PDF, Needs Attention, Recently Deleted, import and export, and Settings")
             }
         }
         .confirmationDialog(

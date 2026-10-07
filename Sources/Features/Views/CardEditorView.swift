@@ -23,6 +23,11 @@ public struct CardEditorView: View {
 
     public var body: some View {
         Form {
+            if let source = model.source {
+                ScaledSection {
+                    Label("Made from \(source.citation)", systemImage: "doc.richtext").foregroundStyle(.secondaryText)
+                }
+            }
             if !model.visibleIssues.isEmpty {
                 ScaledSection { IssueList(messages: model.visibleIssues.map(\.message)) }
             }

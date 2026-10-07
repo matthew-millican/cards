@@ -63,6 +63,12 @@ public final class DeckLibraryViewModel: ViewModel {
         await mutate { try await decks.save(deck.withStatus(status, at: clock.now)) }
     }
 
+    /// Creates an empty deck titled `title` (shortened if too long), or returns nil and shows why it could not be.
+    public func createDeck(titled title: String) async -> Deck? {
+        let deck = Deck(title: String(title.trimmed.prefix(Deck.maxTitleLength)), createdAt: clock.now)
+        return await mutate { try await decks.save(deck) } ? deck : nil
+    }
+
     /// Moves the deck to Recently Deleted.
     public func delete(_ deck: Deck) async {
         await mutate { try await decks.softDelete(id: deck.id, at: clock.now) }
