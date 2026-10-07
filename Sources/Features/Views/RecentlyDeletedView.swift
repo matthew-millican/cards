@@ -27,7 +27,7 @@ public struct RecentlyDeletedView: View {
                         HStack {
                             ScaledVStack(alignment: .leading, spacing: 2) {
                                 Text(row.deck.title).scaledFont(.headline)
-                                Text(row.daysRemaining == 1 ? "1 day left" : "\(row.daysRemaining) days left")
+                                Text("\(row.daysRemaining.counted("day")) left")
                                     .scaledFont(.caption).foregroundStyle(.secondaryText)
                             }
                             Spacer()

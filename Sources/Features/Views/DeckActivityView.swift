@@ -1,4 +1,5 @@
 import Charts
+import Domain
 import Scheduling
 import SwiftUI
 
@@ -60,13 +61,14 @@ struct DeckActivityView: View {
         guard !values.isEmpty else { return "No reviews yet" }
         let average = values.reduce(0, +) / Double(values.count)
         let percent = FloatingPointFormatStyle<Double>.Percent().precision(.fractionLength(0))
-        return "Right \(average.formatted(percent)) of the time, on average, over \(values.count) days of study"
+        return
+            "Right \(average.formatted(percent)) of the time, on average, over \(values.count.counted("day")) of study"
     }
 
     private var forecastSummary: String {
         let today = activity.forecast.first?.due ?? 0
         let thisWeek = activity.forecast.prefix(7).map(\.due).reduce(0, +)
-        return "\(today) cards due today, \(thisWeek) in the next 7 days"
+        return "\(today.counted("card")) due today, \(thisWeek) in the next 7 days"
     }
 
     private func chart(_ title: String, caption: String, @ViewBuilder content: () -> some View) -> some View {

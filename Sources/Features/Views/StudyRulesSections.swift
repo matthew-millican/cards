@@ -1,3 +1,4 @@
+import Domain
 import Scheduling
 import SwiftUI
 
@@ -26,14 +27,17 @@ struct StudyRulesSections: View {
     private var learntSection: some View {
         ScaledSection {
             Stepper(
-                "At least \(model.learnt.cardsPerOutcome) cards per outcome", value: $model.learnt.cardsPerOutcome,
+                "At least \(model.learnt.cardsPerOutcome.counted("card")) per outcome",
+                value: $model.learnt.cardsPerOutcome,
                 in: 1...10)
             Stepper("Recall of at least \(percent(model.learnt.retrievability))", value: recallPercent, in: 70...99)
             Stepper(
-                "Each card answered in \(model.learnt.sessionReviews) sessions", value: $model.learnt.sessionReviews,
+                "Each card answered in \(model.learnt.sessionReviews.counted("session"))",
+                value: $model.learnt.sessionReviews,
                 in: 1...10)
             Stepper(
-                "On at least \(model.learnt.reviewDays) different days", value: $model.learnt.reviewDays, in: 1...5)
+                "On at least \(model.learnt.reviewDays.counted("different day"))", value: $model.learnt.reviewDays,
+                in: 1...5)
         } header: {
             Text("When a deck looks learnt")
         } footer: {

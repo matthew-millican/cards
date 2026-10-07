@@ -62,7 +62,7 @@ struct SuggestedCardsView: View {
         ScaledVStack(alignment: .leading, spacing: 12) {
             Text(summary).scaledFont(.title3, weight: .semibold)
             if model.draft.unusable > 0 {
-                Text("\(model.draft.unusable) more were not valid cards, so were left out.")
+                Text(model.draft.unusableText(afterSummary: true))
                     .foregroundStyle(.secondaryText)
             }
             if !model.draft.failedPages.isEmpty {
@@ -85,7 +85,7 @@ struct SuggestedCardsView: View {
 
     private var summary: String {
         let count = model.draft.suggestions.count
-        return "\(count) suggestions for “\(model.deck.title)”, \(model.keptCount) kept"
+        return "\(count.counted("suggestion")) for “\(model.deck.title)”, \(model.keptCount) kept"
     }
 
     private var list: some View {
@@ -182,5 +182,15 @@ extension CardSource {
     var citation: String {
         pages.count == 1
             ? "\(document), p. \(pages.lowerBound)" : "\(document), pp. \(pages.lowerBound)–\(pages.upperBound)"
+    }
+}
+
+extension SuggestionDraft {
+    /// Says how many suggestions were not valid cards: "1 suggestion was not a valid card, so was left out." After
+    /// a count of the suggestions, it says "2 more were …" instead.
+    func unusableText(afterSummary: Bool = false) -> String {
+        let subject = afterSummary ? "\(unusable) more" : unusable.counted("suggestion")
+        return unusable == 1
+            ? "\(subject) was not a valid card, so was left out." : "\(subject) were not valid cards, so were left out."
     }
 }

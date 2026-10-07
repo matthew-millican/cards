@@ -197,7 +197,9 @@ public struct SettingsView: View {
                 options: ((ambient.config.activeFromHour + 1)...24).map {
                     PickerOption(value: $0, title: AmbientConfig.hourName($0))
                 })
-            Stepper("At most \(ambient.config.dailyCap) cards a day", value: $ambient.config.dailyCap, in: 1...100)
+            Stepper(
+                "At most \(ambient.config.dailyCap.counted("card")) a day", value: $ambient.config.dailyCap, in: 1...100
+            )
             ScopePicker(scope: $ambient.config.scope, decks: ambient.availableDecks)
             #if os(macOS)
                 LaunchAtLoginToggle()

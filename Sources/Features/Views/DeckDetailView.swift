@@ -120,7 +120,7 @@ public struct DeckDetailView: View {
                 let count = model.cards.count
                 Text(
                     """
-                    This deck and its \(count) cards move to Recently Deleted. You can restore them within \
+                    This deck and its \(count.counted("card")) move to Recently Deleted. You can restore them within \
                     \(Deck.retentionDays) days.
                     """)
             }
@@ -306,7 +306,7 @@ private struct OutcomeRow: View {
             )
             .foregroundStyle(.warning)
         } else {
-            Text(item.cardCount == 1 ? "1 card" : "\(item.cardCount) cards").foregroundStyle(.secondaryText)
+            Text(item.cardCount.counted("card")).foregroundStyle(.secondaryText)
         }
     }
 }

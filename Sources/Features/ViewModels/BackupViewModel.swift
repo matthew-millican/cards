@@ -47,7 +47,7 @@ final class BackupViewModel: ViewModel {
 
 extension RestoreResult {
     var summary: String {
-        var sentences = [imported.isEmpty ? "No new decks were added." : "Added \(Self.decks(imported.count))."]
+        var sentences = [imported.isEmpty ? "No new decks were added." : "Added \(imported.count.counted("deck"))."]
         switch skipped.count {
         case 0: break
         case 1: sentences.append("1 deck was already in your library and was left as it is.")
@@ -55,6 +55,4 @@ extension RestoreResult {
         }
         return sentences.joined(separator: " ")
     }
-
-    private static func decks(_ count: Int) -> String { count == 1 ? "1 deck" : "\(count) decks" }
 }

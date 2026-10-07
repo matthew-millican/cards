@@ -108,10 +108,10 @@ public final class CardRewriteViewModel: ViewModel {
         let percent = FloatingPointFormatStyle<Double>.Percent().precision(.fractionLength(0))
         var lines = [
             """
-            Reviewed \(health.reviews) times, and answered correctly in \(health.accuracy.formatted(percent)) of the \
-            recent ones
+            Reviewed \(health.reviews.counted("time")), and answered correctly in \
+            \(health.accuracy.formatted(percent)) of the recent ones
             """,
-            "\(health.lapses) times it was answered badly after being answered well",
+            "\(health.lapses.counted("time")) it was answered badly after being answered well",
         ]
         if health.dontKnowShare > 0 {
             lines.append("\"I don't know\" was the answer in \(health.dontKnowShare.formatted(percent)) of the reviews")

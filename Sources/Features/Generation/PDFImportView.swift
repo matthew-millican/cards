@@ -50,7 +50,7 @@ struct PDFImportView: View {
     private var documentSection: some View {
         ScaledSection {
             Label(model.pdf.title, systemImage: "doc.richtext").scaledFont(.headline)
-            Text("\(model.pdf.pageCount) pages, for “\(model.deck.title)”").foregroundStyle(.secondaryText)
+            Text("\(model.pdf.pageCount.counted("page")), for “\(model.deck.title)”").foregroundStyle(.secondaryText)
             if !model.pdf.hasText {
                 Label(
                     """
@@ -77,7 +77,7 @@ struct PDFImportView: View {
         } header: {
             Text("Pages")
         } footer: {
-            Text("\(model.pages.count) of \(model.pdf.pageCount) pages")
+            Text("\(model.pages.count) of \(model.pdf.pageCount.counted("page"))")
         }
     }
 
@@ -108,7 +108,8 @@ struct PDFImportView: View {
         } header: {
             Text("What to make")
         } footer: {
-            Text("About \(model.amount.cards(forPages: model.pages.count)) cards. Every one is yours to review first.")
+            let cards = model.amount.cards(forPages: model.pages.count)
+            Text("About \(cards.counted("card")). Every one is yours to review first.")
         }
     }
 
@@ -162,7 +163,7 @@ struct PDFImportView: View {
     private var finishedRows: some View {
         Label(suggestionCount, systemImage: "checkmark.circle.fill").foregroundStyle(.success)
         if model.draft.unusable > 0 {
-            Text("\(model.draft.unusable) suggestions were not valid cards, so were left out.")
+            Text(model.draft.unusableText())
                 .foregroundStyle(.secondaryText)
         }
         if !model.draft.failedPages.isEmpty {
@@ -174,7 +175,7 @@ struct PDFImportView: View {
 
     private var suggestionCount: String {
         let count = model.draft.suggestions.count
-        return count == 1 ? "1 suggestion ready to review" : "\(count) suggestions ready to review"
+        return "\(count.counted("suggestion")) ready to review"
     }
 
     // MARK: Actions

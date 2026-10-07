@@ -20,12 +20,8 @@ struct DeckHeader: View {
     }
 
     private var summary: String {
-        let cards = cardCount == 1 ? "1 card" : "\(cardCount) cards"
-        switch deck.outcomes.count {
-        case 0: return cards
-        case 1: return "\(cards) · 1 outcome"
-        case let count: return "\(cards) · \(count) outcomes"
-        }
+        let cards = cardCount.counted("card")
+        return deck.outcomes.isEmpty ? cards : "\(cards) · \(deck.outcomes.count.counted("outcome"))"
     }
 }
 
@@ -140,8 +136,8 @@ struct ExamPanel: View {
             if outlook.notStarted > 0 {
                 Text(
                     """
-                    \(outlook.notStarted) cards not started yet. Starting about \(outlook.newCardsPerDay) a day \
-                    keeps them on pace.
+                    \(outlook.notStarted.counted("card")) not started yet. Starting about \(outlook.newCardsPerDay) \
+                    a day keeps them on pace.
                     """
                 ).foregroundStyle(.secondaryText)
             }

@@ -18,7 +18,8 @@ extension ModeController {
         case .pause:
             return "Paused until \(when)"
         case .dailyCap:
-            return "Today's \(config.dailyCap) cards are done. Next card \(when)."
+            let done = config.dailyCap == 1 ? "Today's card is done" : "Today's \(config.dailyCap) cards are done"
+            return "\(done). Next card \(when)."
         case .activeHours:
             let from = AmbientConfig.hourName(config.activeFromHour)
             let until = AmbientConfig.hourName(config.activeUntilHour)

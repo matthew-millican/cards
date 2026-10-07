@@ -262,7 +262,7 @@ private struct DeckRow: View {
 
     /// For example "24 cards · 13 ready".
     private var counts: String {
-        let cards = row.cardCount == 1 ? "1 card" : "\(row.cardCount) cards"
+        let cards = row.cardCount.counted("card")
         return cardsReady > 0 ? "\(cards) · \(cardsReady) ready" : cards
     }
 
