@@ -120,12 +120,13 @@ private struct AppParts {
         let panel: AmbientPanelController
     #endif
 
-    init(environment: AppEnvironment) {
+    /// `preferences` is where the mode and appearance are kept, the same as `environment`'s other choices.
+    init(environment: AppEnvironment, preferences: UserDefaults) {
         self.environment = environment
         changes = ChangeTracker()
         ambient = AmbientViewModel(environment: environment, changes: changes)
-        modes = ModeController(ambient: ambient)
-        appearance = AppearanceModel()
+        modes = ModeController(ambient: ambient, defaults: preferences)
+        appearance = AppearanceModel(defaults: preferences)
         #if os(macOS)
             panel = AmbientPanelController(model: ambient, appearance: appearance)
         #endif
@@ -150,13 +151,24 @@ private enum Startup {
         return arguments.contains("-UITests") || arguments.contains("-DemoData")
     }
 
+    /// Where the user's choices are kept. UI tests use a set of their own that starts empty, so a test run never
+    /// changes the user's theme, mode or study rules. Demo data keeps the user's own, so it looks as they chose.
+    private static func preferences() -> UserDefaults {
+        let testSuite = "uitests"
+        guard ProcessInfo.processInfo.arguments.contains("-UITests"), let tests = UserDefaults(suiteName: testSuite)
+        else { return .standard }
+        tests.removePersistentDomain(forName: testSuite)
+        return tests
+    }
+
     @MainActor
     static func make() -> Startup {
         let throwaway = usesThrowawayLibrary
+        let preferences = preferences()
         do {
             let store = CardsStore(modelContainer: try PersistenceController.makeContainer(inMemory: throwaway))
             let keys: any APIKeyStore = throwaway ? InMemoryKeyStore() : KeychainKeyStore()
-            let settings = GradingSettings()
+            let settings = GradingSettings(defaults: preferences)
             let grader: any AnswerGrader = throwaway ? UITestGrader() : AnthropicGrader(keys: keys, settings: settings)
             let improver: any CardImprover =
                 throwaway ? UITestImprover() : AnthropicCardImprover(keys: keys, settings: settings)
@@ -164,7 +176,8 @@ private enum Startup {
                 AppParts(
                     environment: AppEnvironment(
                         decks: store, cards: store, reviews: store, grader: grader, improver: improver, apiKeys: keys,
-                        gradingSettings: settings, snapshots: throwaway ? nil : snapshots(of: store))))
+                        preferences: preferences, snapshots: throwaway ? nil : snapshots(of: store)),
+                    preferences: preferences))
         } catch {
             return .failed("The database could not be opened (\(String(describing: type(of: error)))).")
         }

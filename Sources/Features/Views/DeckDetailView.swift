@@ -40,7 +40,8 @@ public struct DeckDetailView: View {
         _model = State(
             initialValue: DeckDetailViewModel(
                 deckID: deckID, decks: environment.decks, cards: environment.cards, reviews: environment.reviews,
-                changes: changes, clock: environment.clock, settings: environment.studySettings))
+                changes: changes, clock: environment.clock, dismissals: environment.dismissals,
+                settings: environment.studySettings))
     }
 
     public var body: some View {

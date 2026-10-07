@@ -9,12 +9,12 @@ import Testing
 @Suite("Needs attention")
 struct NeedsAttentionTests {
     private let harness = Harness()
-    private let dismissals = Dismissals(defaults: Harness.freshDefaults())
 
     private func detail(_ deck: Deck) -> DeckDetailViewModel {
         DeckDetailViewModel(
             deckID: deck.id, decks: harness.store, cards: harness.store, reviews: harness.store,
-            changes: harness.changes, clock: harness.clock, dismissals: dismissals, settings: harness.studySettings)
+            changes: harness.changes, clock: harness.clock, dismissals: harness.dismissals,
+            settings: harness.studySettings)
     }
 
     /// The deck's first problem card, as the deck screen lists it.
@@ -26,8 +26,7 @@ struct NeedsAttentionTests {
 
     private func cardModel(_ health: CardHealth, in deck: Deck) -> CardHealthViewModel {
         CardHealthViewModel(
-            health: health, deck: deck, environment: harness.environment(), changes: harness.changes,
-            dismissals: dismissals)
+            health: health, deck: deck, environment: harness.environment(), changes: harness.changes)
     }
 
     @Test("a deck lists its problem cards, and a healthy deck lists none")
@@ -79,7 +78,7 @@ struct NeedsAttentionTests {
         let (done, _) = try await harness.deckWithProblemCard("Done")
         try await harness.store.save(done.withStatus(.completed, at: harness.clock.now))
 
-        let overview = NeedsAttentionViewModel(environment: harness.environment(), dismissals: dismissals)
+        let overview = NeedsAttentionViewModel(environment: harness.environment())
         await overview.load()
         #expect(Set(overview.groups.map(\.deck.title)) == ["First", "Second"])
         #expect(overview.groups.first { $0.deck.id == first.id }?.cards.map(\.id) == [firstCard.id])

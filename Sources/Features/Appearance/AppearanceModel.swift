@@ -30,7 +30,7 @@ public final class AppearanceModel {
     private static let themeKey = "appearance.theme"
     private let defaults: UserDefaults
 
-    public init(defaults: UserDefaults = .standard, systemIsDark: Bool? = nil) {
+    public init(defaults: UserDefaults, systemIsDark: Bool? = nil) {
         self.defaults = defaults
         self.systemIsDark = systemIsDark ?? Self.currentSystemIsDark()
         textSize = defaults.object(forKey: Self.textSizeKey).flatMap { $0 as? Int }.flatMap(TextSize.init) ?? .standard

@@ -1,4 +1,5 @@
 public import Domain
+public import Foundation
 public import Grading
 public import Observation
 
@@ -19,18 +20,21 @@ public struct AppEnvironment: Sendable {
     public let grader: any AnswerGrader
     public let improver: any CardImprover
     public let apiKeys: any APIKeyStore
-    public let gradingSettings: GradingSettings
     public let clock: any AppClock
     /// Daily copies of the library. Nil where none are kept, such as in UI tests.
     public let snapshots: BackupSnapshots?
+    /// The user's choices, all kept in the same `preferences`.
+    public let gradingSettings: GradingSettings
     public let studySettings: StudySettings
+    public let ambientSettings: AmbientSettings
+    public let dismissals: Dismissals
 
+    /// `preferences` is where the user's choices are kept: the standard ones, or a separate set for UI tests, so a
+    /// test run never changes the user's own.
     public init(
         decks: any DeckRepository, cards: any CardRepository, reviews: any ReviewRepository,
-        grader: any AnswerGrader, improver: any CardImprover, apiKeys: any APIKeyStore,
-        gradingSettings: GradingSettings,
-        clock: any AppClock = SystemClock(), snapshots: BackupSnapshots? = nil,
-        studySettings: StudySettings = StudySettings()
+        grader: any AnswerGrader, improver: any CardImprover, apiKeys: any APIKeyStore, preferences: UserDefaults,
+        clock: any AppClock = SystemClock(), snapshots: BackupSnapshots? = nil
     ) {
         self.decks = decks
         self.cards = cards
@@ -38,9 +42,11 @@ public struct AppEnvironment: Sendable {
         self.grader = grader
         self.improver = improver
         self.apiKeys = apiKeys
-        self.gradingSettings = gradingSettings
         self.clock = clock
         self.snapshots = snapshots
-        self.studySettings = studySettings
+        gradingSettings = GradingSettings(defaults: preferences)
+        studySettings = StudySettings(defaults: preferences)
+        ambientSettings = AmbientSettings(defaults: preferences)
+        dismissals = Dismissals(defaults: preferences)
     }
 }

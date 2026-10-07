@@ -45,7 +45,14 @@ public struct RootView: View {
     private let appearance: AppearanceModel
     private let start: StartScreen?
     private let showsWelcome: Bool
-    private let dismissals = Dismissals()
+    private var dismissals: Dismissals { environment.dismissals }
+    /// The sidebar's widths. It opens wider as the text grows, but no wider than `sidebarMaxIdealWidth`, so large text
+    /// leaves the deck page most of the window; it can still be dragged wider. Its rows wrap or shorten to fit.
+    private static let sidebarMinWidth: CGFloat = 260
+    private static let sidebarIdealWidth: CGFloat = 300
+    private static let sidebarMaxIdealWidth: CGFloat = 380
+    private static let sidebarMaxWidth: CGFloat = 420
+
     @Environment(\.textScale) private var textScale
     #if os(macOS)
         @Environment(\.openSettings) private var openSettings
@@ -96,7 +103,9 @@ public struct RootView: View {
             #if os(macOS)
                 .safeAreaInset(edge: .bottom, spacing: 0) { AmbientBar(modes: modes) }
             #endif
-            .navigationSplitViewColumnWidth(min: 260 * textScale, ideal: 300 * textScale, max: 420 * textScale)
+            .navigationSplitViewColumnWidth(
+                min: Self.sidebarMinWidth, ideal: min(Self.sidebarIdealWidth * textScale, Self.sidebarMaxIdealWidth),
+                max: Self.sidebarMaxWidth * textScale)
         } detail: {
             if modes.mode == .session {
                 NavigationStack {

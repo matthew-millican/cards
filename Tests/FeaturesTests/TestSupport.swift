@@ -184,12 +184,15 @@ struct Harness {
         return defaults
     }
 
-    let gradingSettings = GradingSettings(defaults: Harness.freshDefaults())
-    let ambientSettings = AmbientSettings(defaults: Harness.freshDefaults())
-    let studySettings = StudySettings(defaults: Harness.freshDefaults())
+    /// The choices every environment from this harness keeps, apart from other tests and the real app.
+    let preferences = Harness.freshDefaults()
+    var gradingSettings: GradingSettings { GradingSettings(defaults: preferences) }
+    var ambientSettings: AmbientSettings { AmbientSettings(defaults: preferences) }
+    var studySettings: StudySettings { StudySettings(defaults: preferences) }
+    var dismissals: Dismissals { Dismissals(defaults: preferences) }
 
     func ambient(reviews: (any ReviewRepository)? = nil) -> AmbientViewModel {
-        AmbientViewModel(environment: environment(reviews: reviews), changes: changes, settings: ambientSettings)
+        AmbientViewModel(environment: environment(reviews: reviews), changes: changes)
     }
 
     func modes(ambient: AmbientViewModel, defaults: UserDefaults = Harness.freshDefaults()) -> ModeController {
@@ -202,8 +205,8 @@ struct Harness {
     ) -> AppEnvironment {
         AppEnvironment(
             decks: store, cards: store, reviews: reviews ?? store, grader: grader ?? self.grader,
-            improver: improver ?? self.improver, apiKeys: keys,
-            gradingSettings: gradingSettings, clock: clock, snapshots: snapshots, studySettings: studySettings)
+            improver: improver ?? self.improver, apiKeys: keys, preferences: preferences, clock: clock,
+            snapshots: snapshots)
     }
 
     func freeTextCard(

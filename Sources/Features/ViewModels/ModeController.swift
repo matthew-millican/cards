@@ -25,7 +25,7 @@ public final class ModeController {
     /// The mode to return to when the session in progress ends.
     private var modeBeforeSession = AppMode.off
 
-    public init(ambient: AmbientViewModel, defaults: UserDefaults = .standard) {
+    public init(ambient: AmbientViewModel, defaults: UserDefaults) {
         self.ambient = ambient
         self.defaults = defaults
         // A session is never resumed at launch: it starts from a button.

@@ -24,32 +24,20 @@ struct DeckLibraryView: View {
 
     @State private var deckPendingDelete: Deck?
     @State private var showsAllTags = false
+    /// Whether the deck list has the keyboard, so the arrow keys move through it.
+    @FocusState private var isListFocused: Bool
     /// How many lines of tag chips the filter shows before offering "Show all".
     private static let collapsedTagLines = 2
 
     var body: some View {
-        // Rows are buttons, not the list's own selection, so the selected row is one colour that the theme controls.
-        List {
-            ForEach(model.visibleRows) { row in
-                Button {
-                    selection = row.id
-                } label: {
-                    DeckRow(
-                        row: row, cardsReady: readyByDeck[row.id]?.total ?? 0, now: now,
-                        isSelected: selection == row.id)
-                }
-                .buttonStyle(.plain)
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
-                .contextMenu { actions(for: row.deck) }
-                .swipeActions(edge: .trailing) {
-                    Button(role: .destructive) {
-                        deckPendingDelete = row.deck
-                    } label: {
-                        Label("Delete", systemImage: "trash")
-                    }
-                }
-            }
+        ScrollViewReader { proxy in
+            deckList
+                // The selected row's own colour shows where the keyboard is, so the list draws no focus ring.
+                .focusable()
+                .focusEffectDisabled()
+                .focused($isListFocused)
+                .onKeyPress(.upArrow) { moveSelection(by: -1, scrolling: proxy) }
+                .onKeyPress(.downArrow) { moveSelection(by: 1, scrolling: proxy) }
         }
         .listStyle(.plain)
         .background(.pageBackground)
@@ -117,6 +105,46 @@ struct DeckLibraryView: View {
                 EmptyState("No \(model.statusFilter.title.lowercased()) decks", systemImage: "rectangle.stack")
             }
         }
+    }
+
+    private var deckList: some View {
+        // Rows are buttons, not the list's own selection, so the selected row is one colour that the theme controls.
+        List {
+            ForEach(model.visibleRows) { row in
+                Button {
+                    selection = row.id
+                    // A click on a button does not move the keyboard on the Mac, so the list takes it here.
+                    isListFocused = true
+                } label: {
+                    DeckRow(
+                        row: row, cardsReady: readyByDeck[row.id]?.total ?? 0, now: now,
+                        isSelected: selection == row.id)
+                }
+                .buttonStyle(.plain)
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+                .contextMenu { actions(for: row.deck) }
+                .swipeActions(edge: .trailing) {
+                    Button(role: .destructive) {
+                        deckPendingDelete = row.deck
+                    } label: {
+                        Label("Delete", systemImage: "trash")
+                    }
+                }
+            }
+        }
+    }
+
+    /// The arrow keys move the selection through the decks shown, keeping the selected one in view.
+    private func moveSelection(by step: Int, scrolling proxy: ScrollViewProxy) -> KeyPress.Result {
+        let rows = model.visibleRows
+        guard !rows.isEmpty else { return .ignored }
+        let next =
+            rows.firstIndex { $0.id == selection }.map { min(max($0 + step, 0), rows.count - 1) }
+            ?? (step > 0 ? 0 : rows.count - 1)
+        selection = rows[next].id
+        proxy.scrollTo(rows[next].id)
+        return .handled
     }
 
     private var filterBar: some View {

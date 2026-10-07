@@ -45,13 +45,13 @@ public final class AmbientViewModel: ViewModel {
     /// Cards already shown since every card in scope last had a turn, so a card the user ignores is not repeated.
     private var alreadyShown: Set<UUID> = []
 
-    public init(environment: AppEnvironment, changes: ChangeTracker, settings: AmbientSettings = AmbientSettings()) {
+    public init(environment: AppEnvironment, changes: ChangeTracker) {
         decks = environment.decks
         cards = environment.cards
         reviews = environment.reviews
         clock = environment.clock
         self.changes = changes
-        self.settings = settings
+        settings = environment.ambientSettings
         config = settings.config
     }
 

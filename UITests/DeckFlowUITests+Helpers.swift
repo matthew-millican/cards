@@ -64,7 +64,7 @@ extension DeckFlowUITests {
         }
         app.buttons["Mark option 1 as correct"].click()
         app.buttons["saveButton"].click()
-        XCTAssertFalse(app.buttons["saveButton"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["saveButton"].waitForNonExistence(timeout: 3))
     }
 
     /// How bright the middle of the window is, from 0 (black) to 1 (white).

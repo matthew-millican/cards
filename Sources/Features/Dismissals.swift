@@ -3,11 +3,11 @@ public import Foundation
 public import Scheduling
 
 /// Remembers when the user said "Not yet" or "Dismiss" to a suggestion, so it stays away until something changes.
-/// Kept on this device.
-public struct Dismissals {
+/// Kept on this device. `UserDefaults` is documented as thread-safe, which is why this is safe to share.
+public struct Dismissals: @unchecked Sendable {
     private let defaults: UserDefaults
 
-    public init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults) {
         self.defaults = defaults
     }
 

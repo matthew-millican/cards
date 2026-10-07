@@ -19,13 +19,12 @@ public final class CardHealthViewModel: ViewModel {
     private let dismissals: Dismissals
 
     public init(
-        health: CardHealth, deck: Deck, environment: AppEnvironment, changes: ChangeTracker,
-        dismissals: Dismissals = Dismissals()
+        health: CardHealth, deck: Deck, environment: AppEnvironment, changes: ChangeTracker
     ) {
         self.health = health
         self.deck = deck
         self.changes = changes
-        self.dismissals = dismissals
+        dismissals = environment.dismissals
         cards = environment.cards
         clock = environment.clock
     }
@@ -65,12 +64,12 @@ public final class NeedsAttentionViewModel: ErrorReporting {
     private let dismissals: Dismissals
     private let thresholds: CardHealthThresholds
 
-    public init(environment: AppEnvironment, dismissals: Dismissals = Dismissals()) {
+    public init(environment: AppEnvironment) {
         thresholds = environment.studySettings.cardHealth
         decks = environment.decks
         cards = environment.cards
         reviews = environment.reviews
-        self.dismissals = dismissals
+        dismissals = environment.dismissals
     }
 
     public func load() async {

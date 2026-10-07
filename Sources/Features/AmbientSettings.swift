@@ -2,10 +2,11 @@ public import Domain
 public import Foundation
 
 /// The ambient choices the user can change, and how many cards were shown each day. Kept on this device.
-public struct AmbientSettings {
+/// `UserDefaults` is documented as thread-safe, which is why this is safe to share.
+public struct AmbientSettings: @unchecked Sendable {
     private let defaults: UserDefaults
 
-    public init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults) {
         self.defaults = defaults
     }
 

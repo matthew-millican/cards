@@ -10,7 +10,7 @@ public struct StudySettings: @unchecked Sendable {
 
     private let defaults: UserDefaults
 
-    public init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults) {
         self.defaults = defaults
     }
 

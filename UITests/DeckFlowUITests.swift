@@ -40,7 +40,7 @@ final class DeckFlowUITests: XCTestCase {
 
         // Cancel out of the card editor (nothing typed, so no discard prompt)
         app.buttons["Cancel"].firstMatch.click()
-        XCTAssertFalse(app.buttons["saveButton"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["saveButton"].waitForNonExistence(timeout: 2))
 
         // Delete the deck from the actions menu
         app.descendants(matching: .any)["deckActionsMenu"].firstMatch.click()
@@ -91,7 +91,7 @@ final class DeckFlowUITests: XCTestCase {
         app.buttons["Mark option 1 as correct"].click()
         snap(app, "3-card-editor")
         app.buttons["saveButton"].click()
-        XCTAssertFalse(app.buttons["saveButton"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["saveButton"].waitForNonExistence(timeout: 3))
         snap(app, "4-deck-detail-with-card")
     }
 
@@ -176,9 +176,25 @@ final class DeckFlowUITests: XCTestCase {
         let offStatus = app.staticTexts.containing(NSPredicate(format: "value BEGINSWITH 'A quick card'")).firstMatch
         XCTAssertTrue(offStatus.waitForExistence(timeout: 5))
         ambientSwitch.click()
-        XCTAssertFalse(offStatus.waitForExistence(timeout: 2))
+        XCTAssertTrue(offStatus.waitForNonExistence(timeout: 2))
         ambientSwitch.click()
         XCTAssertTrue(offStatus.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testArrowKeysMoveThroughTheDecks() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITests"]
+        app.launch()
+        createDeck(app, title: "Alpha")
+        createDeck(app, title: "Beta")
+        // The newest deck is first; clicking it gives the list the keyboard.
+        XCTAssertTrue(app.windows["Beta"].waitForExistence(timeout: 5))
+        deckRow(app, containing: "Beta").click()
+        app.typeKey(.downArrow, modifierFlags: [])
+        XCTAssertTrue(app.windows["Alpha"].waitForExistence(timeout: 5))
+        app.typeKey(.upArrow, modifierFlags: [])
+        XCTAssertTrue(app.windows["Beta"].waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -199,7 +215,7 @@ final class DeckFlowUITests: XCTestCase {
         reference.click()
         reference.typeText("A set with an associative operation, an identity and inverses.")
         app.buttons["saveButton"].click()
-        XCTAssertFalse(app.buttons["saveButton"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["saveButton"].waitForNonExistence(timeout: 3))
 
         // Study it
         app.buttons["todayRow"].click()
@@ -237,7 +253,7 @@ final class DeckFlowUITests: XCTestCase {
         XCTAssertTrue(app.secureTextFields["apiKeyField"].waitForExistence(timeout: 5))
         snap(app, "settings")
         app.typeKey("w", modifierFlags: .command)
-        XCTAssertFalse(app.secureTextFields["apiKeyField"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.secureTextFields["apiKeyField"].waitForNonExistence(timeout: 2))
     }
 
     @MainActor
