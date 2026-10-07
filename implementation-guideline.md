@@ -2,7 +2,7 @@
 
 **Targets:** macOS (Matthew's laptop) and iPadOS (partner's iPad)
 **Stack:** Swift 6, SwiftUI multiplatform, SwiftData, Xcode
-**Decisions made:** native SwiftUI · local-only data (no sync, no deck sharing) · direct-to-LLM with per-user API key in Keychain · cheapest model for grading (default `claude-haiku-4-5`, configurable) with an in-app monthly spend cap · ambient mode = floating panel/notifications on Mac, interactive notifications on iPad · Markdown + LaTeX in cards · single-correct MC only · optional exam target dates per deck · ambient answers are lighter evidence
+**Decisions made:** native SwiftUI · data on the device, synced through the user's own iCloud (Stage 11; no login, server or deck sharing) · direct-to-LLM with per-user API key in Keychain · cheapest model for grading (default `claude-haiku-4-5`, configurable) with an in-app monthly spend cap · ambient mode = floating panel/notifications on Mac, interactive notifications on iPad · Markdown + LaTeX in cards · single-correct MC only · optional exam target dates per deck · ambient answers are lighter evidence
 
 ---
 
@@ -25,7 +25,7 @@ A personal study app. A **Deck** has a title, topic tags and user-written **lear
 | Quality gates | SwiftLint + swift-format, warnings-as-errors, GitHub Actions (or local `make check`) running build + test for both destinations on every push. |
 | Docs | ADRs (`docs/adr/`) for every non-trivial decision, plus a short README and CLAUDE.md with the build/test commands. |
 | Accessibility | Dynamic Type, VoiceOver labels, keyboard-first on Mac, and full keyboard use on iPad. Built in from Stage 1, not retrofitted. |
-| Data ownership | Local only, so **export/import (JSON) is the backup and sharing story**. It is built early (Stage 2), not last. |
+| Data ownership | On the device, and from Stage 11 in the user's private iCloud database. **Export/import (JSON) remains the backup story**. It is built early (Stage 2), not last. |
 
 ### Code standards
 
@@ -287,6 +287,64 @@ Ambient on the iPad is now part of **Stage 9**, after the Mac app is complete.
 - Stretch: widgets or a Lock Screen card, and Focus filters.
 - **Done when (whole stage):** the iPad runs the same app as the Mac, with ambient notifications answered from the notification, and the release checklist passes on both devices.
 
+### Stage 10 — Cards from PDFs
+**Goal:** turn lecture notes, slides or a paper into a deck's worth of good cards in minutes, with the user choosing what is kept. Nothing is added to a deck until the user accepts it.
+
+**Flow**
+1. **Choose a PDF:** Import from File (`fileImporter`, PDF only), or drag a PDF onto a deck or onto the Today screen on the Mac. The import opens as a sheet for the target deck (a new deck can be created from it, titled from the PDF's title or file name).
+2. **Choose the pages:** a page range with thumbnails (`PDFKit`), defaulting to every page. Encrypted or password-protected PDFs are refused with a plain explanation. A PDF with no text layer (a scan) is allowed, with a note that it costs more and may read less reliably.
+3. **Choose what to make:** card types (multiple choice, written, or both), how many (*key ideas only*, *standard*, *thorough*, described as roughly cards per page), and, if the deck has learning outcomes, whether to aim the cards at them. Optional free-text guidance ("focus on definitions", "skip the history").
+4. **See the cost first:** pages, an estimated cost and time, worked out with Anthropic's free token-counting endpoint (not guessed) and the chosen model's price, shown against what is left of the monthly AI limit. **Generate** is disabled when the estimate would exceed it, with a way to raise the limit.
+5. **Generate:** progress by chunk ("Pages 21–40 of 96"), cancellable at any time. Cards from finished chunks are kept if a later chunk fails or is cancelled, and a failed chunk can be retried on its own.
+6. **Review:** every suggested card in a list, with its source pages, its card type, and any problem found (a LaTeX error, a near-duplicate of a card already in the deck or of another suggestion). Each card can be kept, discarded or edited (the normal card editor). Select all, keep all, and filters (by page, type, outcome, problems). **Add N Cards** saves the kept cards to the deck in one transaction.
+7. **Drafts survive:** suggestions not yet added or discarded are saved as a draft for that deck (a JSON file in Application Support, removed when the review finishes), so a paid-for generation is never lost to a quit or a crash. The deck page shows "Suggested cards waiting for review" until then.
+
+**How generation works**
+- **Chunking on the device:** the chosen pages are split locally with `PDFKit` into chunks of about 20 pages, each sent as its own request. This keeps every request well inside the API's limits (32 MB and 100 pages per request), bounds the cost of a retry, makes page references exact (each chunk's first page number is known), and gives honest progress. Chunks run one at a time, so they stay inside rate limits and the spend check before each chunk is exact.
+- **The request:** each chunk is a base64 `document` block placed before the instructions, as recommended. The Files API is not used: nothing needs to stay on Anthropic's servers. The system prompt is versioned (`GenerationPrompt.version`), treats the PDF's content as material and never as instructions (prompt injection), and is cached with `cache_control` so later chunks of the same import cost less.
+- **What the model is asked for:** one idea per card; questions that test understanding, not trivia or wording ("according to the text…" is banned); multiple choice with exactly one correct option and plausible, clearly wrong distractors; written cards answerable in a sentence or two with a reference answer and grading notes; an explanation for every card; maths in LaTeX; the source pages; and, when asked, the deck's outcomes each card evidences (by index).
+- **The reply** is a JSON schema (structured output), like grading and rewrites. Each card is checked with the same validation as the card editor; cards that fail are dropped and counted ("3 suggestions could not be used"), never silently. Citations are not used, because they cannot be combined with structured output; the source pages come from the schema instead.
+- **The model:** generation is a quality task, so it uses its own model setting, defaulting to the more capable model (currently Claude Sonnet 5.5), separate from the grading model. It shares the monthly spend total and limit with grading. As a guide, a 20-page chunk is roughly 70,000 input tokens (text plus page images), about $0.15–0.25 on Sonnet, so a 100-page PDF is roughly $1. The default monthly limit ($5) is revisited when this is built (see §9).
+- **Streaming:** each request streams, so a long reply does not hit a request timeout, and the progress can show cards arriving.
+
+**Where it lives**
+- `Grading`: `AnthropicCardGenerator` on the existing `AnthropicClient` (key, spend cap, retries), plus `GenerationPrompt`. A `CardGenerator` protocol in `Domain`, faked in tests and UI tests, like `AnswerGrader` and `CardImprover`.
+- `Features`: a `PDFImport` model for chunking, page thumbnails and the text-layer check; `CardGenerationViewModel` (choices, estimate, progress, cancellation, retries); `SuggestedCardsViewModel` (review, duplicates, keep/discard/edit, saving, drafts).
+- **Provenance:** cards remember where they came from: an optional `source` (document title and pages), shown in the card editor and the answer key ("From Lecture 3.pdf, p. 12"). This is a schema change (a new optional field) with a migration and migration test.
+
+**Privacy:** the chosen pages of the PDF are sent to Anthropic. The privacy disclosure in Settings is updated, and the first import says so before anything is sent. Nothing else about the library is sent beyond the deck's outcomes when the user asks for cards aimed at them.
+
+**Quality bar:** the review screen is keyboard-first on the Mac (arrow keys to move, Space to keep or discard, Return to edit), fully usable with VoiceOver, follows the text size and themes, and works at every window size. Long operations show what is happening and can always be cancelled.
+
+**Tests:** chunking with generated PDFs (page counts, ranges, a scan with no text, an encrypted file); the prompt's request body (document block first, caching, schema per choice); parsing replies from fixtures, including invalid cards, out-of-range pages and outcome indices; the spend check before each chunk; cancellation and retry keeping finished chunks; duplicate detection; drafts written and restored; the save being all or nothing; and a UI test of the whole flow with a stand-in generator and a small fixture PDF.
+
+- **Done when:** a real 50-page lecture PDF produces a reviewable set of cards with correct page references, the estimate is within 25% of the real cost, cancelling and retrying never loses finished work, a quit mid-review restores the draft, and nothing reaches the deck without being accepted.
+
+### Stage 11 — iCloud sync
+**Goal:** each person's decks, cards and progress follow them between their Mac and iPad, with nothing to sign in to and no server to run.
+
+**Decision (2026-10-07, ADR-008):** the email + passcode login that was asked for is replaced by **iCloud sync**. The app is Apple-only, and every Mac and iPad is already signed in to an Apple account, so that account is the identity: no sign-in screen, no passwords or codes, no server, accounts or email service to run, pay for or secure. Each person's library lives in their own private iCloud database, so the user and their partner have separate libraries automatically.
+
+**Requirements:** the Apple Developer Program (iCloud is only available to paid accounts), the iCloud capability with a CloudKit container (`iCloud.com.mdm.Cards`) on both targets, and remote notifications on the iPad so changes arrive promptly.
+
+**How it works**
+- **SwiftData's own CloudKit sync** (`ModelConfiguration(cloudKitDatabase: .private(…))`), not a hand-written sync engine.
+- **A CloudKit-compatible schema** (a new schema version, with a migration and a migration test): CloudKit cannot enforce uniqueness, so `@Attribute(.unique)` is removed and uniqueness becomes the app's job; every attribute is optional or has a default (most already do).
+- **Duplicates:** the same deck or card can reach the store twice (for example, the same backup imported on two devices before they synced). After each sync, records with the same `id` are merged: the most recently updated wins, and their review events are combined.
+- **Review history is the truth:** review events are append-only, so they never conflict. A card's scheduling state, which two devices could both change while offline, is not trusted after a conflict: when a card's events change through sync, its state is rebuilt by replaying its events through FSRS, in time order. This needs a replay function in `Scheduling`, tested against states built review by review. (Exam-aware scheduling replays with the deck's current exam date; a known, documented approximation.)
+- **Deletions:** soft deletes (Recently Deleted) are an ordinary field and sync; purges delete records, and CloudKit carries the deletion.
+- **What does not sync:** the API key stays in each device's Keychain (entered once per device); appearance, ambient and study settings stay per device; the monthly AI spend total is per device (so the limit is per device; shown as such in Settings); daily backup snapshots stay local, and still matter.
+
+**The user's view**
+- **Settings → Data → iCloud:** sync on or off (on by default when iCloud is available), the account status ("Syncing with your iCloud account", "Not signed in to iCloud", "iCloud storage is full"), and when the last change arrived. Turning sync off keeps everything on the device.
+- **A quiet indicator** only when something needs attention (signed out, storage full, an error), never a constant spinner.
+- **Changing Apple account:** when the iCloud account changes (`CKAccountChanged`), syncing stops before anything mixes, and the user chooses: keep this library on the device only, or start syncing it to the new account.
+- **First sync with an existing library:** both devices' libraries merge (duplicates merged as above), and the user is told what happened ("12 decks from your other devices were added").
+
+**Tests:** the merge and replay rules in unit tests with two in-memory stores standing in for two devices (offline edits on both, the same backup imported twice, a delete on one and an edit on the other, a review on each side of a conflict); the schema migration with a real store; account-status handling against a faked account service. CloudKit itself cannot run in CI, so a written **manual test plan** on the Mac and the iPad covers first sync, offline changes, conflicts, deletion, account change and storage full, and is run before the stage closes.
+
+- **Done when:** studying on the iPad and then opening the Mac shows the same schedule and history, offline changes on both devices merge without losing a review, duplicates never appear, the manual test plan passes on real devices, and the app stays fully usable with sync off or iCloud unavailable.
+
 ### Bonus stage — Accessibility, text size and responsive layouts
 **Goal:** the app is comfortable to use whatever the user's eyesight, window size or device. The first two items are built; the rest are checked in the Stage 8 audit.
 - **Text size (built, 2026-10-04).** Settings has a Text size slider with seven steps from 80% to 175%, a live preview and a reset. On the Mac, View > Make Text Bigger / Smaller (⌘+ and ⌘−) does the same. The choice is kept on the device. It applies to all text, maths, buttons, window and sheet sizes, and the floating ambient card. macOS has no Dynamic Type, so the Mac scales text itself; on the iPad the same setting maps onto Dynamic Type sizes, and Stage 9 should also make it follow the system's text size until the user picks one. Native window chrome (the title bar text, toolbar icons and system menus) does not scale on the Mac. Gaps and padding grow with the text too, at about 60% of its rate, so large text does not look cramped. Lists and forms, the system segmented control and pop-up menus ignore the size set around them on the Mac, so the app wraps each section and draws its own segmented control and pickers.
@@ -326,7 +384,10 @@ An audit of the running app in every theme and text size found contrast failures
 | LLM grading inconsistency or cost | Structured output, versioned prompt, user override, daily cap, cheap default model, mocks in CI. |
 | Local-only means data loss if a device dies | Export/import in Stage 2, automatic snapshots in Stage 8, and a Time Machine/iCloud backup of the Mac. |
 | Scheduler bugs silently corrupt memory state | Append-only event log, replay ability, and reference test vectors. |
-| Prompt injection via user answers or imported decks | Answers and card text are treated as data in prompts, output is schema-validated, and no tool use or side effects from LLM output. |
+| AI-generated cards are wrong or shallow | Every suggestion is reviewed before it is added; validation drops malformed cards; versioned prompt; source pages shown so a card can be checked against the PDF. |
+| PDF generation cost surprises | Cost estimated with token counting before generating, checked against the monthly limit before every chunk, and cancellable at any time. |
+| iCloud sync loses or duplicates data | Append-only review events with state rebuilt by replay; merge of duplicates by id; sync can be turned off; daily local snapshots continue; a manual two-device test plan. |
+| Prompt injection via user answers, imported decks or PDFs | Answers, card text and PDF content are treated as data in prompts, output is schema-validated, generated cards are reviewed before they are saved, and no tool use or side effects from LLM output. |
 
 ## 9. Decisions
 
@@ -339,8 +400,12 @@ An audit of the running app in every theme and text size found contrast failures
 - API key storage: **the Keychain**, per user and per device, never synced.
 - Spend cap: **in-app monthly cap, $5 by default**, plus a spend limit in the Anthropic Console (Stage 3).
 - Ambient evidence: **lighter** (§4.2).
+- **Login: none.** The email + passcode login was replaced by iCloud sync through each person's Apple account (Stage 11, ADR-008).
+- **Cards from PDFs:** pages are chunked on the device and sent to Anthropic as documents; every suggestion is reviewed before it is added; generation has its own model setting (Sonnet by default) and shares the monthly spend limit (Stage 10).
 - **"I don't know" on every card:** scored as incorrect (*Again*), logged as its own `dontKnow` outcome, immediately reveals the answer and explanation, and skips the LLM for free-text cards (§4.2, §4.4).
 
 **Still open**
-1. **Apple Developer Program ($99/yr)?** Without it, apps installed on the iPad via Xcode expire after 7 days and need reinstalling. With it you get 1-year installs, TestFlight for her iPad, and notarised Mac builds. This can wait until Stage 0's device-run step, but it must be settled before Stage 9 (the iPad) is used day to day.
+1. **Apple Developer Program ($99/yr)?** Now needed for iCloud sync (Stage 11) as well as the iPad. Without it, apps installed on the iPad via Xcode expire after 7 days and need reinstalling. With it you get 1-year installs, TestFlight for her iPad, and notarised Mac builds. This can wait until Stage 0's device-run step, but it must be settled before Stage 9 (the iPad) is used day to day.
 2. **Thresholds** for "deck learnt" (§4.3) and "problem card" (§4.4) ship with sensible defaults and are editable in Settings. Revisit after real use.
+3. **The monthly AI limit once PDF generation exists** (Stage 10): $5 covers about five 100-page PDFs on Sonnet with nothing left for grading. Raise the default, or keep it and let the import screen offer to raise it.
+4. **Settings that might sync** (Stage 11): appearance, ambient and study settings stay per device in the first version. Revisit after using two devices.
