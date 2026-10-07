@@ -182,6 +182,17 @@ final class DeckFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testArrowKeysWorkFromLaunch() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITests", "-DemoData"]
+        app.launch()
+        XCTAssertTrue(app.windows["Today"].waitForExistence(timeout: 10))
+        // With nothing selected, ↓ selects the first deck, without a click first.
+        app.typeKey(.downArrow, modifierFlags: [])
+        XCTAssertTrue(app.windows["Today"].waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
     func testArrowKeysMoveThroughTheDecks() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-UITests"]

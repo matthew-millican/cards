@@ -104,9 +104,15 @@ struct ExamPanel: View {
                 } else {
                     Label("Behind", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.warning)
                 }
+                // A forecast that assumes every review is done on time and answered well, so it says so.
                 if let recall = outlook.predictedRecall {
-                    Text("Expected recall on the day: \(recall.formatted(.percent.precision(.fractionLength(0))))")
-                        .foregroundStyle(.secondaryText)
+                    Text(
+                        """
+                        Recall on the day if you keep up with your reviews: \
+                        \(recall.formatted(.percent.precision(.fractionLength(0))))
+                        """
+                    )
+                    .foregroundStyle(.secondaryText)
                 }
             }
             .scaledFont(.title3)

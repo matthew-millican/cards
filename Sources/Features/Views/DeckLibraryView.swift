@@ -36,6 +36,9 @@ struct DeckLibraryView: View {
                 .focusable()
                 .focusEffectDisabled()
                 .focused($isListFocused)
+                // The list takes the keyboard when the window opens, so the arrow keys work without a click first.
+                // The window would otherwise give it to the search field.
+                .task { isListFocused = true }
                 .onKeyPress(.upArrow) { moveSelection(by: -1, scrolling: proxy) }
                 .onKeyPress(.downArrow) { moveSelection(by: 1, scrolling: proxy) }
         }
