@@ -33,6 +33,28 @@ extension SwiftDataSuite {
                 createdAt: now)
         }
 
+        @Test("a card's source is saved with it, can be cleared, and goes when the card is deleted")
+        func cardSource() async throws {
+            let store = try makeStore()
+            let deck = makeDeck()
+            try await store.save(deck)
+            var card = mcCard(deckID: deck.id)
+            card.source = CardSource(document: "Lecture 3.pdf", pages: 12...13)
+            try await store.save(card)
+            #expect(try await store.card(id: card.id)?.source == card.source)
+            #expect(try await store.cards(deckID: deck.id).first?.source == card.source)
+
+            card.source = nil
+            try await store.save(card)
+            #expect(try await store.card(id: card.id)?.source == nil)
+
+            card.source = CardSource(document: "Lecture 3.pdf", pages: 4...4)
+            try await store.save(card)
+            try await store.delete(id: card.id)
+            try await store.save(card)  // saved again with the same id
+            #expect(try await store.card(id: card.id)?.source == card.source)
+        }
+
         @Test("a saved deck is read back unchanged, including outcomes and exam date")
         func deckRoundTrip() async throws {
             let store = try makeStore()

@@ -59,12 +59,13 @@ extension CardsStore: ReviewRepository {
         }
     }
 
-    /// Deletes the scheduling state and review history of cards that are being removed.
-    /// Done as ordinary deletes, not a batch delete, so a failed save rolls them back with the card.
-    func removeReviewData(cardIDs: [UUID]) throws {
+    /// Deletes everything kept about cards that are being removed: their scheduling state, review history and
+    /// source. Done as ordinary deletes, not a batch delete, so a failed save rolls them back with the card.
+    func removeCardData(cardIDs: [UUID]) throws {
         try deleteAll(matching: #Predicate<ReviewEventRecord> { cardIDs.contains($0.cardID) })
         try deleteAll(matching: #Predicate<ReviewDetailRecord> { cardIDs.contains($0.cardID) })
         try deleteAll(matching: #Predicate<MemoryStateRecord> { cardIDs.contains($0.cardID) })
+        try deleteAll(matching: #Predicate<CardSourceRecord> { cardIDs.contains($0.cardID) })
     }
 
     private func deleteAll<Record: PersistentModel>(matching predicate: Predicate<Record>) throws {

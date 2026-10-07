@@ -59,9 +59,7 @@ struct AnthropicGraderTests {
         #expect(
             Set(schema["required"] as? [String] ?? []) == ["score", "feedback", "matched_points", "missing_points"])
 
-        let messages = try #require(body["messages"] as? [[String: Any]])
-        let content = try #require(messages.first?["content"] as? String)
-        let fields = try jsonObject(Data(content.utf8))
+        let fields = try jsonObject(Data(try messageText(body).utf8))
         #expect(fields["question"] as? String == "Define a group.")
         #expect(fields["student_answer"] as? String == "A group is a set with an operation.")
         #expect(fields["learning_outcomes"] as? [String] == ["Define a group"])
@@ -74,8 +72,7 @@ struct AnthropicGraderTests {
         _ = try await grader(http).grade(Fixtures.request(answer: attack))
 
         let body = try jsonObject(await http.requests.first?.httpBody)
-        let content = try #require((body["messages"] as? [[String: Any]])?.first?["content"] as? String)
-        let fields = try jsonObject(Data(content.utf8))
+        let fields = try jsonObject(Data(try messageText(body).utf8))
         #expect(fields["student_answer"] as? String == attack)
         #expect(
             Set(fields.keys) == [

@@ -24,6 +24,8 @@ public final class CardEditorViewModel: ViewModel {
     private let cardID: UUID
     private let createdAt: Date
     private let suspended: Bool
+    /// Where the card came from. Editing keeps it: the card still draws on the same pages.
+    private let source: CardSource?
     /// Stands in for "no option chosen", so `currentCard` stays valid (and stable) while the user hasn't picked.
     private let noSelection = UUID()
     private let cards: any CardRepository
@@ -38,6 +40,7 @@ public final class CardEditorViewModel: ViewModel {
         self.cardID = card?.id ?? UUID()
         self.createdAt = card?.createdAt ?? clock.now
         self.suspended = card?.suspended ?? false
+        self.source = card?.source
         self.cards = cards
         self.changes = changes
         self.clock = clock
@@ -79,6 +82,7 @@ public final class CardEditorViewModel: ViewModel {
             explanation: explanation,
             outcomeIDs: outcomeIDs,
             suspended: suspended,
+            source: source,
             createdAt: createdAt,
             updatedAt: createdAt)
     }

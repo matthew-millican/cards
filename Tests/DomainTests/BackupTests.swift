@@ -28,7 +28,8 @@ struct BackupTests {
         let card = Card(
             deckID: deck.id,
             content: .multipleChoice(prompt: "Q $x$", options: options, correctOptionID: options[1].id),
-            explanation: "Because.", outcomeIDs: [outcome.id], createdAt: now)
+            explanation: "Because.", outcomeIDs: [outcome.id], source: CardSource(document: "Notes.pdf", pages: 3...4),
+            createdAt: now)
         let state = MemoryState(
             stability: 3, difficulty: 5, lastReviewedAt: now, dueAt: now.addingTimeInterval(259_200))
         let review = ReviewEvent(
@@ -279,5 +280,23 @@ struct BackupTests {
         let result = try await service(target).restore(from: data)
         #expect(result.imported == ["Maths"])
         #expect(try await target.cards(deckID: library.deck.id).count == 2)
+    }
+}
+
+extension BackupTests {
+    @Test("a backup from before cards had sources still restores, with no source")
+    func backupWithoutSources() async throws {
+        let library = try await makeLibrary()
+        let data = try await service(library.store).export(includingHistory: false)
+        var json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var decks = try #require(json["decks"] as? [[String: Any]])
+        var cards = try #require(decks[0]["cards"] as? [[String: Any]])
+        cards[0]["source"] = nil
+        decks[0]["cards"] = cards
+        json["decks"] = decks
+
+        let target = InMemoryStore()
+        _ = try await service(target).restore(from: try JSONSerialization.data(withJSONObject: json))
+        #expect(try await target.cards(deckID: library.deck.id).first?.source == nil)
     }
 }

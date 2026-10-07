@@ -36,6 +36,19 @@ public enum CardKind: String, Sendable, Codable, CaseIterable {
     case freeText
 }
 
+/// Where a card came from: the document it was made from, and the pages it draws on.
+public struct CardSource: Sendable, Equatable, Codable {
+    /// The document's title, or its file name when it has none.
+    public var document: String
+    /// Page numbers as the document's own viewer shows them, starting at 1.
+    public var pages: ClosedRange<Int>
+
+    public init(document: String, pages: ClosedRange<Int>) {
+        self.document = document
+        self.pages = pages
+    }
+}
+
 public struct Card: Sendable, Equatable, Codable, Identifiable {
     public var id: UUID
     public var deckID: UUID
@@ -46,6 +59,8 @@ public struct Card: Sendable, Equatable, Codable, Identifiable {
     public var outcomeIDs: [UUID]
     /// Suspended cards are never scheduled.
     public var suspended: Bool
+    /// The document the card was made from, if it was made from one.
+    public var source: CardSource?
     public var createdAt: Date
     public var updatedAt: Date
 
@@ -56,6 +71,7 @@ public struct Card: Sendable, Equatable, Codable, Identifiable {
         explanation: String? = nil,
         outcomeIDs: [UUID] = [],
         suspended: Bool = false,
+        source: CardSource? = nil,
         createdAt: Date,
         updatedAt: Date? = nil
     ) {
@@ -65,6 +81,7 @@ public struct Card: Sendable, Equatable, Codable, Identifiable {
         self.explanation = explanation
         self.outcomeIDs = outcomeIDs
         self.suspended = suspended
+        self.source = source
         self.createdAt = createdAt
         self.updatedAt = updatedAt ?? createdAt
     }

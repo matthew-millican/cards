@@ -89,11 +89,15 @@ public actor CardsStore: DeckRepository, CardRepository {
     // MARK: CardRepository
 
     public func cards(deckID: UUID) async throws -> [Card] {
-        try run { try cardRecords(deckID: deckID).sorted { $0.createdAt < $1.createdAt }.map { try $0.card() } }
+        try run {
+            let records = try cardRecords(deckID: deckID).sorted { $0.createdAt < $1.createdAt }
+            let sources = try sources(cardIDs: records.map(\.id))
+            return try records.map { try $0.card(source: sources[$0.id]) }
+        }
     }
 
     public func card(id: UUID) async throws -> Card? {
-        try run { try cardRecord(id: id)?.card() }
+        try run { try cardRecord(id: id)?.card(source: sources(cardIDs: [id])[id]) }
     }
 
     public func save(_ card: Card) async throws {
@@ -102,6 +106,7 @@ public actor CardsStore: DeckRepository, CardRepository {
             let clean = try card.validatedForSave(in: deck)
             let record = try cardRecord(id: clean.id) ?? insert(CardRecord(id: clean.id))
             try record.update(from: clean)
+            try updateSource(clean.source, cardID: clean.id)
             try modelContext.save()
         }
     }
@@ -109,7 +114,7 @@ public actor CardsStore: DeckRepository, CardRepository {
     public func delete(id: UUID) async throws {
         try run {
             guard let record = try cardRecord(id: id) else { throw AppError.notFound }
-            try removeReviewData(cardIDs: [id])
+            try removeCardData(cardIDs: [id])
             modelContext.delete(record)
             try modelContext.save()
         }
@@ -129,6 +134,24 @@ public actor CardsStore: DeckRepository, CardRepository {
         try modelContext.fetch(FetchDescriptor(predicate: #Predicate<CardRecord> { $0.deckID == deckID }))
     }
 
+    /// The sources of the cards with `cardIDs` that were made from a document.
+    private func sources(cardIDs: [UUID]) throws -> [UUID: CardSource] {
+        let records = try modelContext.fetch(
+            FetchDescriptor(predicate: #Predicate<CardSourceRecord> { cardIDs.contains($0.cardID) }))
+        return Dictionary(records.map { ($0.cardID, $0.source) }) { _, latest in latest }
+    }
+
+    private func updateSource(_ source: CardSource?, cardID: UUID) throws {
+        let record = try modelContext.fetch(
+            FetchDescriptor(predicate: #Predicate<CardSourceRecord> { $0.cardID == cardID })
+        ).first
+        if let source {
+            (record ?? insert(CardSourceRecord(cardID: cardID))).update(from: source)
+        } else if let record {
+            modelContext.delete(record)
+        }
+    }
+
     private func deletedRecords() throws -> [DeckRecord] {
         try modelContext.fetch(FetchDescriptor(predicate: #Predicate<DeckRecord> { $0.deletedAt != nil }))
     }
@@ -141,7 +164,7 @@ public actor CardsStore: DeckRepository, CardRepository {
     /// Deletes a deck and its cards.
     private func remove(_ deck: DeckRecord) throws {
         let cards = try cardRecords(deckID: deck.id)
-        try removeReviewData(cardIDs: cards.map(\.id))
+        try removeCardData(cardIDs: cards.map(\.id))
         for card in cards { modelContext.delete(card) }
         modelContext.delete(deck)
     }

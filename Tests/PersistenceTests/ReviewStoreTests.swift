@@ -182,6 +182,42 @@ extension SwiftDataSuite {
             #expect(try await store.memoryStates() == [card.id: state])
         }
 
+        @Test("a version 3 database upgrades in place, keeping its cards, and accepts card sources")
+        func upgradesV3() async throws {
+            let directory = FileManager.default.temporaryDirectory.appending(
+                path: "cards-migration-\(UUID().uuidString)")
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let url = directory.appending(path: "library.store")
+            let now = Date(timeIntervalSince1970: 1_800_000_000)
+            let deck = Deck(title: "From v3", createdAt: now)
+            let card = Card(
+                deckID: deck.id, content: .freeText(prompt: "Define it.", referenceAnswer: "This.", gradingNotes: nil),
+                createdAt: now)
+
+            do {  // Write the database exactly as version 3 of the app did.
+                let oldContainer = try ModelContainer(
+                    for: Schema(versionedSchema: SchemaV3.self),
+                    configurations: ModelConfiguration(schema: Schema(versionedSchema: SchemaV3.self), url: url))
+                let context = ModelContext(oldContainer)
+                let deckRecord = DeckRecord(id: deck.id)
+                try deckRecord.update(from: deck)
+                let cardRecord = CardRecord(id: card.id)
+                try cardRecord.update(from: card)
+                context.insert(deckRecord)
+                context.insert(cardRecord)
+                try context.save()
+            }
+
+            let store = CardsStore(modelContainer: try PersistenceController.makeContainer(storeURL: url))
+            #expect(try await store.cards(deckID: deck.id) == [card])
+
+            var sourced = card
+            sourced.source = CardSource(document: "Notes.pdf", pages: 2...3)
+            try await store.save(sourced)
+            #expect(try await store.card(id: card.id)?.source == sourced.source)
+        }
+
         @Test("a version 2 database upgrades in place, keeping its reviews, and accepts written answers")
         func upgradesV2() async throws {
             let directory = FileManager.default.temporaryDirectory.appending(

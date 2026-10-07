@@ -1,6 +1,6 @@
 public import Foundation
 
-/// The grading choices the user can change, and what has been spent so far this month. Kept on this device.
+/// The AI choices the user can change, and what has been spent so far this month. Kept on this device.
 /// `UserDefaults` is documented as thread-safe, which is why this is safe to share.
 public struct GradingSettings: @unchecked Sendable {
     public static let defaultMonthlyCap = 5.0
@@ -16,7 +16,13 @@ public struct GradingSettings: @unchecked Sendable {
         nonmutating set { defaults.set(newValue.rawValue, forKey: "grading.model") }
     }
 
-    /// The most to spend on grading in a calendar month, in US dollars.
+    /// The model that makes cards from documents. That is a quality task, so it defaults to the more capable model.
+    public var generationModel: GradingModel {
+        get { defaults.string(forKey: "generation.model").flatMap(GradingModel.init(rawValue:)) ?? .sonnet }
+        nonmutating set { defaults.set(newValue.rawValue, forKey: "generation.model") }
+    }
+
+    /// The most to spend on the AI features in a calendar month, in US dollars.
     public var monthlyCap: Double {
         get { defaults.object(forKey: "grading.monthlyCap") as? Double ?? Self.defaultMonthlyCap }
         nonmutating set { defaults.set(newValue, forKey: "grading.monthlyCap") }

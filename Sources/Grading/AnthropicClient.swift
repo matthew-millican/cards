@@ -10,6 +10,28 @@ struct AnthropicClient {
         let model: GradingModel
     }
 
+    /// One part of the user's message.
+    enum Content {
+        case text(String)
+        /// A PDF, which the model reads as text and as page images.
+        case pdf(Data)
+    }
+
+    /// What is asked of the model: instructions, the message, the reply format, and how long a reply may be.
+    struct Request {
+        let system: String
+        let content: [Content]
+        let schema: [String: Any]
+        let model: GradingModel
+        /// Room for any thinking the model does before it writes its reply, which counts towards this limit.
+        let maxTokens: Int
+        /// Read the reply as it is written, for replies long enough to outlast a quiet connection.
+        var isStreamed = false
+    }
+
+    /// Enough for a graded answer or a rewritten card, with room to think.
+    static let shortReplyTokens = 4096
+
     private let keys: any APIKeyStore
     private let settings: GradingSettings
     private let http: any HTTPClient
@@ -28,25 +50,49 @@ struct AnthropicClient {
         self.retryDelays = retryDelays
     }
 
-    /// Asks the model for a reply in the JSON `schema`. Throws `AppError.grading` if that cannot be done.
+    /// Asks the grading model for a short reply in the JSON `schema`. Throws `AppError.grading` if that cannot be
+    /// done.
     func complete(system: String, user: String, schema: [String: Any]) async throws -> Reply {
-        guard let key = try keys.load(), !key.isEmpty else { throw AppError.grading(.noAPIKey) }
+        try await complete(
+            Request(
+                system: system, content: [.text(user)], schema: schema, model: settings.model,
+                maxTokens: Self.shortReplyTokens))
+    }
+
+    /// Sends `request` and returns the reply's text. The reply is paid for, and counted towards the monthly limit,
+    /// even if it turns out to be unusable. Throws `AppError.grading` if a usable reply cannot be had.
+    func complete(_ request: Request) async throws -> Reply {
+        let key = try loadKey()
         let now = clock.now
         guard settings.spent(inMonthOf: now) < settings.monthlyCap else { throw AppError.grading(.spendLimitReached) }
 
-        let model = settings.model
-        let data = try await send(
-            try messageRequest(system: system, user: user, schema: schema, model: model, key: key))
-        guard let reply = try? Self.decoder.decode(MessagesReply.self, from: data) else {
-            throw AppError.grading(.unusableResponse)
-        }
-        // The reply is paid for even if it turns out to be unusable.
+        let urlRequest = try Self.request(to: "/v1/messages", key: key, body: messageBody(request))
+        let data = try await send(urlRequest, isStreamed: request.isStreamed)
+        let decoded =
+            request.isStreamed
+            ? Self.reply(fromEventStream: data)
+            : try? Self.decoder.decode(MessagesReply.self, from: data)
+        guard let reply = decoded else { throw AppError.grading(.unusableResponse) }
         settings.addSpend(
-            model.cost(inputTokens: reply.usage.inputTokens, outputTokens: reply.usage.outputTokens), at: now)
+            request.model.cost(inputTokens: reply.usage.inputTokens, outputTokens: reply.usage.outputTokens), at: now)
         guard reply.stopReason == "end_turn", let text = reply.content.first(where: { $0.type == "text" })?.text else {
             throw AppError.grading(.unusableResponse)
         }
-        return Reply(text: text, model: model)
+        return Reply(text: text, model: request.model)
+    }
+
+    /// How many input tokens `request` would use, counted by the API without generating or charging anything.
+    func countInputTokens(_ request: Request) async throws -> Int {
+        let key = try loadKey()
+        var body = messageBody(request)
+        // The counting endpoint takes the message, not the settings for the reply.
+        for setting in ["max_tokens", "output_config", "stream"] { body[setting] = nil }
+        let data = try await send(
+            try Self.request(to: "/v1/messages/count_tokens", key: key, body: body), isStreamed: false)
+        guard let count = try? Self.decoder.decode(TokenCount.self, from: data) else {
+            throw AppError.grading(.unusableResponse)
+        }
+        return count.inputTokens
     }
 
     /// The reply's text read as `Fields`, or `unusableResponse` if it is not in the format asked for.
@@ -61,28 +107,47 @@ struct AnthropicClient {
     func verifyKey(_ key: String) async throws {
         var request = Self.request(to: "/v1/models?limit=1", key: key)
         request.httpMethod = "GET"
-        _ = try await send(request)
+        _ = try await send(request, isStreamed: false)
     }
 
     // MARK: Request
 
-    private func messageRequest(
-        system: String, user: String, schema: [String: Any], model: GradingModel, key: String
-    ) throws -> URLRequest {
-        var outputConfig: [String: Any] = ["format": ["type": "json_schema", "schema": schema]]
-        if let effort = model.effort { outputConfig["effort"] = effort }
-        // Room for any thinking the model does before it writes its reply, which counts towards this limit.
-        let body: [String: Any] = [
-            "model": model.rawValue,
-            "max_tokens": 4096,
-            "system": system,
-            "messages": [["role": "user", "content": user]],
+    private func loadKey() throws -> String {
+        guard let key = try keys.load(), !key.isEmpty else { throw AppError.grading(.noAPIKey) }
+        return key
+    }
+
+    private func messageBody(_ request: Request) -> [String: Any] {
+        var outputConfig: [String: Any] = ["format": ["type": "json_schema", "schema": request.schema]]
+        if let effort = request.model.effort { outputConfig["effort"] = effort }
+        var body: [String: Any] = [
+            "model": request.model.rawValue,
+            "max_tokens": request.maxTokens,
+            "system": request.system,
+            "messages": [["role": "user", "content": request.content.map(Self.block)]],
             "output_config": outputConfig,
         ]
-        var urlRequest = Self.request(to: "/v1/messages", key: key)
-        urlRequest.httpMethod = "POST"
-        urlRequest.httpBody = try JSONSerialization.data(withJSONObject: body)
-        return urlRequest
+        if request.isStreamed { body["stream"] = true }
+        return body
+    }
+
+    private static func block(_ content: Content) -> [String: Any] {
+        switch content {
+        case .text(let text):
+            ["type": "text", "text": text]
+        case .pdf(let data):
+            [
+                "type": "document",
+                "source": ["type": "base64", "media_type": "application/pdf", "data": data.base64EncodedString()],
+            ]
+        }
+    }
+
+    private static func request(to path: String, key: String, body: [String: Any]) throws -> URLRequest {
+        var request = request(to: path, key: key)
+        request.httpMethod = "POST"
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        return request
     }
 
     private static func request(to path: String, key: String) -> URLRequest {
@@ -97,22 +162,22 @@ struct AnthropicClient {
     // MARK: Sending
 
     /// Sends the request, retrying after temporary failures, and returns the body of a successful response.
-    private func send(_ request: URLRequest) async throws -> Data {
+    private func send(_ request: URLRequest, isStreamed: Bool) async throws -> Data {
         for delay in retryDelays {
-            let result = await attempt(request)
+            let result = await attempt(request, isStreamed: isStreamed)
             if case .success(let data) = result { return data }
             if case .failure(let problem) = result, !problem.isTemporary { throw AppError.grading(problem) }
             try await Task.sleep(for: delay)
         }
-        switch await attempt(request) {
+        switch await attempt(request, isStreamed: isStreamed) {
         case .success(let data): return data
         case .failure(let problem): throw AppError.grading(problem)
         }
     }
 
-    private func attempt(_ request: URLRequest) async -> Result<Data, GradingProblem> {
+    private func attempt(_ request: URLRequest, isStreamed: Bool) async -> Result<Data, GradingProblem> {
         do {
-            let (data, response) = try await http.send(request)
+            let (data, response) = try await isStreamed ? http.stream(request) : http.send(request)
             if response.statusCode == 200 { return .success(data) }
             return .failure(Self.problem(forStatus: response.statusCode))
         } catch let error as URLError {
@@ -136,11 +201,42 @@ struct AnthropicClient {
         }
     }
 
+    // MARK: Replies
+
     private static let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         return decoder
     }()
+
+    /// A streamed reply put back together from its events: the text as it was written, the tokens used, and why it
+    /// stopped. Nil if the stream reported an error or never finished.
+    private static func reply(fromEventStream data: Data) -> MessagesReply? {
+        var text = ""
+        var usage = TokenUsage(inputTokens: 0, outputTokens: 0)
+        var stopReason: String?
+        guard let stream = String(bytes: data, encoding: .utf8) else { return nil }
+        for line in stream.split(separator: "\n") where line.hasPrefix("data:") {
+            guard let event = try? decoder.decode(StreamEvent.self, from: Data(line.dropFirst(5).utf8)) else {
+                continue
+            }
+            switch event.type {
+            case "message_start":
+                usage.inputTokens = event.message?.usage.inputTokens ?? 0
+            case "content_block_delta" where event.delta?.type == "text_delta":
+                text += event.delta?.text ?? ""
+            case "message_delta":
+                stopReason = event.delta?.stopReason
+                usage.outputTokens = event.usage?.outputTokens ?? usage.outputTokens
+            case "error":
+                return nil
+            default:
+                break
+            }
+        }
+        guard stopReason != nil else { return nil }
+        return MessagesReply(content: [ContentBlock(type: "text", text: text)], usage: usage, stopReason: stopReason)
+    }
 }
 
 /// The parts of a Messages API reply that are read.
@@ -156,8 +252,34 @@ private struct ContentBlock: Decodable {
 }
 
 private struct TokenUsage: Decodable {
+    var inputTokens: Int
+    var outputTokens: Int
+}
+
+private struct TokenCount: Decodable {
     let inputTokens: Int
-    let outputTokens: Int
+}
+
+/// One event of a streamed reply. Only the parts that are read are listed.
+private struct StreamEvent: Decodable {
+    struct Message: Decodable {
+        let usage: TokenUsage
+    }
+
+    struct Delta: Decodable {
+        let type: String?
+        let text: String?
+        let stopReason: String?
+    }
+
+    struct OutputUsage: Decodable {
+        let outputTokens: Int
+    }
+
+    let type: String
+    let message: Message?
+    let delta: Delta?
+    let usage: OutputUsage?
 }
 
 extension GradingProblem {

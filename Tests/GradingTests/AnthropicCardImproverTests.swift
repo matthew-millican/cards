@@ -83,8 +83,7 @@ struct AnthropicCardImproverTests {
         _ = try await improver(http).suggestRewrite(for: choiceRequest())
 
         let body = try jsonObject(await http.requests.first?.httpBody)
-        let message = try #require((body["messages"] as? [[String: Any]])?.first?["content"] as? String)
-        let card = try jsonObject(Data(message.utf8))
+        let card = try jsonObject(Data(try messageText(body).utf8))
         #expect(card["card_type"] as? String == "multiple_choice")
         #expect(card["options"] as? [String] == ["Two", "Four", "Five"])
         #expect(card["correct_option_index"] as? Int == 1)

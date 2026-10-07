@@ -18,6 +18,11 @@ actor ScriptedHTTPClient: HTTPClient {
         self.steps = steps
     }
 
+    /// Streamed replies are scripted the same way, with the event stream as the body.
+    func stream(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        try await send(request)
+    }
+
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         requests.append(request)
         guard !steps.isEmpty else { throw URLError(.cannotConnectToHost) }
@@ -30,6 +35,13 @@ actor ScriptedHTTPClient: HTTPClient {
             return (body, response ?? HTTPURLResponse())
         }
     }
+}
+
+/// The text of the user's message in a request body: its one text block.
+func messageText(_ body: [String: Any]) throws -> String {
+    let message = try #require((body["messages"] as? [[String: Any]])?.first)
+    let blocks = try #require(message["content"] as? [[String: Any]])
+    return try #require(blocks.first { $0["type"] as? String == "text" }?["text"] as? String)
 }
 
 /// A JSON object from `data`; fails the test if it is missing or not an object.
@@ -54,6 +66,34 @@ enum Fixtures {
             "stop_reason": stopReason,
         ]
         return .reply(status: 200, body: (try? JSONSerialization.data(withJSONObject: body)) ?? Data())
+    }
+
+    /// A successful streamed Messages API reply whose text is `text`, sent in two pieces as the API streams it.
+    static func streamedReply(
+        _ text: String, inputTokens: Int = 50_000, outputTokens: Int = 3_000, stopReason: String = "end_turn"
+    ) -> ScriptedHTTPClient.Step {
+        let half = text.index(text.startIndex, offsetBy: text.count / 2)
+        let events: [[String: Any]] = [
+            ["type": "message_start", "message": ["usage": ["input_tokens": inputTokens, "output_tokens": 1]]],
+            ["type": "content_block_start", "index": 0, "content_block": ["type": "text", "text": ""]],
+            [
+                "type": "content_block_delta", "index": 0,
+                "delta": ["type": "text_delta", "text": String(text[..<half])],
+            ],
+            ["type": "ping"],
+            [
+                "type": "content_block_delta", "index": 0,
+                "delta": ["type": "text_delta", "text": String(text[half...])],
+            ],
+            ["type": "content_block_stop", "index": 0],
+            ["type": "message_delta", "delta": ["stop_reason": stopReason], "usage": ["output_tokens": outputTokens]],
+            ["type": "message_stop"],
+        ]
+        let lines = events.flatMap { event -> [String] in
+            let data = (try? JSONSerialization.data(withJSONObject: event)) ?? Data()
+            return ["event: \(event["type"] ?? "")", "data: \(String(bytes: data, encoding: .utf8) ?? "")"]
+        }
+        return .reply(status: 200, body: Data(lines.joined(separator: "\n").utf8))
     }
 
     static func status(_ code: Int) -> ScriptedHTTPClient.Step {

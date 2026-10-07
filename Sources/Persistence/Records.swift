@@ -60,10 +60,11 @@ final class CardRecord {
 
     init(id: UUID) { self.id = id }
 
-    func card() throws -> Card {
+    /// The card, with `source` if it was made from a document. Sources are kept in their own records.
+    func card(source: CardSource?) throws -> Card {
         Card(
             id: id, deckID: deckID, content: try JSON.decoder.decode(CardContent.self, from: contentData),
-            explanation: explanation, outcomeIDs: outcomeIDs, suspended: suspended,
+            explanation: explanation, outcomeIDs: outcomeIDs, suspended: suspended, source: source,
             createdAt: createdAt, updatedAt: updatedAt)
     }
 
@@ -127,6 +128,26 @@ final class ReviewDetailRecord {
 
     func freeText() throws -> FreeTextAnswer {
         try JSON.decoder.decode(FreeTextAnswer.self, from: data)
+    }
+}
+
+/// Where a card came from; one per card made from a document. Kept apart from `CardRecord`, so adding it changed
+/// no existing record.
+@Model
+final class CardSourceRecord {
+    @Attribute(.unique) var cardID: UUID
+    var document = ""
+    var firstPage = 1
+    var lastPage = 1
+
+    init(cardID: UUID) { self.cardID = cardID }
+
+    var source: CardSource { CardSource(document: document, pages: firstPage...max(firstPage, lastPage)) }
+
+    func update(from source: CardSource) {
+        document = source.document
+        firstPage = source.pages.lowerBound
+        lastPage = source.pages.upperBound
     }
 }
 
