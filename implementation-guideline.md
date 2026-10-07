@@ -319,6 +319,7 @@ Ambient on the iPad is now part of **Stage 9**, after the Mac app is complete.
 **Tests:** chunking with generated PDFs (page counts, ranges, a scan with no text, an encrypted file); the prompt's request body (document block first, caching, schema per choice); parsing replies from fixtures, including invalid cards, out-of-range pages and outcome indices; the spend check before each chunk; cancellation and retry keeping finished chunks; duplicate detection; drafts written and restored; the save being all or nothing; and a UI test of the whole flow with a stand-in generator and a small fixture PDF.
 
 - **Done when:** a real 50-page lecture PDF produces a reviewable set of cards with correct page references, the estimate is within 25% of the real cost, cancelling and retrying never loses finished work, a quit mid-review restores the draft, and nothing reaches the deck without being accepted.
+- **Status: built (2026-10-07), see ADR-009.** Everything above is built and tested against a stand-in generator and scripted API replies, including a UI test of the whole flow with a sample PDF (`-OpenSamplePDF`). **Still to check with a real API key:** a real lecture PDF end to end, the quality of the cards, page references, and how close the estimate is to the real cost (the owner's to run).
 
 ### Stage 11 — iCloud sync
 **Goal:** each person's decks, cards and progress follow them between their Mac and iPad, with nothing to sign in to and no server to run.
