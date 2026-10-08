@@ -20,7 +20,9 @@ targets:
   Cards:
     type: application
     supportedDestinations: [macOS, iOS]
-    sources: [App]
+    sources:
+      - path: App
+        excludes: [Info-iOS.plist]   # used as the iOS Info.plist, not a resource
     dependencies:
       - package: CardsKit
         product: Domain
@@ -42,6 +44,9 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.education
         CODE_SIGN_ENTITLEMENTS: App/Cards.entitlements
+        # iOS names the push setting differently, and needs the background mode that lets iCloud changes arrive.
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphone*]": App/Cards-iOS.entitlements
+        "INFOPLIST_FILE[sdk=iphone*]": App/Info-iOS.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "1,2"   # iPhone and iPad
