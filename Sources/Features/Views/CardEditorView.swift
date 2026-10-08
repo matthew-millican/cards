@@ -88,6 +88,7 @@ public struct CardEditorView: View {
                             axis: .vertical
                         )
                         .labelsHidden()
+                        .autocorrectionDisabled()
                         .themedField()
                         .accessibilityIdentifier("option-\(index + 1)")
                         if model.canRemoveOption {

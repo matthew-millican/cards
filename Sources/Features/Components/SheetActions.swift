@@ -13,10 +13,20 @@ extension View {
         let status = status()
         let actions = actions()
         return safeAreaInset(edge: .bottom, spacing: 0) {
-            ScaledHStack(spacing: 12) {
-                status
-                Spacer(minLength: 0)
-                actions
+            // The status sits beside the buttons where it fits on one line, and above them otherwise, as on a phone.
+            ViewThatFits(in: .horizontal) {
+                ScaledHStack(spacing: 12) {
+                    status.fixedSize()
+                    Spacer(minLength: 0)
+                    actions
+                }
+                ScaledVStack(alignment: .leading, spacing: 8) {
+                    status
+                    ScaledHStack(spacing: 12) {
+                        Spacer(minLength: 0)
+                        actions
+                    }
+                }
             }
             .scaledPadding(.horizontal, 20)
             .scaledPadding(.vertical, 12)

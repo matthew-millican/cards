@@ -35,7 +35,8 @@ struct PDFImportView: View {
                 }
                 .formStyle(.grouped)
                 .onChange(of: model.phase) {
-                    withAnimation { scroller.scrollTo(Self.resultsID, anchor: .bottom) }
+                    // Once the new rows are laid out, so the scroll reaches them.
+                    Task { withAnimation { scroller.scrollTo(Self.resultsID, anchor: .top) } }
                 }
             }
             .background(.pageBackground)

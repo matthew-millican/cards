@@ -94,6 +94,10 @@ private struct Styling: ViewModifier {
             .environment(\.palette, palette)
             .tint(palette.accentFill.color)
             .foregroundStyle(.primaryText)
+            #if os(iOS)
+                // iOS draws a plain button as text in the accent colour, which the text colour above would override.
+                .buttonStyle(AccentTextButtonStyle())
+            #endif
             .scrollContentBackground(.hidden)
             // Drawn outside the themed area, so it takes the colour itself.
             .background(palette.background.color)

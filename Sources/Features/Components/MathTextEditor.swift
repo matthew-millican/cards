@@ -21,6 +21,8 @@ struct MathTextEditor: View {
             Text(title).scaledFont(.subheadline).foregroundStyle(.secondaryText)
             TextEditor(text: $text)
                 .scaledFont(.body)
+                // Autocorrect would "fix" LaTeX such as \frac as it is typed.
+                .autocorrectionDisabled()
                 .frame(minHeight: minHeight)
                 .scrollContentBackground(.hidden)
                 .overlay(alignment: .topLeading) {
