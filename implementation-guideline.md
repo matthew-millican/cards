@@ -319,7 +319,7 @@ Ambient on the iPad is now part of **Stage 9**, after the Mac app is complete.
 **Tests:** chunking with generated PDFs (page counts, ranges, splitting a chunk too large to send, a page too large by itself, a scan with no text, an encrypted file); the prompt's request body (document block first, caching, schema per choice); parsing replies from fixtures, including invalid cards, out-of-range pages and outcome indices; the spend check before each chunk; cancellation and retry keeping finished chunks; duplicate detection; drafts written and restored; the save being all or nothing; and a UI test of the whole flow with a stand-in generator and a small fixture PDF.
 
 - **Done when:** a real 50-page lecture PDF produces a reviewable set of cards with correct page references, the estimate is within 25% of the real cost, cancelling and retrying never loses finished work, a quit mid-review restores the draft, and nothing reaches the deck without being accepted.
-- **Status: built (2026-10-07), see ADR-009.** Everything above is built and tested against a stand-in generator and scripted API replies, including a UI test of the whole flow with a sample PDF (`-OpenSamplePDF`). **Still to check with a real API key:** a real lecture PDF end to end, the quality of the cards, page references, and how close the estimate is to the real cost (the owner's to run).
+- **Status: built (2026-10-07), see ADR-009.** Everything above is built and tested against a stand-in generator and scripted API replies, including a UI test of the whole flow with a sample PDF (`-OpenSamplePDF`). Checked by the owner with a real API key and a real lecture PDF on 2026-10-08: it works well.
 
 ### Stage 11 — iCloud sync
 **Goal:** each person's decks, cards and progress follow them between their Mac and iPad, with nothing to sign in to and no server to run.
@@ -334,7 +334,7 @@ Ambient on the iPad is now part of **Stage 9**, after the Mac app is complete.
 - **Duplicates:** the same deck or card can reach the store twice (for example, the same backup imported on two devices before they synced). After each sync, records with the same `id` are merged: the most recently updated wins, and their review events are combined.
 - **Review history is the truth:** review events are append-only, so they never conflict. A card's scheduling state, which two devices could both change while offline, is not trusted after a conflict: when a card's events change through sync, its state is rebuilt by replaying its events through FSRS, in time order. This needs a replay function in `Scheduling`, tested against states built review by review. (Exam-aware scheduling replays with the deck's current exam date; a known, documented approximation.)
 - **Deletions:** soft deletes (Recently Deleted) are an ordinary field and sync; purges delete records, and CloudKit carries the deletion.
-- **What does not sync:** the API key stays in each device's Keychain (entered once per device); appearance, ambient and study settings stay per device; the monthly AI spend total is per device (so the limit is per device; shown as such in Settings); daily backup snapshots stay local, and still matter.
+- **What does not sync:** the API key stays in each device's Keychain (entered once per device); appearance, ambient and study settings stay per device (decided: each device is set up on its own); the monthly AI spend total is per device (so the limit is per device; shown as such in Settings); daily backup snapshots stay local, and still matter.
 
 **The user's view**
 - **Settings → Data → iCloud:** sync on or off (on by default when iCloud is available), the account status ("Syncing with your iCloud account", "Not signed in to iCloud", "iCloud storage is full"), and when the last change arrived. Turning sync off keeps everything on the device.
@@ -403,10 +403,10 @@ An audit of the running app in every theme and text size found contrast failures
 - Ambient evidence: **lighter** (§4.2).
 - **Login: none.** The email + passcode login was replaced by iCloud sync through each person's Apple account (Stage 11, ADR-008).
 - **Cards from PDFs:** pages are chunked on the device and sent to Anthropic as documents; every suggestion is reviewed before it is added; generation has its own model setting (Sonnet by default) and shares the monthly spend limit (Stage 10).
+- **What syncs** (Stage 11, decided 2026-10-08): only decks and cards, with their review history and sources. Appearance, ambient and study settings are set per device.
 - **"I don't know" on every card:** scored as incorrect (*Again*), logged as its own `dontKnow` outcome, immediately reveals the answer and explanation, and skips the LLM for free-text cards (§4.2, §4.4).
 
 **Still open**
 1. **Apple Developer Program ($99/yr)?** Now needed for iCloud sync (Stage 11) as well as the iPad. Without it, apps installed on the iPad via Xcode expire after 7 days and need reinstalling. With it you get 1-year installs, TestFlight for her iPad, and notarised Mac builds. This can wait until Stage 0's device-run step, but it must be settled before Stage 9 (the iPad) is used day to day.
 2. **Thresholds** for "deck learnt" (§4.3) and "problem card" (§4.4) ship with sensible defaults and are editable in Settings. Revisit after real use.
 3. **The monthly AI limit once PDF generation exists** (Stage 10): $5 covers about five 100-page PDFs on Sonnet with nothing left for grading. Raise the default, or keep it and let the import screen offer to raise it.
-4. **Settings that might sync** (Stage 11): appearance, ambient and study settings stay per device in the first version. Revisit after using two devices.
