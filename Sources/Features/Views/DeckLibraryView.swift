@@ -49,6 +49,8 @@ struct DeckLibraryView: View {
         .safeAreaInset(edge: .top, spacing: 0) { filterBar }
         .navigationTitle("Decks")
         #if os(iOS)
+            // The filter bar sits where a large title would go, so iOS would leave a gap for one it cannot show.
+            .navigationBarTitleDisplayMode(.inline)
             .background {
                 // ⌘, opens Settings. On the Mac the Settings window's own menu item has it.
                 Button("Settings…", action: onShowSettings)
@@ -270,12 +272,13 @@ private struct DeckRow: View {
         ScaledVStack(alignment: .leading, spacing: 4) {
             Text(row.deck.title).scaledFont(.headline).lineLimit(2)
                 .foregroundStyle(isSelected ? ThemeStyle.onAccent : ThemeStyle.primaryText)
-            ScaledHStack(spacing: 8) {
-                Text(counts)
-                if let days = row.deck.daysUntilExam(now: now) { ExamBadge(days: days, isOnAccent: isSelected) }
+            // The exam has a line of its own: the sidebar is too narrow for it beside the counts at most text sizes.
+            Text(counts)
+                .scaledFont(.callout)
+                .foregroundStyle(secondary)
+            if let days = row.deck.daysUntilExam(now: now) {
+                ExamBadge(days: days, isOnAccent: isSelected).scaledFont(.callout)
             }
-            .scaledFont(.callout)
-            .foregroundStyle(secondary)
             if !row.deck.tags.isEmpty {
                 TagSummary(tags: row.deck.tags).scaledFont(.caption).foregroundStyle(secondary)
             }

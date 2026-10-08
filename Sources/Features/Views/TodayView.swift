@@ -23,7 +23,10 @@ struct TodayView: View {
 
     var body: some View {
         Group {
-            if model.hasLoaded, !model.hasActiveDecks {
+            if !model.hasLoaded {
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if !model.hasActiveDecks {
                 EmptyState(
                     "Nothing to study", systemImage: "rectangle.stack",
                     description: "Create a deck, or reopen a completed one, to start studying."

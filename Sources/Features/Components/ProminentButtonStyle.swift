@@ -12,6 +12,8 @@ struct ProminentButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaledFont(.body, weight: .semibold)
+            // A main button's title stays on one line: a row that cannot fit it puts the button on a line of its own.
+            .fixedSize()
             .foregroundStyle(.onAccent)
             .scaledPadding(.horizontal, 12)
             .scaledPadding(.vertical, 5)

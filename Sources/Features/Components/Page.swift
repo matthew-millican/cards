@@ -26,7 +26,11 @@ struct PageHeader<Detail: View>: View {
 
     var body: some View {
         ScaledVStack(alignment: .leading, spacing: 8) {
-            Text(title).scaledFont(.largeTitle, weight: .bold).accessibilityAddTraits(.isHeader)
+            // On the iPad and iPhone the page's navigation title is already shown large above it, and shrinks into
+            // the bar as the page scrolls, so the title is not repeated.
+            #if os(macOS)
+                Text(title).scaledFont(.largeTitle, weight: .bold).accessibilityAddTraits(.isHeader)
+            #endif
             detail.foregroundStyle(.secondaryText)
         }
     }

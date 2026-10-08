@@ -3,6 +3,8 @@ public import SwiftUI
 
 /// Where the app opens when it is told to, for development and UI tests. Normally it opens on the library.
 public enum StartScreen: Equatable, Sendable {
+    /// The deck list, which an iPhone otherwise shows only after going back from Today.
+    case decks
     case deck(titled: String)
     case settings
     case needsAttention
@@ -64,6 +66,9 @@ public struct RootView: View {
     @State private var library: DeckLibraryViewModel
     @State private var today: TodayViewModel
     @State private var selection: UUID?
+    /// Which column an iPhone shows, as it has room for only one: Today and decks are in the detail column, the
+    /// deck list in the sidebar. It opens on Today. Wider screens show both, so ignore it.
+    @State private var compactColumn = NavigationSplitViewColumn.detail
     @State private var session = SessionRequest()
     @State private var isChoosingPDFForNewDeck = false
     /// A PDF a new deck was just made from, for its page to start making cards from.
@@ -90,11 +95,11 @@ public struct RootView: View {
     }
 
     public var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(preferredCompactColumn: $compactColumn) {
             DeckLibraryView(
                 model: library,
                 selection: $selection,
-                isShowingToday: selection == nil && modes.mode != .session,
+                isShowingToday: selection == nil && modes.mode != .session && compactColumn == .detail,
                 cardsReady: today.ready.total,
                 readyByDeck: today.readyByDeck,
                 now: environment.clock.now,
@@ -185,6 +190,7 @@ public struct RootView: View {
         hasStarted = true
         switch screen {
         case .deck, nil: break
+        case .decks: compactColumn = .sidebar
         case .settings: showSettings()
         case .needsAttention: sheet = .needsAttention
         case .newDeck: sheet = .newDeck
@@ -218,6 +224,7 @@ public struct RootView: View {
     private func showToday() {
         selection = nil
         modes.endSession()
+        compactColumn = .detail
     }
 
     /// Opens a session of `scope`, or, given nil, one where the user chooses what to study.
