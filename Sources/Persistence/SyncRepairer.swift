@@ -36,26 +36,26 @@ public actor SyncRepairer {
         }
     }
 
-    /// Deletes all but one record for each id, keeping the one `isPreferred` picks (the first found otherwise).
-    /// Returns how many were deleted.
-    private func removeCopies<Record: PersistentModel>(
-        of type: Record.Type, id: (Record) -> UUID, isPreferred: (Record, Record) -> Bool = { _, _ in false }
+    /// Deletes all but one copy of each record, keeping the one that `isNewer` prefers, then the one with the lowest
+    /// copy id. Every device makes the same choice, so two devices never delete different copies and lose them
+    /// all. Copies that cannot be told apart (the same copy id, as the migration that added copy ids gives) are
+    /// all kept. Returns how many were deleted.
+    private func removeCopies<Record: SyncedRecord>(
+        of type: Record.Type, id: (Record) -> UUID, isNewer: (Record, Record) -> Bool = { _, _ in false }
     ) throws -> Int {
-        var kept: [UUID: Record] = [:]
         var removed = 0
-        for record in try modelContext.fetch(FetchDescriptor<Record>()) {
-            let key = id(record)
-            guard let other = kept[key] else {
-                kept[key] = record
-                continue
+        for copies in Dictionary(grouping: try modelContext.fetch(FetchDescriptor<Record>()), by: id).values
+        where copies.count > 1 {
+            let ordered = copies.sorted { first, second in
+                if isNewer(first, second) { return true }
+                if isNewer(second, first) { return false }
+                return first.copyID.uuidString < second.copyID.uuidString
             }
-            if isPreferred(record, other) {
-                kept[key] = record
-                modelContext.delete(other)
-            } else {
-                modelContext.delete(record)
+            let kept = ordered[0]
+            for copy in ordered.dropFirst() where isNewer(kept, copy) || copy.copyID != kept.copyID {
+                modelContext.delete(copy)
+                removed += 1
             }
-            removed += 1
         }
         return removed
     }

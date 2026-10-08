@@ -5,11 +5,13 @@ import SwiftData
 /// Records are an implementation detail; callers only see Domain types. Which schema version added each record is in
 /// `Schema.swift`. iCloud needs every value to have a default and cannot keep values unique, so ids are not marked
 /// unique: the store looks a record up by its id before adding one.
+/// Every record has a `copyID` as well as its own id: see `SyncedRecord`.
 /// Decks and cards are linked by `deckID` (not a SwiftData relationship) to keep migrations simple;
 /// the store enforces the cascade.
 @Model
-final class DeckRecord {
+final class DeckRecord: SyncedRecord {
     var id = UUID()
+    var copyID = UUID()
     var title = ""
     var tags: [String] = []
     /// JSON-encoded `[LearningOutcome]`; outcomes are always read and written with their deck.
@@ -45,8 +47,9 @@ final class DeckRecord {
 }
 
 @Model
-final class CardRecord {
+final class CardRecord: SyncedRecord {
     var id = UUID()
+    var copyID = UUID()
     var deckID = UUID()
     /// Written but never read: kept because removing a column needs a new schema version and migration.
     var kindRaw = ""
@@ -86,8 +89,9 @@ final class CardRecord {
 }
 
 @Model
-final class ReviewEventRecord {
+final class ReviewEventRecord: SyncedRecord {
     var id = UUID()
+    var copyID = UUID()
     var cardID = UUID()
     var deckID = UUID()
     var reviewedAt = Date.distantPast
@@ -118,8 +122,9 @@ final class ReviewEventRecord {
 
 /// The written answer and grade behind a free-text review; one per such review.
 @Model
-final class ReviewDetailRecord {
+final class ReviewDetailRecord: SyncedRecord {
     var eventID = UUID()
+    var copyID = UUID()
     var cardID = UUID()
     /// JSON-encoded `FreeTextAnswer`.
     var data = Data()
@@ -138,8 +143,9 @@ final class ReviewDetailRecord {
 /// Where a card came from; one per card made from a document. Kept apart from `CardRecord`, so adding it changed
 /// no existing record.
 @Model
-final class CardSourceRecord {
+final class CardSourceRecord: SyncedRecord {
     var cardID = UUID()
+    var copyID = UUID()
     var document = ""
     var firstPage = 1
     var lastPage = 1
@@ -157,8 +163,9 @@ final class CardSourceRecord {
 
 /// A card's latest scheduling state; one per reviewed card.
 @Model
-final class MemoryStateRecord {
+final class MemoryStateRecord: SyncedRecord {
     var cardID = UUID()
+    var copyID = UUID()
     var stability = 0.0
     var difficulty = 0.0
     var lastReviewedAt = Date.distantPast
@@ -179,6 +186,13 @@ final class MemoryStateRecord {
         lastReviewedAt = state.lastReviewedAt
         dueAt = state.dueAt
     }
+}
+
+/// A record that iCloud syncs. Two devices can each add the same record (the same id), for example by importing
+/// one backup on both, so a synced library can hold copies of it. Each copy has its own random `copyID`, which
+/// syncs with it, so that every device agrees which copy to keep when they are merged.
+protocol SyncedRecord: PersistentModel {
+    var copyID: UUID { get }
 }
 
 private enum JSON {

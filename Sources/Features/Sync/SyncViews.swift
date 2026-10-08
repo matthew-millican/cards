@@ -31,7 +31,7 @@ struct ICloudSection: View {
             Toggle("Sync with iCloud", isOn: $sync.isOn)
             Text(sync.status).foregroundStyle(.secondaryText)
             if let problem = sync.problem {
-                Label(problem, systemImage: "exclamationmark.icloud").foregroundStyle(.warning)
+                Label(problem.message, systemImage: "exclamationmark.icloud").foregroundStyle(.warning)
             }
             if let arrived = sync.lastChangeArrived {
                 LabeledContent("Last change from another device") {
@@ -56,12 +56,13 @@ struct ICloudSection: View {
         ScaledVStack(alignment: .leading, spacing: 8) {
             Text(
                 """
-                Keep this library on this device only, or sync it with the account signed in now: it then joins \
-                that account's library.
+                Keep this library on this device without syncing, or switch this device to the library of the \
+                account signed in now. Switching replaces what this device shows: this library stays in the other \
+                account's iCloud, and a copy is kept on this device.
                 """)
             FittingStack {
                 Button("Keep on This Device Only") { sync.keepOnThisDevice() }
-                Button("Sync with This Account") { sync.syncWithThisAccount() }
+                Button("Switch to This Account's Library") { sync.switchToThisAccount() }
             }
         }
     }

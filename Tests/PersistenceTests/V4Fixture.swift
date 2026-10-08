@@ -1,8 +1,9 @@
 import Domain
 import Foundation
 
-/// The library in `Fixtures/library-v4.store`: a database written by the app while its schema was at version 4
-/// (before iCloud sync), with every kind of record in it. Migration tests open it and expect exactly this.
+/// The library in `Fixtures/library-v4.store` and `library-v5.store`: databases written by the app while its schema
+/// was at version 4 (before iCloud sync) and 5, with every kind of record in them. Migration tests open them and
+/// expect exactly this.
 enum V4Fixture {
     static let now = Date(timeIntervalSince1970: 1_800_000_000)
     static let outcome = LearningOutcome(id: id(1), text: "Find a mean")

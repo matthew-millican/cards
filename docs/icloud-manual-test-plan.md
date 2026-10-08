@@ -20,8 +20,9 @@ Support/`) gains a copy each time Cards opens, keeping three.
 5. **Account changed while open.** Sign out with Cards open: the sidebar says "iCloud account changed". Quit and
    reopen: the library is all there and not syncing.
 6. **A different account.** With a test Apple account, open Cards: "Not syncing: different iCloud account". The
-   library is all there. Settings offers "Keep on This Device Only" and "Sync with This Account"; check both (the
-   second joins this library to the test account's after reopening). Sign back in to your own account.
+   library is all there. Settings offers "Keep on This Device Only" and "Switch to This Account's Library"; check both
+   (after reopening, the second shows the test account's library, and your own is still in your iCloud and the
+   copy before opening). Sign back in to your own account.
 7. **Storage full** (if a nearly full account is available): Settings shows "Your iCloud storage is full…" and the
    sidebar says so; changes stay on the device.
 

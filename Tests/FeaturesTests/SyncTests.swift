@@ -1,4 +1,5 @@
 import CloudKit
+import CoreData
 import Foundation
 import Synchronization
 import Testing
@@ -80,9 +81,9 @@ struct SyncMonitorTests {
     func repairsAfterChangesArrive() async {
         let monitor = monitor()
         let arrived = Date(timeIntervalSince1970: 1_800_000_000)
-        monitor.syncEnded(at: arrived, isImport: true, error: nil)
-        monitor.syncEnded(at: arrived, isImport: true, error: nil)
-        monitor.syncEnded(at: arrived, isImport: false, error: nil)
+        monitor.syncEnded(at: arrived, type: .import, error: nil)
+        monitor.syncEnded(at: arrived, type: .import, error: nil)
+        monitor.syncEnded(at: arrived, type: .export, error: nil)
         await monitor.pendingRepair?.value
 
         #expect(monitor.lastChangeArrived == arrived)
@@ -90,30 +91,45 @@ struct SyncMonitorTests {
         #expect(changes.revision == 1)
     }
 
-    @Test("full iCloud storage is reported until a sync succeeds; passing trouble is not")
-    func problems() {
+    @Test("full storage, even reported record by record, shows until this device's changes reach iCloud")
+    func storageFull() {
         let monitor = monitor()
-        monitor.syncEnded(at: .now, isImport: false, error: CKError(.quotaExceeded))
-        #expect(monitor.problem != nil)
+        let partial = CKError(
+            .partialFailure,
+            userInfo: [CKPartialErrorsByItemIDKey: [CKRecord.ID(recordName: "deck"): CKError(.quotaExceeded)]])
+        monitor.syncEnded(at: .now, type: .export, error: partial)
+        #expect(monitor.problem == .storageFull)
         #expect(monitor.notice == "iCloud storage is full")
-        monitor.syncEnded(at: .now, isImport: false, error: nil)
+
+        monitor.syncEnded(at: .now, type: .import, error: nil)
+        monitor.syncEnded(at: .now, type: .export, error: CKError(.networkUnavailable))
+        #expect(monitor.problem == .storageFull, "downloads and passing trouble do not clear it")
+
+        monitor.syncEnded(at: .now, type: .export, error: nil)
         #expect(monitor.problem == nil)
-        monitor.syncEnded(at: .now, isImport: false, error: CKError(.networkUnavailable))
-        #expect(monitor.notice == nil)
     }
 
-    @Test("after a different account signed in, the user keeps the library here or syncs it with that account")
+    @Test("after a different account signed in, the user keeps the library here or switches to that account's")
     func choicesAfterDifferentAccount() {
         settings.account = Data("alex".utf8)
         let monitor = monitor(.differentAccount)
         #expect(monitor.notice == "Not syncing: different iCloud account")
 
-        monitor.syncWithThisAccount()
+        monitor.switchToThisAccount()
         #expect(settings.account == nil, "the next launch takes on the account signed in then")
         #expect(monitor.changesNextLaunch)
 
         monitor.keepOnThisDevice()
         #expect(!settings.isOn)
+    }
+
+    @Test("a change applies from the next launch only while it differs from how the library was opened")
+    func changesNextLaunch() {
+        let monitor = monitor()
+        monitor.isOn = false
+        #expect(monitor.changesNextLaunch)
+        monitor.isOn = true
+        #expect(!monitor.changesNextLaunch)
     }
 
     @Test("sync turned off by choice needs no attention")

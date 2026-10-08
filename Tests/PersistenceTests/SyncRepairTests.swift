@@ -73,6 +73,42 @@ extension SwiftDataSuite {
             #expect(try await store.events(deckID: deck.id) == [first])
         }
 
+        @Test("two devices merging the same copies keep the same one, whichever order they hold them in")
+        func devicesAgreeOnTheCopyKept() async throws {
+            let copyIDs = [UUID(), UUID()]
+            var kept: [UUID] = []
+            for order in [copyIDs, copyIDs.reversed()] {
+                let device = try PersistenceController.makeContainer(inMemory: true)
+                let context = ModelContext(device)
+                for copyID in order {
+                    let record = DeckRecord(id: deck.id)
+                    try record.update(from: deck)
+                    record.copyID = copyID
+                    context.insert(record)
+                }
+                try context.save()
+
+                #expect(try await SyncRepairer(modelContainer: device).repair().duplicatesRemoved == 1)
+                kept += try ModelContext(device).fetch(FetchDescriptor<DeckRecord>()).map(\.copyID)
+            }
+            #expect(kept.count == 2)
+            #expect(Set(kept).count == 1)
+        }
+
+        @Test("copies that cannot be told apart are all kept, rather than risk two devices deleting different ones")
+        func keepsCopiesThatCannotBeToldApart() async throws {
+            let copyID = UUID()
+            try arrive { context in
+                for _ in 0..<2 {
+                    let record = DeckRecord(id: deck.id)
+                    try record.update(from: deck)
+                    record.copyID = copyID
+                    context.insert(record)
+                }
+            }
+            #expect(try await SyncRepairer(modelContainer: container).repair() == SyncRepair())
+        }
+
         @Test("reviews made on two devices while offline are combined into one schedule, as if made in order")
         func combinesOfflineReviews() async throws {
             try await saveDeckAndCard()

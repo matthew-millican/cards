@@ -146,15 +146,18 @@ extension SwiftDataSuite {
                 path: "cards-migration-\(UUID().uuidString)")
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let url = directory.appending(path: "library.store")
-            if let fixture, let source = Bundle.module.url(forResource: "Fixtures/\(fixture)", withExtension: nil) {
+            if let fixture {
+                let source = try #require(Bundle.module.url(forResource: "Fixtures/\(fixture)", withExtension: nil))
                 try FileManager.default.copyItem(at: source, to: url)
             }
             return url
         }
 
-        @Test("a database written before iCloud sync (version 4) upgrades in place, keeping every record")
-        func upgradesV4() async throws {
-            let url = try storeURL(copying: "library-v4.store")
+        @Test(
+            "a database written by an earlier version upgrades in place, keeping every record",
+            arguments: ["library-v4.store", "library-v5.store"])
+        func upgrades(fixture: String) async throws {
+            let url = try storeURL(copying: fixture)
             defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
 
             let store = CardsStore(modelContainer: try PersistenceController.makeContainer(storeURL: url))

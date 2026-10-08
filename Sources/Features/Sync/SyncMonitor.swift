@@ -3,6 +3,19 @@ import CoreData
 public import Foundation
 public import Observation
 
+/// A problem iCloud reported that the user can do something about.
+public enum SyncProblem: Equatable, Sendable {
+    case storageFull
+    case signedOut
+
+    public var message: String {
+        switch self {
+        case .storageFull: "Your iCloud storage is full, so changes stay on this device until there is room."
+        case .signedOut: "Not signed in to iCloud, so nothing is syncing."
+        }
+    }
+}
+
 /// What iCloud sync is doing while the app is open, and the user's choices about it, which apply from the next
 /// launch because the library's sync is set when it is opened. After changes arrive from another device, it puts
 /// the library right (see `SyncRepairer`) and tells the screens to reload.
@@ -13,20 +26,20 @@ public final class SyncMonitor {
     public let state: SyncState
     /// When changes last arrived from another device.
     public private(set) var lastChangeArrived: Date?
-    /// A problem iCloud reported that the user can do something about, such as full storage.
-    public private(set) var problem: String?
+    /// A problem iCloud reported, until this device's changes next reach iCloud.
+    public private(set) var problem: SyncProblem?
     /// The iCloud account changed while the app was open. What happens to the library is asked at the next launch.
     public private(set) var accountChanged = false
-    /// True once the user has changed something that applies when Cards next opens.
-    public private(set) var changesNextLaunch = false
-
     /// Whether the library should sync, from the next launch.
     public var isOn: Bool {
-        didSet {
-            settings.isOn = isOn
-            changesNextLaunch = true
-        }
+        didSet { settings.isOn = isOn }
     }
+
+    /// True when something the user chose differs from how the library was opened, so applies when Cards next
+    /// opens.
+    public var changesNextLaunch: Bool { isOn != (state != .off) || isSwitchingAccount }
+
+    private var isSwitchingAccount = false
 
     private let settings: SyncSettings
     private let changes: ChangeTracker
@@ -58,9 +71,9 @@ public final class SyncMonitor {
             guard let event = notification.userInfo?[key] as? NSPersistentCloudKitContainer.Event,
                 let ended = event.endDate
             else { return }
-            let isImport = event.type == .import
+            let type = event.type
             let error = event.error
-            MainActor.assumeIsolated { self?.syncEnded(at: ended, isImport: isImport, error: error) }
+            MainActor.assumeIsolated { self?.syncEnded(at: ended, type: type, error: error) }
         }
         center.addObserver(forName: .CKAccountChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.accountChanged = true }
@@ -72,35 +85,48 @@ public final class SyncMonitor {
         isOn = false
     }
 
-    /// Syncs this library with the account now signed in, from the next launch: it joins that account's library.
-    public func syncWithThisAccount() {
+    /// Shows the library of the account now signed in, from the next launch. iCloud then replaces this library on
+    /// this device with that account's: this one stays in the other account's iCloud and in the copy kept before
+    /// opening.
+    public func switchToThisAccount() {
         settings.account = nil
-        changesNextLaunch = true
+        isSwitchingAccount = true
     }
 
-    /// One iCloud import or export has finished. Exports are the device's own changes going up; imports bring
-    /// other devices' changes down.
-    func syncEnded(at date: Date, isImport: Bool, error: (any Error)?) {
-        problem = error.flatMap(Self.problem)
-        guard error == nil, isImport else { return }
-        lastChangeArrived = date
-        pendingRepair?.cancel()
-        pendingRepair = Task {
-            try? await Task.sleep(for: repairDelay)
-            guard !Task.isCancelled else { return }
-            await repair()
-            changes.didChange()
+    /// One iCloud import or export has finished. Imports bring other devices' changes down; exports take this
+    /// device's up, so a successful one means nothing is held up any more.
+    func syncEnded(at date: Date, type: NSPersistentCloudKitContainer.EventType, error: (any Error)?) {
+        if let error {
+            if let problem = Self.problem(for: error) { self.problem = problem }
+            return
+        }
+        switch type {
+        case .export:
+            problem = nil
+        case .import:
+            lastChangeArrived = date
+            pendingRepair?.cancel()
+            pendingRepair = Task {
+                try? await Task.sleep(for: repairDelay)
+                guard !Task.isCancelled else { return }
+                await repair()
+                changes.didChange()
+            }
+        default:
+            break
         }
     }
 
-    /// What the user can do about an iCloud error. Nil for passing trouble, such as no network, which iCloud
-    /// retries by itself.
-    static func problem(for error: any Error) -> String? {
-        switch (error as? CKError)?.code {
-        case .quotaExceeded: "Your iCloud storage is full, so changes stay on this device until there is room."
-        case .notAuthenticated: "Not signed in to iCloud, so nothing is syncing."
-        default: nil
-        }
+    /// What the user can do something about in an iCloud error. iCloud often reports a problem as a partial
+    /// failure, with the reason given for each record, so those reasons are looked at too. Nil for passing trouble,
+    /// such as no network, which iCloud retries by itself.
+    static func problem(for error: any Error) -> SyncProblem? {
+        guard let error = error as? CKError else { return nil }
+        let reasons = error.partialErrorsByItemID?.values.compactMap { ($0 as? CKError)?.code } ?? []
+        let codes = [error.code] + reasons
+        if codes.contains(.quotaExceeded) { return .storageFull }
+        if codes.contains(.notAuthenticated) { return .signedOut }
+        return nil
     }
 
     // MARK: What to show
@@ -108,7 +134,11 @@ public final class SyncMonitor {
     /// A short line for the sidebar when sync needs attention. Nil when all is well or sync is off by choice.
     public var notice: String? {
         if accountChanged { return "iCloud account changed" }
-        if problem != nil { return "iCloud storage is full" }
+        switch problem {
+        case .storageFull: return "iCloud storage is full"
+        case .signedOut: return "Not syncing: signed out of iCloud"
+        case nil: break
+        }
         switch state {
         case .syncing, .off: return nil
         case .iCloudUnavailable(.noAccount): return "Not syncing: signed out of iCloud"
