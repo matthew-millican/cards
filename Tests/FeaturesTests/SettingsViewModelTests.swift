@@ -19,7 +19,7 @@ struct SettingsViewModelTests {
         await settings.load()
         #expect(!settings.hasKey)
         #expect(settings.model == .haiku)
-        #expect(settings.monthlyCap == 5)
+        #expect(settings.monthlyCap == 10)
         #expect(settings.spentThisMonth == 0)
     }
 

@@ -3,7 +3,7 @@ public import Foundation
 /// The AI choices the user can change, and what has been spent so far this month. Kept on this device.
 /// `UserDefaults` is documented as thread-safe, which is why this is safe to share.
 public struct GradingSettings: @unchecked Sendable {
-    public static let defaultMonthlyCap = 5.0
+    public static let defaultMonthlyCap = 10.0
 
     private let defaults: UserDefaults
 

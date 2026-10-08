@@ -8,11 +8,11 @@ struct GradingSettingsTests {
     private let october = Date(timeIntervalSince1970: 1_800_000_000)
     private let november = Date(timeIntervalSince1970: 1_800_000_000 + 40 * 86_400)
 
-    @Test("defaults to the cheapest model and a five dollar monthly cap")
+    @Test("defaults to the cheapest model and a ten dollar monthly cap")
     func defaults() {
         let settings = Fixtures.settings()
         #expect(settings.model == .haiku)
-        #expect(settings.monthlyCap == 5)
+        #expect(settings.monthlyCap == 10)
         #expect(settings.spent(inMonthOf: october) == 0)
     }
 

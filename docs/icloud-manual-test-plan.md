@@ -26,7 +26,7 @@ Support/`) gains a copy each time Cards opens, keeping three.
 7. **Storage full** (if a nearly full account is available): Settings shows "Your iCloud storage is full…" and the
    sidebar says so; changes stay on the device.
 
-## Across two devices (the Mac and the iPad, once Stage 9 is built; or two Macs)
+## Across two devices (the Mac and an iPad or iPhone, once Stage 9 is built; or two Macs)
 
 8. **Changes arrive.** Add a deck and cards on one device: they appear on the other within a minute or so, and
    Settings shows "Last change from another device".

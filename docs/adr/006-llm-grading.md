@@ -13,7 +13,7 @@
 - **Key:** kept in the Keychain on this device only (never synced), checked against Anthropic (a free request) before it is saved, and never logged. Nothing about an answer is logged either.
 
 **Spend control, in two layers**
-1. A monthly cap (default $5) counted on the device from the token usage in each reply, with the model's price. At the cap, grading stops and the user self-grades.
+1. A monthly cap (default $5; raised to $10 on 2026-10-08, once PDF generation shared it) counted on the device from the token usage in each reply, with the model's price. At the cap, grading stops and the user self-grades.
 2. The real limit is one the user sets in the Anthropic Console on a key made for this app. The in-app total is per device and can be bypassed; the Console limit cannot.
 
 **Verified how:** the grader is tested against a scripted network (request shape, retries, each failure, the cap, injection). It has **not** been run against the live API, which needs a key; the first real use is the live check.
