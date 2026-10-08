@@ -14,7 +14,7 @@
 - **Generation has its own model setting**, defaulting to Sonnet, because choosing what is worth learning and writing good distractors is a quality task. It shares the monthly spend limit with grading and rewrites.
 
 **Nothing is added unreviewed**
-- Suggestions go into a **draft per deck**, a JSON file in Application Support written after every chunk and every change, so a quit or a crash never loses a generation that was paid for. Stopping or a failure keeps finished chunks and notes the pages left, which can be retried while the PDF is open.
+- Suggestions go into a **draft per deck**, a JSON file in Application Support written after every chunk and every change, so a quit or a crash never loses a generation that was paid for. Stop finishes the chunk being read, so cards already paid for are kept. Stopping or a failure keeps finished chunks and notes the pages left, which can be retried while the PDF is open; a later import starts without them, since they belong to the earlier PDF. A deck's draft goes when the deck is deleted for good (checked at launch). A reply that fails part way still counts the tokens it used towards the monthly limit.
 - The review shows each suggestion's answer, kind, source pages, outcomes, and warnings: a near-duplicate of a card in the deck or of another suggestion (by shared words, ignoring short ones), and LaTeX that cannot be drawn. The user keeps, discards or edits each one.
 - **Add N Cards** saves the kept cards in one transaction (`CardRepository.saveAll`): all of them or none.
 

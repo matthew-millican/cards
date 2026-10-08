@@ -20,6 +20,8 @@ public final class PDFImport {
     /// False for a scan: its pages are only pictures, which cost more to read and may be read less reliably.
     public let hasText: Bool
     private let document: PDFDocument
+    /// The file as opened, from which parts are made away from the main thread.
+    private let file: Data
     private let largestChunk: Int
 
     /// Opens the PDF at `url`, which may be outside the app's sandbox (one the user picked). Throws
@@ -43,6 +45,7 @@ public final class PDFImport {
         }
         guard document.pageCount > 0 else { throw AppError.validation("This PDF has no pages.") }
         self.document = document
+        file = data
         self.title = title
         self.largestChunk = largestChunk
         pageCount = document.pageCount
@@ -66,16 +69,46 @@ public final class PDFImport {
 
     /// `pages` split into consecutive runs, each sent as one request: at most `pagesPerChunk` pages, halved until
     /// the run's PDF is no larger than `largestChunk`. Throws `AppError.validation` naming a page too large to send
-    /// even by itself.
-    func chunks(of pages: ClosedRange<Int>) throws -> [ClosedRange<Int>] {
-        let runs = stride(from: pages.lowerBound, through: pages.upperBound, by: Self.pagesPerChunk).map { first in
-            first...min(first + Self.pagesPerChunk - 1, pages.upperBound)
+    /// even by itself. Worked out away from the main thread, since splitting a heavy PDF can take seconds.
+    func chunks(of pages: ClosedRange<Int>) async throws -> [ClosedRange<Int>] {
+        try await Self.chunks(of: pages, in: file, largestChunk: largestChunk)
+    }
+
+    /// A PDF holding only `pages`, counted from 1, made away from the main thread.
+    func data(for pages: ClosedRange<Int>) async -> Data {
+        await Self.data(for: pages, in: file)
+    }
+
+    @concurrent
+    private nonisolated static func chunks(
+        of pages: ClosedRange<Int>, in file: Data, largestChunk: Int
+    ) async throws -> [ClosedRange<Int>] {
+        let runs = stride(from: pages.lowerBound, through: pages.upperBound, by: pagesPerChunk).map { first in
+            first...min(first + pagesPerChunk - 1, pages.upperBound)
         }
-        return try runs.flatMap(fitted)
+        let splitter = PDFSplitter(file: file, largestChunk: largestChunk)
+        return try runs.flatMap(splitter.fitted)
+    }
+
+    @concurrent
+    private nonisolated static func data(for pages: ClosedRange<Int>, in file: Data) async -> Data {
+        PDFSplitter(file: file, largestChunk: 0).data(for: pages)
+    }
+}
+
+/// Splits a PDF into parts away from the main thread, with a document of its own, since a `PDFDocument` must stay on
+/// the thread that uses it.
+private struct PDFSplitter {
+    let document: PDFDocument?
+    let largestChunk: Int
+
+    init(file: Data, largestChunk: Int) {
+        document = PDFDocument(data: file)
+        self.largestChunk = largestChunk
     }
 
     /// `pages` as they are if small enough to send, or else split in half, and each half again, until they are.
-    private func fitted(_ pages: ClosedRange<Int>) throws -> [ClosedRange<Int>] {
+    func fitted(_ pages: ClosedRange<Int>) throws -> [ClosedRange<Int>] {
         let size = data(for: pages).count
         guard size > largestChunk else { return [pages] }
         guard pages.count > 1 else {
@@ -91,7 +124,7 @@ public final class PDFImport {
     func data(for pages: ClosedRange<Int>) -> Data {
         let part = PDFDocument()
         for page in pages {
-            guard let copy = document.page(at: page - 1)?.copy() as? PDFPage else { continue }
+            guard let copy = document?.page(at: page - 1)?.copy() as? PDFPage else { continue }
             part.insert(copy, at: part.pageCount)
         }
         return part.dataRepresentation() ?? Data()

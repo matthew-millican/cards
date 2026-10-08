@@ -105,13 +105,19 @@ struct AnthropicCardGeneratorTests {
         #expect(settings.spent(inMonthOf: FixedClock().now) > 0)
     }
 
-    @Test("a stream that reports an error is unusable")
+    @Test("a stream that reports an error part way is unusable, and the pages it read still count towards the spend")
     func streamError() async throws {
-        let body = Data("event: error\ndata: {\"type\": \"error\", \"error\": {\"type\": \"overloaded_error\"}}".utf8)
+        let body = Data(
+            """
+            data: {"type": "message_start", "message": {"usage": {"input_tokens": 50000, "output_tokens": 1}}}
+            data: {"type": "error", "error": {"type": "overloaded_error"}}
+            """.utf8)
+        let settings = Fixtures.settings()
         let http = ScriptedHTTPClient([.reply(status: 200, body: body)])
         await #expect(throws: AppError.grading(.unusableResponse)) {
-            try await generator(http).generate(request())
+            try await generator(http, settings: settings).generate(request())
         }
+        #expect(settings.spent(inMonthOf: FixedClock().now) > 0)
     }
 
     @Test("the estimate counts the pages with the free counting endpoint and prices the expected cards")

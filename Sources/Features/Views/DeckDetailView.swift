@@ -241,11 +241,14 @@ private struct CardRow: View {
     let card: Card
     let model: DeckDetailViewModel
 
-    /// The outcomes the card evidences, and where it came from: "Find a mean · Lecture 3, p. 12".
-    private var details: String {
+    /// The outcomes the card evidences, and where it came from: "Find a mean · Lecture 3, p. 12". Nil when there is
+    /// nothing to say. "No outcomes linked" is only said in a deck that has outcomes to link.
+    private var details: String? {
         let outcomes = card.outcomeIDs.compactMap(model.outcomeText(for:))
-        let linked = outcomes.isEmpty ? "No outcomes linked" : outcomes.joined(separator: " · ")
-        return [linked, card.source?.citation].compactMap { $0 }.joined(separator: " · ")
+        let hasOutcomes = model.deck?.outcomes.isEmpty == false
+        let linked = outcomes.isEmpty ? (hasOutcomes ? "No outcomes linked" : nil) : outcomes.joined(separator: " · ")
+        let parts = [linked, card.source?.citation].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     var body: some View {
@@ -262,7 +265,7 @@ private struct CardRow: View {
                     if card.suspended {
                         Label("Suspended", systemImage: "pause.circle.fill").foregroundStyle(.warning)
                     }
-                    Text(details).lineLimit(1).foregroundStyle(.secondaryText)
+                    if let details { Text(details).lineLimit(1).foregroundStyle(.secondaryText) }
                 }
                 .scaledFont(.callout)
             }

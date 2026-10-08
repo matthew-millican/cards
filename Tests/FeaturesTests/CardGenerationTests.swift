@@ -48,34 +48,34 @@ struct CardGenerationTests {
     }
 
     @Test("pages are split into chunks of at most 20, in order, covering every page once")
-    func chunks() throws {
+    func chunks() async throws {
         let lecture = try pdf(pages: 45)
-        #expect(try lecture.chunks(of: 1...45) == [1...20, 21...40, 41...45])
-        #expect(try lecture.chunks(of: 5...5) == [5...5])
-        #expect(try lecture.chunks(of: 3...22) == [3...22])
+        #expect(try await lecture.chunks(of: 1...45) == [1...20, 21...40, 41...45])
+        #expect(try await lecture.chunks(of: 5...5) == [5...5])
+        #expect(try await lecture.chunks(of: 3...22) == [3...22])
     }
 
     @Test("a chunk too large to send is halved until it fits")
-    func largeChunksAreSplit() throws {
+    func largeChunksAreSplit() async throws {
         let data = TestPDF.make(pages: 20)
-        let whole = try PDFImport(data: data, title: "Lecture 3").data(for: 1...20).count
+        let whole = try await PDFImport(data: data, title: "Lecture 3").data(for: 1...20).count
         let lecture = try PDFImport(data: data, title: "Lecture 3", largestChunk: whole - 1)
-        #expect(try lecture.chunks(of: 1...20) == [1...10, 11...20])
+        #expect(try await lecture.chunks(of: 1...20) == [1...10, 11...20])
     }
 
     @Test("a page too large to send even by itself is named, so it can be left out")
-    func pageTooLarge() throws {
+    func pageTooLarge() async throws {
         let lecture = try PDFImport(data: TestPDF.make(pages: 3), title: "Scan", largestChunk: 1)
-        #expect {
-            try lecture.chunks(of: 1...3)
+        await #expect {
+            try await lecture.chunks(of: 1...3)
         } throws: { error in
             (error as? AppError)?.userMessage.hasPrefix("Page 1 is too large to send (") == true
         }
     }
 
     @Test("a chunk's PDF holds exactly its pages")
-    func chunkData() throws {
-        let part = try PDFImport(data: try pdf(pages: 30).data(for: 21...30), title: "Part")
+    func chunkData() async throws {
+        let part = try PDFImport(data: await pdf(pages: 30).data(for: 21...30), title: "Part")
         #expect(part.pageCount == 10)
     }
 
@@ -109,6 +109,7 @@ struct CardGenerationTests {
     @Test("each chunk's cards join the deck's draft, linked to the deck's outcomes and to their pages")
     func generates() async throws {
         let (model, deck) = try await model()
+        await model.estimate()
         await model.generate()
 
         #expect(model.phase == .finished)
@@ -129,6 +130,7 @@ struct CardGenerationTests {
     func withoutOutcomes() async throws {
         let (model, _) = try await model(pages: 5)
         model.aimsAtOutcomes = false
+        await model.estimate()
         await model.generate()
         #expect(model.draft.suggestions.first?.card.outcomeIDs == [])
         #expect(await harness.generator.requests.first?.learningOutcomes == [])
@@ -138,6 +140,7 @@ struct CardGenerationTests {
     func failureAndRetry() async throws {
         let (model, _) = try await model()
         await harness.generator.fail(onCall: 2)
+        await model.estimate()
         await model.generate()
 
         #expect(model.draft.suggestions.count == 1)
@@ -152,11 +155,61 @@ struct CardGenerationTests {
     @Test("a new import adds to suggestions already waiting for the deck")
     func addsToExistingDraft() async throws {
         let (first, deck) = try await model(pages: 5)
+        await first.estimate()
         await first.generate()
         let second = try CardGenerationViewModel(pdf: pdf(pages: 5), deck: deck, environment: harness.environment())
         #expect(second.draft.suggestions.count == 1)
+        await second.estimate()
         await second.generate()
         #expect(second.draft.suggestions.count == 2)
+    }
+
+    @Test("pages an earlier import did not read are not offered again, since they belong to another PDF")
+    func earlierUnreadPagesAreDropped() async throws {
+        let (first, deck) = try await model()
+        await harness.generator.fail(onCall: 2)
+        await first.estimate()
+        await first.generate()
+        #expect(first.draft.failedPages == [21...40, 41...45])
+
+        let second = try CardGenerationViewModel(pdf: pdf(pages: 5), deck: deck, environment: harness.environment())
+        #expect(second.draft.suggestions.count == 1, "the suggestions are kept")
+        #expect(second.draft.failedPages.isEmpty)
+    }
+
+    @Test("Stop finishes the pages being read and keeps their cards, then notes the rest")
+    func stopFinishesCurrentChunk() async throws {
+        let (model, _) = try await model()
+        await model.estimate()
+        await harness.generator.run({ model.stop() }, duringCall: 1)
+        await model.generate()
+
+        #expect(model.draft.suggestions.count == 1)
+        #expect(model.draft.failedPages == [21...40, 41...45])
+        #expect(model.errorMessage == nil)
+        #expect(await harness.generator.requests.count == 1)
+    }
+
+    @Test("unread pages are described with the verb agreeing")
+    func notRead() {
+        #expect(PageRanges.notRead([5...5]) == "Page 5 was not read.")
+        #expect(PageRanges.notRead([21...40, 41...45]) == "Pages 21–40 and 41–45 were not read.")
+    }
+
+    @Test("drafts of decks deleted for good are removed; those in Recently Deleted are kept")
+    func orphanDrafts() async throws {
+        let kept = harness.deck("Kept")
+        let binned = harness.deck("Binned")
+        try await harness.store.save(kept)
+        try await harness.store.save(binned)
+        try await harness.store.softDelete(id: binned.id, at: harness.clock.now)
+        let gone = UUID()
+        for deckID in [kept.id, binned.id, gone] { try harness.drafts.save(SuggestionDraft(deckID: deckID)) }
+
+        try await harness.drafts.removeOrphans(decks: harness.store)
+        #expect(try harness.drafts.draft(for: kept.id) != nil)
+        #expect(try harness.drafts.draft(for: binned.id) != nil)
+        #expect(try harness.drafts.draft(for: gone) == nil)
     }
 }
 

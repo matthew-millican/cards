@@ -54,6 +54,19 @@ public struct SuggestionDrafts: Sendable {
         try FileManager.default.removeItem(at: url)
     }
 
+    /// Removes the drafts of decks that no longer exist, such as ones deleted for good. Decks in Recently Deleted
+    /// keep theirs, in case they are restored.
+    public func removeOrphans(decks: any DeckRepository) async throws {
+        guard FileManager.default.fileExists(atPath: directory.path) else { return }
+        let kept = Set(try await (decks.decks() + decks.deletedDecks()).map(\.id))
+        for file in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
+            guard let deckID = UUID(uuidString: file.deletingPathExtension().lastPathComponent),
+                !kept.contains(deckID)
+            else { continue }
+            try FileManager.default.removeItem(at: file)
+        }
+    }
+
     private func file(for deckID: UUID) -> URL {
         directory.appending(path: "\(deckID.uuidString).json")
     }

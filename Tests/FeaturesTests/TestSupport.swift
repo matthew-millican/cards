@@ -48,15 +48,20 @@ actor FakeGenerator: CardGenerator {
 
     private(set) var requests: [GenerationRequest] = []
     private var failingCall: Int?
+    private var action: (call: Int, run: @MainActor @Sendable () -> Void)?
 
     /// Makes the `call`-th generation (counting from 1) fail as if the network were down.
     func fail(onCall call: Int) { failingCall = call }
+
+    /// Runs `action` while the `call`-th generation (counting from 1) is under way, such as pressing Stop.
+    func run(_ action: @escaping @MainActor @Sendable () -> Void, duringCall call: Int) { self.action = (call, action) }
 
     func estimate(_ request: GenerationRequest) async throws -> GenerationEstimate { Self.chunkEstimate }
 
     func generate(_ request: GenerationRequest) async throws -> GenerationResult {
         requests.append(request)
         if requests.count == failingCall { throw AppError.grading(.offline) }
+        if let action, action.call == requests.count { await action.run() }
         let options = [ChoiceOption(text: "Yes"), ChoiceOption(text: "No")]
         let card = SuggestedCard(
             content: .multipleChoice(

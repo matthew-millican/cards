@@ -7,9 +7,10 @@ struct PDFImportView: View {
     /// The size of the page thumbnails before the text size is applied.
     private static let thumbnailSize = CGSize(width: 54, height: 70)
 
+    /// The section that shows the cost, the progress and the results, scrolled to whenever they change.
+    private static let resultsID = "results"
+
     @State private var model: CardGenerationViewModel
-    /// The generation in progress, so Stop can cancel it.
-    @State private var generation: Task<Void, Never>?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.textScale) private var textScale
     #if os(macOS)
@@ -25,13 +26,18 @@ struct PDFImportView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                documentSection
-                pagesSection
-                choicesSection
-                costSection
+            ScrollViewReader { scroller in
+                Form {
+                    documentSection
+                    pagesSection
+                    choicesSection
+                    resultsSection.id(Self.resultsID)
+                }
+                .formStyle(.grouped)
+                .onChange(of: model.phase) {
+                    withAnimation { scroller.scrollTo(Self.resultsID, anchor: .bottom) }
+                }
             }
-            .formStyle(.grouped)
             .background(.pageBackground)
             .disabled(model.isWorking)
             .themedToolbar()
@@ -82,20 +88,25 @@ struct PDFImportView: View {
     }
 
     private func thumbnail(of page: Int) -> some View {
-        model.pdf.thumbnail(ofPage: page, size: Self.thumbnailSize)?
-            .resizable()
-            .scaledToFit()
-            .frame(width: Self.thumbnailSize.width * textScale, height: Self.thumbnailSize.height * textScale)
-            .overlay(Rectangle().strokeBorder(.outline))
-            .accessibilityHidden(true)
+        ScaledVStack(spacing: 4) {
+            model.pdf.thumbnail(ofPage: page, size: Self.thumbnailSize)?
+                .resizable()
+                .scaledToFit()
+                .frame(width: Self.thumbnailSize.width * textScale, height: Self.thumbnailSize.height * textScale)
+                .overlay(Rectangle().strokeBorder(.outline))
+            Text("p. \(page)").scaledFont(.caption).foregroundStyle(.secondaryText)
+        }
+        .accessibilityHidden(true)
     }
 
     private var choicesSection: some View {
         ScaledSection {
-            SegmentedChoice(selection: $model.kinds, options: GenerationKinds.allCases, title: \.title)
-                .accessibilityLabel("Kinds of card")
-            SegmentedChoice(selection: $model.amount, options: GenerationAmount.allCases, title: \.title)
-                .accessibilityLabel("How many cards")
+            labelled("Kinds of card") {
+                SegmentedChoice(selection: $model.kinds, options: GenerationKinds.allCases, title: \.title)
+            }
+            labelled("How many") {
+                SegmentedChoice(selection: $model.amount, options: GenerationAmount.allCases, title: \.title)
+            }
             if !model.deck.outcomes.isEmpty {
                 Toggle("Aim the cards at this deck's learning outcomes", isOn: $model.aimsAtOutcomes)
             }
@@ -113,8 +124,16 @@ struct PDFImportView: View {
         }
     }
 
+    /// A choice with its name above it.
+    private func labelled(_ title: String, @ViewBuilder choice: () -> some View) -> some View {
+        ScaledVStack(alignment: .leading, spacing: 6) {
+            Text(title).foregroundStyle(.secondaryText)
+            choice().accessibilityLabel(title)
+        }
+    }
+
     @ViewBuilder
-    private var costSection: some View {
+    private var resultsSection: some View {
         ScaledSection {
             switch model.phase {
             case .choosing:
@@ -132,13 +151,21 @@ struct PDFImportView: View {
                 finishedRows
             }
         } header: {
-            Text("Cost")
+            Text(resultsTitle)
         } footer: {
             Text(
                 """
                 Working out the cost and making cards send the chosen pages to Anthropic, along with the deck's \
                 learning outcomes when cards are aimed at them. Nothing else from your library is sent.
                 """)
+        }
+    }
+
+    private var resultsTitle: String {
+        switch model.phase {
+        case .choosing, .estimating, .estimated: "Cost"
+        case .generating: "Progress"
+        case .finished: "Results"
         }
     }
 
@@ -167,9 +194,9 @@ struct PDFImportView: View {
                 .foregroundStyle(.secondaryText)
         }
         if !model.draft.failedPages.isEmpty {
-            Label(PageRanges.text(model.draft.failedPages) + " could not be read.", systemImage: "xmark.circle")
+            Label(PageRanges.notRead(model.draft.failedPages), systemImage: "xmark.circle")
                 .foregroundStyle(.warning)
-            Button("Try Those Pages Again") { start { await model.retryFailedPages() } }
+            Button("Try Those Pages Again") { Task { await model.retryFailedPages() } }
         }
     }
 
@@ -184,17 +211,28 @@ struct PDFImportView: View {
     @ViewBuilder
     private var status: some View {
         switch model.phase {
-        case .choosing, .finished:
+        case .choosing:
             EmptyView()
         case .estimating:
             Text("Counting the pages…").foregroundStyle(.secondaryText)
         case .estimated(let estimate):
-            Text("About \(estimate.cost.formatted(.currency(code: "USD")))").foregroundStyle(.secondaryText)
+            if model.isAffordable {
+                Text("About \(estimate.cost.formatted(.currency(code: "USD")))").foregroundStyle(.secondaryText)
+            } else {
+                Text("More than is left this month").foregroundStyle(.warning)
+            }
         case .generating(let pages, _, _):
             ScaledHStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("Reading pages \(pages.lowerBound)–\(pages.upperBound)…").foregroundStyle(.secondaryText)
+                Text(
+                    model.isStopping
+                        ? "Stopping after pages \(pages.lowerBound)–\(pages.upperBound)…"
+                        : "Reading pages \(pages.lowerBound)–\(pages.upperBound)…"
+                )
+                .foregroundStyle(.secondaryText)
             }
+        case .finished:
+            Text(suggestionCount).foregroundStyle(.secondaryText)
         }
     }
 
@@ -211,14 +249,15 @@ struct PDFImportView: View {
             Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
         case .estimated:
             Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-            Button("Make Cards") { start { await model.generate() } }
+            Button("Make Cards") { Task { await model.generate() } }
                 .buttonStyle(.prominent)
                 .keyboardShortcut(.defaultAction)
                 .disabled(!model.isAffordable)
                 .accessibilityIdentifier("generateButton")
         case .generating:
-            Button("Stop") { generation?.cancel() }
+            Button("Stop") { model.stop() }
                 .keyboardShortcut(.cancelAction)
+                .disabled(model.isStopping)
                 .help("Stops after the pages being read now. Cards already made are kept.")
         case .finished:
             Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
@@ -228,10 +267,6 @@ struct PDFImportView: View {
                 .disabled(model.draft.suggestions.isEmpty)
                 .accessibilityIdentifier("reviewSuggestionsButton")
         }
-    }
-
-    private func start(_ work: @escaping @MainActor () async -> Void) {
-        generation = Task { await work() }
     }
 }
 
@@ -257,6 +292,12 @@ extension GenerationAmount {
 
 /// Page ranges in words, such as "Pages 21–40 and 41–45".
 enum PageRanges {
+    /// Says the pages were not read, such as "Page 5 was not read." or "Pages 21–40 were not read."
+    static func notRead(_ ranges: [ClosedRange<Int>]) -> String {
+        let isOnePage = ranges.count == 1 && ranges[0].count == 1
+        return text(ranges) + (isOnePage ? " was not read." : " were not read.")
+    }
+
     static func text(_ ranges: [ClosedRange<Int>]) -> String {
         let parts = ranges.map { $0.count == 1 ? "\($0.lowerBound)" : "\($0.lowerBound)–\($0.upperBound)" }
         let pages = parts.count == 1 && ranges[0].count == 1 ? "Page" : "Pages"

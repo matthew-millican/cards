@@ -211,7 +211,8 @@ struct AnthropicClient {
     }()
 
     /// A streamed reply put back together from its events: the text as it was written, the tokens used, and why it
-    /// stopped. Nil if the stream reported an error or never finished.
+    /// stopped. A stream that reported an error or never finished has no stop reason, but its tokens are still
+    /// counted, since they are paid for.
     private static func reply(fromEventStream data: Data) -> MessagesReply? {
         var text = ""
         var usage = TokenUsage(inputTokens: 0, outputTokens: 0)
@@ -230,12 +231,11 @@ struct AnthropicClient {
                 stopReason = event.delta?.stopReason
                 usage.outputTokens = event.usage?.outputTokens ?? usage.outputTokens
             case "error":
-                return nil
+                return MessagesReply(content: [], usage: usage, stopReason: nil)
             default:
                 break
             }
         }
-        guard stopReason != nil else { return nil }
         return MessagesReply(content: [ContentBlock(type: "text", text: text)], usage: usage, stopReason: stopReason)
     }
 }

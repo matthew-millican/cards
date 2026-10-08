@@ -98,6 +98,7 @@ struct CardsApp: App {
             .styled(by: app.appearance)
             .task {
                 _ = try? await app.environment.snapshots?.snapshotIfDue()
+                try? await app.environment.drafts.removeOrphans(decks: app.environment.decks)
                 await seedDemoData(app)
             }
         case .failed(let message):

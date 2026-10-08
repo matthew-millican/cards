@@ -25,6 +25,8 @@ public final class CardGenerationViewModel: ErrorReporting {
     /// The suggestions for the deck so far, including any left from an earlier import.
     public private(set) var draft: SuggestionDraft
     public var errorMessage: String?
+    /// True once Stop is pressed: the pages being read are finished and kept, then generation ends.
+    public private(set) var isStopping = false
 
     // The user's choices. Changing any of them means the estimate no longer applies.
     public var firstPage: Int { didSet { choicesChanged() } }
@@ -39,6 +41,8 @@ public final class CardGenerationViewModel: ErrorReporting {
     private let drafts: SuggestionDrafts
     private let settings: GradingSettings
     private let clock: any AppClock
+    /// The chunks the estimate was worked out for, which generating then sends.
+    private var estimatedChunks: [ClosedRange<Int>] = []
 
     public init(pdf: PDFImport, deck: Deck, environment: AppEnvironment) throws {
         self.pdf = pdf
@@ -51,6 +55,8 @@ public final class CardGenerationViewModel: ErrorReporting {
         lastPage = pdf.pageCount
         aimsAtOutcomes = !deck.outcomes.isEmpty
         draft = try environment.drafts.draft(for: deck.id) ?? SuggestionDraft(deckID: deck.id)
+        // Pages left from an earlier import belong to a PDF that is no longer open, so cannot be tried again.
+        draft.failedPages = []
     }
 
     public var pages: ClosedRange<Int> { min(firstPage, lastPage)...max(firstPage, lastPage) }
@@ -76,21 +82,23 @@ public final class CardGenerationViewModel: ErrorReporting {
         phase = .estimating
         var estimates: [GenerationEstimate] = []
         let succeeded = await attempt {
-            for chunk in try pdf.chunks(of: pages) {
-                estimates.append(try await generator.estimate(request(for: chunk)))
+            estimatedChunks = try await pdf.chunks(of: pages)
+            for chunk in estimatedChunks {
+                estimates.append(try await generator.estimate(await request(for: chunk)))
             }
         }
         phase = succeeded ? .estimated(estimates.reduce(.zero, +)) : .choosing
     }
 
-    /// Generates the chosen pages, a chunk at a time. Stops at the first failure or when cancelled: the chunks
+    /// Generates the estimated pages, a chunk at a time. Ends at the first failure or when stopped: the chunks
     /// already done are kept, and the rest are noted in the draft so they can be tried again.
     public func generate() async {
-        do {
-            await generate(chunks: try pdf.chunks(of: pages))
-        } catch {
-            errorMessage = Self.message(for: error)
-        }
+        await generate(chunks: estimatedChunks)
+    }
+
+    /// Ends generation once the pages being read now are done, so the cards already paid for are kept.
+    public func stop() {
+        isStopping = true
     }
 
     /// Tries the pages that failed last time again.
@@ -102,33 +110,33 @@ public final class CardGenerationViewModel: ErrorReporting {
 
     private func generate(chunks: [ClosedRange<Int>]) async {
         errorMessage = nil
+        isStopping = false
         for (index, chunk) in chunks.enumerated() {
-            guard !Task.isCancelled else { return stop(leaving: Array(chunks[index...])) }
+            guard !isStopping else { return end(leaving: Array(chunks[index...])) }
             phase = .generating(pages: chunk, finished: index, total: chunks.count)
             do {
-                let result = try await generator.generate(request(for: chunk))
+                let result = try await generator.generate(await request(for: chunk))
                 draft.suggestions += result.cards.map(suggestion)
                 draft.unusable += result.unusable
                 saveDraft()
             } catch {
-                // A cancelled request is not a failure to report.
-                if !Task.isCancelled { errorMessage = Self.message(for: error) }
-                return stop(leaving: Array(chunks[index...]))
+                errorMessage = Self.message(for: error)
+                return end(leaving: Array(chunks[index...]))
             }
         }
         phase = .finished
     }
 
     /// Notes the pages not done, so they can be tried again, and ends the generation.
-    private func stop(leaving pages: [ClosedRange<Int>]) {
+    private func end(leaving pages: [ClosedRange<Int>]) {
         draft.failedPages += pages
         saveDraft()
         phase = .finished
     }
 
-    private func request(for chunk: ClosedRange<Int>) -> GenerationRequest {
+    private func request(for chunk: ClosedRange<Int>) async -> GenerationRequest {
         GenerationRequest(
-            document: pdf.data(for: chunk), documentTitle: pdf.title, pages: chunk, kinds: kinds, amount: amount,
+            document: await pdf.data(for: chunk), documentTitle: pdf.title, pages: chunk, kinds: kinds, amount: amount,
             learningOutcomes: aimsAtOutcomes ? deck.outcomes.map(\.text) : [], guidance: guidance.trimmedOrNil)
     }
 

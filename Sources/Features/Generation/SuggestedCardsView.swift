@@ -67,8 +67,7 @@ struct SuggestedCardsView: View {
             }
             if !model.draft.failedPages.isEmpty {
                 Label(
-                    PageRanges.text(model.draft.failedPages)
-                        + " were not read. Import the PDF again to make cards from them.",
+                    PageRanges.notRead(model.draft.failedPages) + " Import the PDF again to make cards from them.",
                     systemImage: "exclamationmark.triangle.fill"
                 )
                 .foregroundStyle(.warning)
