@@ -7,9 +7,9 @@ project:
 build:
 	swift build -Xswiftc -warnings-as-errors
 
-# Local builds sign with the team in project.yml, letting Xcode create the app's profile. CI has no signing
-# certificate, so it builds unsigned (GitHub Actions sets CI).
-SIGNING = $(if $(CI),CODE_SIGNING_ALLOWED=NO,-allowProvisioningUpdates)
+# Local builds sign with the team in project.yml, letting Xcode register this Mac and create the app's profile
+# (with iCloud). CI has no signing certificate, so it builds unsigned (GitHub Actions sets CI).
+SIGNING = $(if $(CI),CODE_SIGNING_ALLOWED=NO,-allowProvisioningUpdates -allowProvisioningDeviceRegistration)
 
 build-app: project
 	xcodebuild -project Cards.xcodeproj -scheme Cards \

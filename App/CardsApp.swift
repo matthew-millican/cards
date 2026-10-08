@@ -2,13 +2,14 @@ import Domain
 import Features
 import Grading
 import Persistence
+import SwiftData
 import SwiftUI
 
 @main
 struct CardsApp: App {
     static let mainWindowID = "main"
 
-    @State private var startup = Startup.make()
+    @State private var startup = Startup.opening
 
     var body: some Scene {
         #if os(macOS)
@@ -21,7 +22,7 @@ struct CardsApp: App {
                 if case .ready(let app) = startup {
                     SettingsView(
                         environment: app.environment, ambient: app.ambient, appearance: app.appearance,
-                        changes: app.changes
+                        changes: app.changes, sync: app.sync
                     )
                     .styled(by: app.appearance)
                 }
@@ -87,27 +88,37 @@ struct CardsApp: App {
         }
     #endif
 
-    @ViewBuilder
     private var content: some View {
-        switch startup {
-        case .ready(let app):
-            RootView(
-                environment: app.environment, changes: app.changes, modes: app.modes, ambient: app.ambient,
-                appearance: app.appearance, start: startScreen, showsWelcome: !Startup.usesThrowawayLibrary
-            )
-            .styled(by: app.appearance)
-            .task {
-                _ = try? await app.environment.snapshots?.snapshotIfDue()
-                try? await app.environment.drafts.removeOrphans(decks: app.environment.decks)
-                await seedDemoData(app)
+        Group {
+            switch startup {
+            case .opening:
+                ProgressView()
+            case .ready(let app):
+                ready(app)
+            case .failed(let message):
+                ContentUnavailableView {
+                    Label("Cards can't open your library", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(message)
+                }
+                .padding()
             }
-        case .failed(let message):
-            ContentUnavailableView {
-                Label("Cards can't open your library", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(message)
-            }
-            .padding()
+        }
+        .task {
+            if case .opening = startup { startup = await Startup.make() }
+        }
+    }
+
+    private func ready(_ app: AppParts) -> some View {
+        RootView(
+            environment: app.environment, changes: app.changes, modes: app.modes, ambient: app.ambient,
+            appearance: app.appearance, sync: app.sync, start: startScreen, showsWelcome: !Startup.usesThrowawayLibrary
+        )
+        .styled(by: app.appearance)
+        .task {
+            _ = try? await app.environment.snapshots?.snapshotIfDue()
+            try? await app.environment.drafts.removeOrphans(decks: app.environment.decks)
+            await seedDemoData(app)
         }
     }
 }
@@ -120,14 +131,20 @@ private struct AppParts {
     let ambient: AmbientViewModel
     let modes: ModeController
     let appearance: AppearanceModel
+    let sync: SyncMonitor
     #if os(macOS)
         let panel: AmbientPanelController
     #endif
 
-    /// `preferences` is where the mode and appearance are kept, the same as `environment`'s other choices.
-    init(environment: AppEnvironment, preferences: UserDefaults) {
+    /// `preferences` is where the mode, appearance and sync choice are kept, the same as `environment`'s other
+    /// choices. `sync` is what was decided about iCloud before `container`, the library, was opened.
+    init(environment: AppEnvironment, preferences: UserDefaults, sync: SyncState, container: ModelContainer) {
         self.environment = environment
         changes = ChangeTracker()
+        self.sync = SyncMonitor(state: sync, settings: SyncSettings(defaults: preferences), changes: changes) {
+            _ = try? await SyncRepairer(modelContainer: container).repair()
+        }
+        self.sync.start()
         ambient = AmbientViewModel(environment: environment, changes: changes)
         modes = ModeController(ambient: ambient, defaults: preferences)
         appearance = AppearanceModel(defaults: preferences)
@@ -138,8 +155,12 @@ private struct AppParts {
 }
 
 private enum Startup {
+    case opening
     case ready(AppParts)
     case failed(String)
+
+    /// Where the library syncs: the user's private database in this iCloud container.
+    private static let iCloudContainer = "iCloud.com.mdm.Cards"
 
     /// The app's own Application Support folder.
     private static var support: URL {
@@ -178,12 +199,36 @@ private enum Startup {
         return tests
     }
 
+    /// The library, with iCloud when `sync` says so. If it cannot be opened with iCloud, it is opened without, and
+    /// `sync` says so.
+    private static func openLibrary(throwaway: Bool, sync: inout SyncState) throws -> ModelContainer {
+        if sync == .syncing {
+            if let synced = try? PersistenceController.makeContainer(iCloudContainer: iCloudContainer) { return synced }
+            sync = .couldNotStart
+        }
+        return try PersistenceController.makeContainer(inMemory: throwaway)
+    }
+
+    /// Decides about iCloud and takes a copy of the library, both before the library is opened (see `SyncLaunch`
+    /// and `LibraryCopies`), then opens it. A copy that fails does not stop the library opening, and nor does
+    /// iCloud: if it cannot be opened with iCloud, it is opened without.
     @MainActor
-    static func make() -> Startup {
+    static func make() async -> Startup {
         let throwaway = usesThrowawayLibrary
         let preferences = preferences()
+        var sync =
+            throwaway
+            ? SyncState.off
+            : await SyncLaunch.decide(
+                settings: SyncSettings(defaults: preferences), account: CloudKitAccount(containerID: iCloudContainer))
+        if !throwaway {
+            let copies = LibraryCopies(
+                library: PersistenceController.libraryURL, directory: support.appending(path: "Copies Before Opening"))
+            try? copies.copyBeforeOpening(now: Date())
+        }
         do {
-            let store = CardsStore(modelContainer: try PersistenceController.makeContainer(inMemory: throwaway))
+            let container = try openLibrary(throwaway: throwaway, sync: &sync)
+            let store = CardsStore(modelContainer: container)
             let keys: any APIKeyStore = throwaway ? InMemoryKeyStore() : KeychainKeyStore()
             let settings = GradingSettings(defaults: preferences)
             let grader: any AnswerGrader = throwaway ? UITestGrader() : AnthropicGrader(keys: keys, settings: settings)
@@ -197,7 +242,7 @@ private enum Startup {
                         decks: store, cards: store, reviews: store, grader: grader, improver: improver,
                         generator: generator, apiKeys: keys, preferences: preferences,
                         drafts: drafts(throwaway: throwaway), snapshots: throwaway ? nil : snapshots(of: store)),
-                    preferences: preferences))
+                    preferences: preferences, sync: sync, container: container))
         } catch {
             return .failed("The database could not be opened (\(String(describing: type(of: error)))).")
         }

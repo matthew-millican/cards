@@ -52,16 +52,23 @@ enum CardsMigrationPlan: SchemaMigrationPlan {
 }
 
 public enum PersistenceController {
+    /// Where the library is kept on this device.
+    public static var libraryURL: URL { ModelConfiguration(schema: Schema(versionedSchema: SchemaV5.self)).url }
+
     /// Creates the app's model container. Pass `inMemory: true` for tests and previews, or `storeURL` to
-    /// place the database at a specific file (tests); otherwise the default app location is used.
-    public static func makeContainer(inMemory: Bool = false, storeURL: URL? = nil) throws -> ModelContainer {
+    /// place the database at a specific file (tests); otherwise the library is at `libraryURL`. The library syncs
+    /// with the iCloud container `iCloudContainer` when one is given, and never otherwise.
+    public static func makeContainer(
+        inMemory: Bool = false, storeURL: URL? = nil, iCloudContainer: String? = nil
+    ) throws -> ModelContainer {
         let schema = Schema(versionedSchema: SchemaV5.self)
+        let iCloud = iCloudContainer.map { ModelConfiguration.CloudKitDatabase.private($0) } ?? .none
         // In-memory stores get a unique name so concurrently created containers (parallel tests,
         // previews) never share or contend for the same store.
         let configuration =
             inMemory
-            ? ModelConfiguration(UUID().uuidString, schema: schema, isStoredInMemoryOnly: true)
-            : storeURL.map { ModelConfiguration(schema: schema, url: $0) } ?? ModelConfiguration(schema: schema)
+            ? ModelConfiguration(UUID().uuidString, schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+            : ModelConfiguration(schema: schema, url: storeURL ?? libraryURL, cloudKitDatabase: iCloud)
         return try ModelContainer(
             for: schema, migrationPlan: CardsMigrationPlan.self, configurations: [configuration])
     }

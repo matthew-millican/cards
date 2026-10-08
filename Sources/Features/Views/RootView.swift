@@ -45,6 +45,7 @@ public struct RootView: View {
     private let modes: ModeController
     private let ambient: AmbientViewModel
     private let appearance: AppearanceModel
+    private let sync: SyncMonitor
     private let start: StartScreen?
     private let showsWelcome: Bool
     private var dismissals: Dismissals { environment.dismissals }
@@ -72,13 +73,14 @@ public struct RootView: View {
 
     public init(
         environment: AppEnvironment, changes: ChangeTracker, modes: ModeController, ambient: AmbientViewModel,
-        appearance: AppearanceModel, start: StartScreen? = nil, showsWelcome: Bool = true
+        appearance: AppearanceModel, sync: SyncMonitor, start: StartScreen? = nil, showsWelcome: Bool = true
     ) {
         self.environment = environment
         self.changes = changes
         self.modes = modes
         self.ambient = ambient
         self.appearance = appearance
+        self.sync = sync
         self.start = start
         self.showsWelcome = showsWelcome
         _backup = State(initialValue: BackupViewModel(environment: environment, changes: changes))
@@ -111,7 +113,12 @@ public struct RootView: View {
                 if case .success(let url) = result { Task { await newDeck { try PDFImport(url: url) } } }
             }
             #if os(macOS)
-                .safeAreaInset(edge: .bottom, spacing: 0) { AmbientBar(modes: modes) }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    VStack(spacing: 0) {
+                        if let notice = sync.notice { SyncNotice(text: notice, onShow: showSettings) }
+                        AmbientBar(modes: modes)
+                    }
+                }
             #endif
             .navigationSplitViewColumnWidth(
                 min: Self.sidebarMinWidth, ideal: min(Self.sidebarIdealWidth * textScale, Self.sidebarMaxIdealWidth),
@@ -242,9 +249,11 @@ public struct RootView: View {
         case .settings:
             // The iPad has no Settings window, so there the settings are a sheet.
             NavigationStack {
-                SettingsView(environment: environment, ambient: ambient, appearance: appearance, changes: changes)
-                    .themedToolbar()
-                    .navigationTitle("Settings")
+                SettingsView(
+                    environment: environment, ambient: ambient, appearance: appearance, changes: changes, sync: sync
+                )
+                .themedToolbar()
+                .navigationTitle("Settings")
             }
             .sheetActions { SheetDoneButton() }
         case .welcome:

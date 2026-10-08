@@ -6,19 +6,22 @@ public import SwiftUI
 public struct SettingsView: View {
     @State private var model: SettingsViewModel
     @Bindable private var ambient: AmbientViewModel
+    @Bindable private var sync: SyncMonitor
     @State private var isShowingDiagnostics = false
     private let environment: AppEnvironment
     private let appearance: AppearanceModel
     private let changes: ChangeTracker
 
     public init(
-        environment: AppEnvironment, ambient: AmbientViewModel, appearance: AppearanceModel, changes: ChangeTracker
+        environment: AppEnvironment, ambient: AmbientViewModel, appearance: AppearanceModel, changes: ChangeTracker,
+        sync: SyncMonitor
     ) {
         self.environment = environment
         self.appearance = appearance
         self.changes = changes
         _model = State(initialValue: SettingsViewModel(environment: environment))
         self.ambient = ambient
+        self.sync = sync
     }
 
     public var body: some View {
@@ -39,6 +42,7 @@ public struct SettingsView: View {
                 privacySection
             }
             tab("Data", systemImage: "externaldrive") {
+                ICloudSection(sync: sync)
                 if model.snapshots != nil { dataSection }
                 diagnosticsSection
             }
