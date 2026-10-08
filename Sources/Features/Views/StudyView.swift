@@ -130,17 +130,19 @@ private struct StudySummaryView: View {
                 Text("Add cards to a deck, or come back when cards are due.")
                     .foregroundStyle(.secondaryText)
             }
-            FittingStack {
+            // Done first, and the way to go again well apart beneath it, so neither is tapped by mistake.
+            ScaledVStack(spacing: 20) {
+                Button("Done", action: onDone)
+                    .buttonStyle(.prominent)
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("doneButton")
                 if model.isPractice {
                     Button("Practise Again") { Task { await model.start() } }
                 } else {
                     Button("Study Again") { model.restart() }
                 }
-                Button("Done", action: onDone)
-                    .buttonStyle(.prominent)
-                    .keyboardShortcut(.defaultAction)
-                    .accessibilityIdentifier("doneButton")
             }
+            .scaledPadding(.top, 8)
         }
         .scaledPadding(24)
     }
