@@ -37,8 +37,8 @@ struct CardsApp: App {
         #endif
     }
 
-    /// Debug builds only: `-OpenDecks`, `-OpenDeck <title>`, `-OpenSettings`, `-OpenNeedsAttention`, `-OpenNewDeck` or
-    /// `-OpenWelcome` start on that screen, and `-OpenSamplePDF` makes a new deck from a sample PDF.
+    /// Debug builds only: `-OpenDecks`, `-StartStudying`, `-OpenDeck <title>`, `-OpenSettings`, `-OpenNeedsAttention`,
+    /// `-OpenNewDeck` or `-OpenWelcome` start on that screen, and `-OpenSamplePDF` makes a new deck from a sample PDF.
     private var startScreen: StartScreen? {
         #if DEBUG
             let arguments = ProcessInfo.processInfo.arguments
@@ -46,6 +46,7 @@ struct CardsApp: App {
                 return .deck(titled: arguments[index + 1])
             }
             if arguments.contains("-OpenDecks") { return .decks }
+            if arguments.contains("-StartStudying") { return .studying }
             if arguments.contains("-OpenSettings") { return .settings }
             if arguments.contains("-OpenNeedsAttention") { return .needsAttention }
             if arguments.contains("-OpenNewDeck") { return .newDeck }

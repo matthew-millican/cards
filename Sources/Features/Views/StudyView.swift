@@ -49,6 +49,10 @@ public struct StudyView: View {
         phaseView
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .navigationTitle(model.isPractice ? "Practice" : "Study")
+            #if os(iOS)
+                // A session ends with End Session; going back would leave it running out of sight.
+                .navigationBarBackButtonHidden()
+            #endif
             .task { if startsAtOnce { await model.start() } }
             .errorAlert($model.errorMessage)
     }

@@ -5,6 +5,8 @@ public import SwiftUI
 public enum StartScreen: Equatable, Sendable {
     /// The deck list, which an iPhone otherwise shows only after going back from Today.
     case decks
+    /// A session of every active deck, as Today's Start Studying begins.
+    case studying
     case deck(titled: String)
     case settings
     case needsAttention
@@ -188,9 +190,15 @@ public struct RootView: View {
             selection = row.id
         }
         hasStarted = true
+        if let screen { show(screen) }
+    }
+
+    /// Opens `screen`, once the library has loaded. A deck is already selected by then.
+    private func show(_ screen: StartScreen) {
         switch screen {
-        case .deck, nil: break
+        case .deck: break
         case .decks: compactColumn = .sidebar
+        case .studying: study(.allDecks)
         case .settings: showSettings()
         case .needsAttention: sheet = .needsAttention
         case .newDeck: sheet = .newDeck
