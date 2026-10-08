@@ -251,7 +251,7 @@ private enum Startup {
         let preferences = preferences()
         var sync =
             throwaway
-            ? SyncState.off
+            ? SyncState.throwaway
             : await SyncLaunch.decide(
                 settings: SyncSettings(defaults: preferences), account: CloudKitAccount(containerID: iCloudContainer))
         if !throwaway {

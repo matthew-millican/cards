@@ -21,9 +21,10 @@ final class BackupViewModel: ViewModel {
         self.changes = changes
     }
 
-    func export(includingHistory: Bool) async {
+    /// Exports the whole library, with its review history, so a restore brings back schedules as well as cards.
+    func export() async {
         await attempt {
-            document = BackupDocument(data: try await service.export(includingHistory: includingHistory))
+            document = BackupDocument(data: try await service.export(includingHistory: true))
             isExporting = true
         }
     }

@@ -18,8 +18,6 @@ struct DeckLibraryView: View {
     let onEditDeck: (Deck) -> Void
     let onShowDeleted: () -> Void
     let onShowAttention: () -> Void
-    let onExport: (_ includingHistory: Bool) -> Void
-    let onImport: () -> Void
     let onNewDeckFromPDF: () -> Void
     let onShowSettings: () -> Void
 
@@ -74,13 +72,9 @@ struct DeckLibraryView: View {
                     Button("Needs Attention…", action: onShowAttention)
                     Button("Recently Deleted (\(model.deletedCount))", action: onShowDeleted)
                     Divider()
-                    Button("Export Library…") { onExport(false) }
-                    Button("Export Library with Review History…") { onExport(true) }
-                    Button("Import Library…", action: onImport)
-                    Divider()
                     Button("Settings…", action: onShowSettings)
                 }
-                .help("New deck from a PDF, Needs Attention, Recently Deleted, import and export, and Settings")
+                .help("New deck from a PDF, Needs Attention, Recently Deleted and Settings")
             }
         }
         .confirmationDialog(

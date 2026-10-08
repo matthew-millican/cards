@@ -42,8 +42,9 @@ public struct SettingsView: View {
                 privacySection
             }
             tab("Data", systemImage: "externaldrive") {
-                ICloudSection(sync: sync)
+                if sync.state != .throwaway { ICloudSection(sync: sync) }
                 if model.snapshots != nil { dataSection }
+                LibraryFileSection(environment: environment, changes: changes)
                 diagnosticsSection
             }
         }
@@ -131,7 +132,7 @@ public struct SettingsView: View {
             Text(
                 """
                 A copy of your whole library, with review history, is saved once a day on this device, and the \
-                latest \(BackupSnapshots.keepCount) are kept. To go back to one, use Import Library from the More menu.
+                latest \(BackupSnapshots.keepCount) are kept. To go back to one, use Import Library below.
                 """)
         }
     }

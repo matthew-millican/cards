@@ -140,7 +140,7 @@ public final class SyncMonitor {
         case nil: break
         }
         switch state {
-        case .syncing, .off: return nil
+        case .syncing, .off, .throwaway: return nil
         case .iCloudUnavailable(.noAccount): return "Not syncing: signed out of iCloud"
         case .iCloudUnavailable: return "Not syncing: iCloud unavailable"
         case .differentAccount: return "Not syncing: different iCloud account"
@@ -156,6 +156,7 @@ public final class SyncMonitor {
         switch state {
         case .syncing: return "Syncing with your iCloud account."
         case .off: return "Sync is off. Your library is kept on this device only."
+        case .throwaway: return "This is a sample library, which never syncs."
         case .iCloudUnavailable(.noAccount):
             return "Not signed in to iCloud, so your library is kept on this device until you sign in."
         case .iCloudUnavailable(.restricted):

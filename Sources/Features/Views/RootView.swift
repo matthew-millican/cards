@@ -76,7 +76,6 @@ public struct RootView: View {
     /// A PDF a new deck was just made from, for its page to start making cards from.
     @State private var startingPDF: PDFImport?
     @State private var sheet: Sheet?
-    @State private var backup: BackupViewModel
 
     public init(
         environment: AppEnvironment, changes: ChangeTracker, modes: ModeController, ambient: AmbientViewModel,
@@ -90,7 +89,6 @@ public struct RootView: View {
         self.sync = sync
         self.start = start
         self.showsWelcome = showsWelcome
-        _backup = State(initialValue: BackupViewModel(environment: environment, changes: changes))
         _library = State(
             initialValue: DeckLibraryViewModel(decks: environment.decks, changes: changes, clock: environment.clock))
         _today = State(initialValue: TodayViewModel(environment: environment))
@@ -110,8 +108,6 @@ public struct RootView: View {
                 onEditDeck: { sheet = .editDeck($0) },
                 onShowDeleted: { sheet = .recentlyDeleted },
                 onShowAttention: { sheet = .needsAttention },
-                onExport: { includingHistory in Task { await backup.export(includingHistory: includingHistory) } },
-                onImport: { backup.isImporting = true },
                 onNewDeckFromPDF: { isChoosingPDFForNewDeck = true },
                 onShowSettings: showSettings
             )
@@ -156,19 +152,6 @@ public struct RootView: View {
             await today.load()
             openStartScreen()
             if let selection, !library.rows.contains(where: { $0.id == selection }) { self.selection = nil }
-        }
-        .fileExporter(
-            isPresented: $backup.isExporting, document: backup.document, contentType: .json,
-            defaultFilename: "Cards backup"
-        ) { backup.exported($0) }
-        .fileImporter(isPresented: $backup.isImporting, allowedContentTypes: [.json]) { picked in
-            Task { await backup.restore(from: picked) }
-        }
-        .errorAlert($backup.errorMessage)
-        .alert("Import complete", isPresented: $backup.notice.isPresent()) {
-            Button("OK") {}
-        } message: {
-            Text(backup.notice ?? "")
         }
         .onChange(of: selection) { _, newSelection in
             guard newSelection != nil else { return }

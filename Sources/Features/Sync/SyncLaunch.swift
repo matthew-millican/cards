@@ -3,6 +3,8 @@ public enum SyncState: Equatable, Sendable {
     case syncing
     /// Turned off in Settings.
     case off
+    /// A throwaway library, for UI tests and demo data, which never syncs.
+    case throwaway
     case iCloudUnavailable(ICloudStatus)
     /// A different iCloud account is signed in from the one the library last synced with.
     case differentAccount

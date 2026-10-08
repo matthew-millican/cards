@@ -22,7 +22,7 @@ struct BackupViewModelTests {
         let harness = Harness()
         try await harness.store.save(harness.deck("Maths"))
         let backup = model(harness)
-        await backup.export(includingHistory: false)
+        await backup.export()
         #expect(backup.isExporting)
         #expect((String(data: backup.document.data, encoding: .utf8) ?? "").contains("Maths"))
     }
@@ -32,7 +32,7 @@ struct BackupViewModelTests {
         let source = Harness()
         try await source.store.save(source.deck("Imported"))
         let sourceModel = model(source)
-        await sourceModel.export(includingHistory: false)
+        await sourceModel.export()
         let url = try file(containing: (String(data: sourceModel.document.data, encoding: .utf8) ?? ""))
         defer { try? FileManager.default.removeItem(at: url) }
 
