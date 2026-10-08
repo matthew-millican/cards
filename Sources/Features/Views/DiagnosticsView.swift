@@ -24,7 +24,7 @@ struct DiagnosticsView: View {
             }
             .scaledFont(.body)
             .themedToolbar()
-            .navigationTitle("Diagnostics")
+            .sheetTitle("Diagnostics")
             .task { await model.load() }
             .errorAlert($model.errorMessage)
         }

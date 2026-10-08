@@ -42,7 +42,7 @@ public struct RecentlyDeletedView: View {
             }
             .background(.pageBackground)
             .themedToolbar()
-            .navigationTitle("Recently Deleted")
+            .sheetTitle("Recently Deleted")
             .task(id: changes.revision) { await model.load() }
             .confirmationDialog(
                 "Delete permanently?", isPresented: $pendingPermanentDelete.isPresent(), titleVisibility: .visible,

@@ -27,7 +27,7 @@ struct SuggestedCardsView: View {
             }
             .background(.pageBackground)
             .themedToolbar()
-            .navigationTitle("Suggested Cards")
+            .sheetTitle("Suggested Cards")
             .errorAlert($model.errorMessage)
         }
         .sheetActions {

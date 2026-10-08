@@ -41,7 +41,7 @@ struct PDFImportView: View {
             .background(.pageBackground)
             .disabled(model.isWorking)
             .themedToolbar()
-            .navigationTitle("Make Cards from a PDF")
+            .sheetTitle("Make Cards from a PDF")
             .errorAlert($model.errorMessage)
         }
         .sheetActions(status: { status }, { actions })

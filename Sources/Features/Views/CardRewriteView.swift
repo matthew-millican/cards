@@ -27,7 +27,7 @@ struct CardRewriteView: View {
                 }
             }
             .themedToolbar()
-            .navigationTitle("Suggested rewrite")
+            .sheetTitle("Suggested rewrite")
             .task { await model.suggest() }
             .onChange(of: model.isApplied) { _, applied in
                 if applied {

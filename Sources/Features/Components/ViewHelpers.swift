@@ -18,6 +18,15 @@ extension View {
         }
     }
 
+    /// A sheet's title. On the iPad and iPhone it is small, in the bar: a sheet has no room for a large one, and
+    /// iOS would leave a gap for it above anything pinned to the top.
+    func sheetTitle(_ title: String) -> some View {
+        navigationTitle(title)
+            #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+            #endif
+    }
+
     /// Wraps an editor form in a navigation stack with Cancel/Save, an unsaved-changes guard and an error alert.
     func editorChrome(
         title: String, isDirty: Bool, isSaving: Bool, errorMessage: Binding<String?>,
@@ -45,10 +54,7 @@ private struct EditorChrome: ViewModifier {
             content
                 .formStyle(.grouped)
                 .themedToolbar()
-                .navigationTitle(title)
-                #if os(iOS)
-                    .navigationBarTitleDisplayMode(.inline)
-                #endif
+                .sheetTitle(title)
                 .sheetActions {
                     Button("Cancel") {
                         if isDirty { confirmDiscard = true } else { dismiss() }

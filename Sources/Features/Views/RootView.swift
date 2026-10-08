@@ -260,9 +260,10 @@ public struct RootView: View {
                     environment: environment, ambient: ambient, appearance: appearance, changes: changes, sync: sync
                 )
                 .themedToolbar()
-                .navigationTitle("Settings")
+                .sheetTitle("Settings")
+                // Done goes in the bar at the top, leaving the foot of the sheet to the settings' tabs.
+                .toolbar { ToolbarItem(placement: .confirmationAction) { SheetDoneButton() } }
             }
-            .sheetActions { SheetDoneButton() }
         case .welcome:
             WelcomeView(
                 onCreateDeck: { finishWelcome(thenCreateDeck: true) }, onSkip: { finishWelcome(thenCreateDeck: false) })

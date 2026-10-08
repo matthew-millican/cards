@@ -90,7 +90,7 @@ struct CardHealthDetailView: View {
             .formStyle(.grouped)
             .background(.pageBackground)
             .themedToolbar()
-            .navigationTitle("Needs attention")
+            .sheetTitle("Needs attention")
             .onChange(of: model.isHandled) { _, handled in if handled { dismiss() } }
             .sheet(isPresented: $isRewriting) {
                 CardRewriteView(
@@ -184,7 +184,7 @@ struct NeedsAttentionView: View {
             }
             .background(.pageBackground)
             .themedToolbar()
-            .navigationTitle("Needs attention")
+            .sheetTitle("Needs attention")
             .task(id: changes.revision) { await model.load() }
             .sheet(item: $selection) { selected in
                 CardHealthDetailView(
