@@ -151,7 +151,7 @@ public final class SyncMonitor {
     /// What sync is doing, in a sentence for Settings.
     public var status: String {
         if accountChanged {
-            return "Your iCloud account changed. Quit and reopen Cards to choose what happens to this library."
+            return "Your iCloud account changed. Quit and reopen Cadence to choose what happens to this library."
         }
         switch state {
         case .syncing: return "Syncing with your iCloud account."
@@ -162,9 +162,10 @@ public final class SyncMonitor {
         case .iCloudUnavailable(.restricted):
             return "iCloud is not allowed on this device, so your library is kept on this device only."
         case .iCloudUnavailable:
-            return "iCloud did not answer when Cards opened, so your library is not syncing until Cards next opens."
+            return "iCloud did not answer when Cadence opened, so your library is not syncing until Cadence next opens."
         case .couldNotStart:
-            return "Sync could not start, so your library is kept on this device. Cards tries again when it next opens."
+            return
+                "Sync could not start, so your library is kept on this device. Cadence tries again when it next opens."
         case .differentAccount:
             return """
                 A different iCloud account is signed in from the one this library synced with, so it is not \

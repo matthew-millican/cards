@@ -5,7 +5,7 @@ before any release. Use the development environment (any build from Xcode or `ma
 
 **Before starting:** note the library's counts (decks, cards, reviews in Settings → Data → Diagnostics), and check
 that "Copies Before Opening" (beside the library, in `~/Library/Containers/com.mdm.Cards/Data/Library/Application
-Support/`) gains a copy each time Cards opens, keeping three.
+Support/`) gains a copy each time Cadence opens, keeping three.
 
 ## On one Mac
 
@@ -14,12 +14,12 @@ Support/`) gains a copy each time Cards opens, keeping three.
    and the other record types appear with your records.
 2. **Sync off.** Turn it off, quit and reopen: Settings says sync is off, the sidebar shows nothing, the library is
    unchanged. Turn it back on, quit and reopen: syncing again, nothing duplicated.
-3. **Signed out of iCloud.** Sign out (System Settings), open Cards: the sidebar says "Not syncing: signed out of
+3. **Signed out of iCloud.** Sign out (System Settings), open Cadence: the sidebar says "Not syncing: signed out of
    iCloud" and **the library is all there**. Sign back in, reopen: syncing again.
-4. **iCloud turned off for Cards** (System Settings → Apple Account → iCloud → apps): same as 3.
-5. **Account changed while open.** Sign out with Cards open: the sidebar says "iCloud account changed". Quit and
+4. **iCloud turned off for Cadence** (System Settings → Apple Account → iCloud → apps): same as 3.
+5. **Account changed while open.** Sign out with Cadence open: the sidebar says "iCloud account changed". Quit and
    reopen: the library is all there and not syncing.
-6. **A different account.** With a test Apple account, open Cards: "Not syncing: different iCloud account". The
+6. **A different account.** With a test Apple account, open Cadence: "Not syncing: different iCloud account". The
    library is all there. Settings offers "Keep on This Device Only" and "Switch to This Account's Library"; check both
    (after reopening, the second shows the test account's library, and your own is still in your iCloud and the
    copy before opening). Sign back in to your own account.
@@ -40,9 +40,9 @@ Support/`) gains a copy each time Cards opens, keeping three.
 
 ## Restoring a copy before opening (if ever needed)
 
-Quit Cards, move the library's `default.store`, `default.store-wal` and `default.store-shm` aside, copy the three
+Quit Cadence, move the library's `default.store`, `default.store-wal` and `default.store-shm` aside, copy the three
 files from the chosen copy's folder in their place, turn sync off in Settings if the copy should not be merged
-with iCloud, and open Cards.
+with iCloud, and open Cadence.
 
 ## Before a release (TestFlight)
 

@@ -132,15 +132,15 @@ struct BackupTests {
 
     @Test("a file that is not a backup is refused with a readable message")
     func notABackup() async throws {
-        try await restoreFails("hello", message: "This file is not a Cards backup.")
-        try await restoreFails("{\"decks\": 5}", message: "This file is not a Cards backup.")
+        try await restoreFails("hello", message: "This file is not a Cadence backup.")
+        try await restoreFails("{\"decks\": 5}", message: "This file is not a Cadence backup.")
     }
 
     @Test("a backup from a newer version of the app is refused")
     func newerVersion() async throws {
         let text = "{\"version\": 99, \"exportedAt\": \"2027-01-01T00:00:00Z\", \"decks\": []}"
         try await restoreFails(
-            text, message: "This backup was made by a newer version of Cards. Update the app to restore it.")
+            text, message: "This backup was made by a newer version of Cadence. Update the app to restore it.")
     }
 
     /// An export of a valid library whose first deck has been changed by `change`.

@@ -53,7 +53,7 @@ struct BackupViewModelTests {
         let harness = Harness()
         let backup = model(harness)
         await backup.restore(from: .success(url))
-        #expect(backup.errorMessage == "This file is not a Cards backup.")
+        #expect(backup.errorMessage == "This file is not a Cadence backup.")
         #expect(backup.notice == nil)
     }
 

@@ -131,10 +131,11 @@ public struct BackupService: Sendable {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         guard let backup = try? decoder.decode(LibraryBackup.self, from: data) else {
-            throw AppError.validation("This file is not a Cards backup.")
+            throw AppError.validation("This file is not a Cadence backup.")
         }
         guard (1...currentVersion).contains(backup.version) else {
-            throw AppError.validation("This backup was made by a newer version of Cards. Update the app to restore it.")
+            throw AppError.validation(
+                "This backup was made by a newer version of Cadence. Update the app to restore it.")
         }
         return backup
     }

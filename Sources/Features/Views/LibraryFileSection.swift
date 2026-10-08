@@ -16,7 +16,7 @@ struct LibraryFileSection: View {
             Button("Export Library…") { Task { await model.export() } }
                 .fileExporter(
                     isPresented: $model.isExporting, document: model.document, contentType: .json,
-                    defaultFilename: "Cards backup"
+                    defaultFilename: "Cadence backup"
                 ) { model.exported($0) }
                 .errorAlert($model.errorMessage)
             Button("Import Library…") { model.isImporting = true }

@@ -185,7 +185,8 @@ struct AmbientNotificationTests {
         modes.setAmbient(true)
         await ambient.planNotifications(isOn: true)
         #expect(
-            modes.ambientStatus(now: harness.clock.now) == "Notifications are off for Cards. Turn them on in Settings.")
+            modes.ambientStatus(now: harness.clock.now)
+                == "Notifications are off for Cadence. Turn them on in Settings.")
     }
 
     @Test("Markdown markers are left out of a notification's text")

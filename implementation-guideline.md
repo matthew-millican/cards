@@ -411,6 +411,7 @@ An audit of the running app in every theme and text size found contrast failures
 - **Login: none.** The email + passcode login was replaced by iCloud sync through each person's Apple account (Stage 11, ADR-008).
 - **Cards from PDFs:** pages are chunked on the device and sent to Anthropic as documents; every suggestion is reviewed before it is added; generation has its own model setting (Sonnet by default) and shares the monthly spend limit (Stage 10).
 - **Apple Developer Program:** joined 2026-10-08 (team T62GCG8582). The app is signed with it locally; CI builds unsigned. It enables iCloud sync (Stage 11), year-long installs on the iPad and TestFlight for the iPhone.
+- **Name (2026-10-08):** the app is called **Cadence**. Only what people see changed (the name under the icon, window and menu titles, and sentences naming the app); the bundle ID, iCloud container and code keep "Cards", so libraries and sync carry on.
 - **iPhone:** the iOS app runs on the iPhone as well as the iPad (decided 2026-10-08), built with the iPad in Stage 9.
 - **What syncs** (Stage 11, decided 2026-10-08): only decks and cards, with their review history and sources. Appearance, ambient and study settings are set per device.
 - **"I don't know" on every card:** scored as incorrect (*Again*), logged as its own `dontKnow` outcome, immediately reveals the answer and explanation, and skips the LLM for free-text cards (§4.2, §4.4).

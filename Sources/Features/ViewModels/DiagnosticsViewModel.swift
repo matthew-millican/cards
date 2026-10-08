@@ -26,7 +26,7 @@ public struct DiagnosticsReport: Equatable, Sendable {
     /// The report as plain text, one fact to a line.
     public var text: String {
         var lines = [
-            "Cards \(appVersion), \(systemVersion)",
+            "Cadence \(appVersion), \(systemVersion)",
             "Decks: \(activeDecks) active, \(completedDecks) completed, \(archivedDecks) archived, "
                 + "\(recentlyDeletedDecks) recently deleted",
             "Cards: \(cards), of which \(suspendedCards) suspended, \(scheduledCards) with a schedule",

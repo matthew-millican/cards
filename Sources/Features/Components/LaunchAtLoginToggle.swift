@@ -8,7 +8,7 @@
 
         var body: some View {
             Toggle(
-                "Open Cards when I log in",
+                "Open Cadence when I log in",
                 isOn: Binding(
                     get: { isEnabled },
                     set: { wanted in

@@ -46,7 +46,7 @@ struct ICloudSection: View {
             Text(
                 """
                 Decks, cards and review history sync between your devices signed in to the same Apple account. \
-                Settings, your API key and AI spending stay on each device. Each time Cards opens it keeps a copy \
+                Settings, your API key and AI spending stay on each device. Each time Cadence opens it keeps a copy \
                 of the library on this device first, and the latest \(LibraryCopies.keepCount) are kept.
                 """)
         }
@@ -69,9 +69,9 @@ struct ICloudSection: View {
 
     private var nextLaunch: some View {
         FittingStack {
-            Label("Takes effect when Cards next opens.", systemImage: "arrow.clockwise")
+            Label("Takes effect when Cadence next opens.", systemImage: "arrow.clockwise")
             #if os(macOS)
-                Button("Quit Cards") { NSApplication.shared.terminate(nil) }
+                Button("Quit Cadence") { NSApplication.shared.terminate(nil) }
             #endif
         }
     }

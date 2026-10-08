@@ -26,7 +26,7 @@ struct CardsApp: App {
 
     var body: some Scene {
         #if os(macOS)
-            Window("Cards", id: Self.mainWindowID) { content }
+            Window("Cadence", id: Self.mainWindowID) { content }
                 .defaultSize(width: 1000, height: 700)
                 // Opens at launch even if it was closed when the app last quit, so the app never starts with no window.
                 .defaultLaunchBehavior(.presented)
@@ -42,7 +42,7 @@ struct CardsApp: App {
             }
             // Settings opens when asked for, not because it was open when the app last quit.
             .restorationBehavior(.disabled)
-            MenuBarExtra("Cards", systemImage: "rectangle.stack") {
+            MenuBarExtra("Cadence", systemImage: "rectangle.stack") {
                 if case .ready(let app) = startup { MenuBarContent(modes: app.modes, ambient: app.ambient) }
             }
         #else
@@ -112,7 +112,7 @@ struct CardsApp: App {
                 ready(app)
             case .failed(let message):
                 ContentUnavailableView {
-                    Label("Cards can't open your library", systemImage: "exclamationmark.triangle")
+                    Label("Cadence can't open your library", systemImage: "exclamationmark.triangle")
                 } description: {
                     Text(message)
                 }
