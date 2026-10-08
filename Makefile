@@ -15,10 +15,13 @@ build-app: project
 	xcodebuild -project Cards.xcodeproj -scheme Cards \
 		-destination 'platform=macOS' build $(SIGNING)
 
-# Builds the app for iPhone and iPad (in the simulator, so it needs no signing), to catch iOS breakage early.
+# Builds the app for iPhone and iPad (in the simulator, so it needs no signing), to catch iOS breakage early. Each
+# time from a fresh build folder: Xcode has been seen to skip changed code in an incremental iOS build. The packages
+# it downloads are kept.
 build-ios: project
+	rm -rf .build/ios
 	xcodebuild -project Cards.xcodeproj -scheme Cards -destination 'generic/platform=iOS Simulator' build \
-		CODE_SIGNING_ALLOWED=NO
+		-derivedDataPath .build/ios -clonedSourcePackagesDirPath .build/ios-packages CODE_SIGNING_ALLOWED=NO
 
 APP = $$(xcodebuild -project Cards.xcodeproj -scheme Cards -destination 'platform=macOS' -showBuildSettings \
 	| awk '/ BUILT_PRODUCTS_DIR/{print $$3}')/Cards.app

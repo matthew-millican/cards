@@ -26,7 +26,7 @@ public final class AmbientViewModel: ViewModel {
     public var config: AmbientConfig {
         didSet {
             settings.config = config
-            if schedule != nil { startSchedule() }
+            if isRunning { startSchedule() }
         }
     }
 
@@ -39,6 +39,8 @@ public final class AmbientViewModel: ViewModel {
     let fsrs = FSRS()
 
     private var schedule: Task<Void, Never>?
+    /// Whether ambient mode is on, so a change of setting plans the cards again only then.
+    private(set) var isRunning = false
     private var lastShown: Date?
     private var shownAt = Date.distantPast
     var states: [UUID: MemoryState] = [:]
@@ -74,6 +76,7 @@ public final class AmbientViewModel: ViewModel {
         schedule = nil
         phase = .idle
         nextCard = nil
+        isRunning = running
         if notifier != nil {
             schedule = Task { await planNotifications(isOn: running) }
             return

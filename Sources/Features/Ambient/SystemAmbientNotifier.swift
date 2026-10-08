@@ -18,7 +18,11 @@ public struct SystemAmbientNotifier: AmbientNotifier {
     public func schedule(_ notifications: [AmbientNotification]) async {
         let center = UNUserNotificationCenter.current()
         center.removeAllPendingNotificationRequests()
-        center.setNotificationCategories(Set(notifications.map(Self.category)))
+        // Notifications already on screen keep their buttons, so they can still be answered.
+        let delivered = await center.deliveredNotifications().compactMap {
+            Self.notification(from: $0.request.content.userInfo)
+        }
+        center.setNotificationCategories(Set((delivered + notifications).map(Self.category)))
         for notification in notifications {
             let content = UNMutableNotificationContent()
             content.title = notification.deckTitle

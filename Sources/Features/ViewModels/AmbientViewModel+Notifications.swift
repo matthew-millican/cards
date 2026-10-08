@@ -49,11 +49,13 @@ extension AmbientViewModel {
         }
     }
 
-    /// Records an answer given from a notification, says how it went, and plans the cards again. A notification
-    /// cannot tell how long the answer took, so a right answer counts as Good, and any other as Again.
+    /// Records an answer given from a notification, says how it went, and, while ambient mode is on, plans the cards
+    /// again. A notification cannot tell how long the answer took, so a right answer counts as Good, and any other as
+    /// Again. An answer to a card deleted since is let go.
     public func answerFromNotification(_ answer: AmbientAnswer) async {
         guard let notifier else { return }
         let notification = answer.notification
+        guard (try? await cards.card(id: notification.cardID)) != nil else { return }
         let now = clock.now
         let rating: Rating = answer.outcome == .correct ? .good : .again
         let saved = await mutate {
@@ -68,7 +70,7 @@ extension AmbientViewModel {
         }
         guard saved else { return }
         await notifier.sendResult(title: Self.resultTitle(for: answer), body: notification.explanation ?? "")
-        await planNotifications(isOn: true)
+        if isRunning { await planNotifications(isOn: true) }
     }
 
     /// "Correct", or the right answer.

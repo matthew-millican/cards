@@ -11,6 +11,7 @@
 - **Rated Good or Again:** a notification cannot tell how long the answer took, so a right answer is *Good* and any other *Again* (on the Mac, a slow right answer is *Hard*). Ambient answers are never *Easy*, as before.
 - **The result as a notification:** "Correct", or "The answer: …", with the card's explanation, straight after answering.
 - **Plain text:** notifications cannot draw maths, so plain arithmetic shows as ordinary text and other formulas as their LaTeX source. Drawing formulas as images in notifications (ADR-004) is left for later.
-- **Permission** is asked the first time ambient mode is turned on. Without it nothing is planned, and the app says so.
+- **Permission** is asked the first time ambient mode is turned on. Without it nothing is planned, and the ambient status says how to turn notifications on.
+- **Planned again only while on:** after an answer, and after a change of setting, only while ambient mode is on; an answer given after it was turned off is still recorded. Notifications already on screen keep their buttons when the rest are replanned, and an answer to a card deleted since is let go.
 
 **Not done:** an in-app list of recent ambient answers; opening the app on a card when its notification is tapped.

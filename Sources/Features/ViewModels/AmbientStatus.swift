@@ -7,6 +7,7 @@ extension ModeController {
     public func ambientStatus(now: Date, calendar: Calendar = .current) -> String {
         guard isAmbientOn else { return "A quick card now and then while you work" }
         guard mode != .session else { return "Resumes after this session" }
+        guard ambient.notificationsAllowed else { return "Notifications are off for Cards. Turn them on in Settings." }
         guard let next = ambient.nextCard else { return "On" }
         let config = ambient.config
         let when = Self.when(next.time, now: now, calendar: calendar)

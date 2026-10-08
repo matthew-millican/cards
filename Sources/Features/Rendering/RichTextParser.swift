@@ -84,12 +84,14 @@ enum RichTextParser {
         return segments
     }
 
-    /// Card text where it cannot be drawn, such as in a notification: plain arithmetic as ordinary text, and any
-    /// other formula as its LaTeX source.
+    /// Card text where it cannot be drawn, such as in a notification: Markdown without its markers, plain arithmetic
+    /// as ordinary text, and any other formula as its LaTeX source.
     static func plainText(_ source: String) -> String {
-        parse(source).map { segment in
+        let markdown = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        return parse(source).map { segment in
             switch segment {
-            case .text(let text): text
+            case .text(let text):
+                (try? AttributedString(markdown: text, options: markdown)).map { String($0.characters) } ?? text
             case .inlineMath(let latex), .displayMath(let latex): plainArithmetic(latex) ?? latex
             }
         }

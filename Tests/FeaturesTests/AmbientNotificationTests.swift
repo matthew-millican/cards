@@ -134,4 +134,62 @@ struct AmbientNotificationTests {
             SystemAmbientNotifier.answer(action: "com.apple.UNNotificationDefaultActionIdentifier", userInfo: userInfo)
                 == nil)
     }
+
+    @Test("with ambient mode off, changing its settings plans nothing")
+    func settingsWhileOff() async throws {
+        _ = try await deckWithCards()
+        let notifier = FakeNotifier()
+        let ambient = harness.ambient(notifier: notifier)
+        ambient.setRunning(false)
+        ambient.config.intervalMinutes = 45
+        ambient.pause(hours: 1)
+        ambient.resume()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(await notifier.scheduled.isEmpty)
+    }
+
+    @Test("an answer given after ambient mode was turned off is recorded, but plans nothing")
+    func answerWhileOff() async throws {
+        let (_, card) = try await deckWithCards()
+        let notifier = FakeNotifier()
+        let ambient = harness.ambient(notifier: notifier)
+        await ambient.planNotifications(isOn: true)
+        let notification = try #require(await notifier.scheduled.first)
+        ambient.setRunning(false)
+        try await Task.sleep(for: .milliseconds(200))
+
+        await ambient.answerFromNotification(AmbientAnswer(notification: notification, chosen: nil))
+        #expect(try await harness.store.events(deckID: card.deckID).count == 1)
+        #expect(await notifier.scheduled.isEmpty)
+    }
+
+    @Test("an answer to a card deleted since is let go, without an error")
+    func answerForDeletedCard() async throws {
+        let (_, card) = try await deckWithCards()
+        let notifier = FakeNotifier()
+        let ambient = harness.ambient(notifier: notifier)
+        await ambient.planNotifications(isOn: true)
+        let notification = try #require(await notifier.scheduled.first)
+        try await harness.store.delete(id: card.id)
+
+        await ambient.answerFromNotification(AmbientAnswer(notification: notification, chosen: nil))
+        #expect(ambient.errorMessage == nil)
+        #expect(await notifier.results.isEmpty)
+    }
+
+    @Test("without permission for notifications, the ambient status says how to turn them on")
+    func statusWithoutPermission() async throws {
+        _ = try await deckWithCards()
+        let ambient = harness.ambient(notifier: FakeNotifier(isAllowed: false))
+        let modes = harness.modes(ambient: ambient)
+        modes.setAmbient(true)
+        await ambient.planNotifications(isOn: true)
+        #expect(
+            modes.ambientStatus(now: harness.clock.now) == "Notifications are off for Cards. Turn them on in Settings.")
+    }
+
+    @Test("Markdown markers are left out of a notification's text")
+    func plainMarkdown() {
+        #expect(RichTextParser.plainText("The **mean** of *two* numbers, $2+2$") == "The mean of two numbers, 2 + 2")
+    }
 }
