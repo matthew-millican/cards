@@ -3,38 +3,50 @@ public import SwiftData
 
 enum SchemaV1: VersionedSchema {
     static var versionIdentifier: Schema.Version { Schema.Version(1, 0, 0) }
-    static var models: [any PersistentModel.Type] { [DeckRecord.self, CardRecord.self] }
+    static var models: [any PersistentModel.Type] { [SchemaV4.DeckRecord.self, SchemaV4.CardRecord.self] }
 }
 
 /// Adds the review log and per-card scheduling state. The v1 models are unchanged.
 enum SchemaV2: VersionedSchema {
     static var versionIdentifier: Schema.Version { Schema.Version(2, 0, 0) }
     static var models: [any PersistentModel.Type] {
-        SchemaV1.models + [ReviewEventRecord.self, MemoryStateRecord.self]
+        SchemaV1.models + [SchemaV4.ReviewEventRecord.self, SchemaV4.MemoryStateRecord.self]
     }
 }
 
 /// Adds the written answers behind free-text reviews. Existing models are unchanged.
 enum SchemaV3: VersionedSchema {
     static var versionIdentifier: Schema.Version { Schema.Version(3, 0, 0) }
-    static var models: [any PersistentModel.Type] { SchemaV2.models + [ReviewDetailRecord.self] }
+    static var models: [any PersistentModel.Type] { SchemaV2.models + [SchemaV4.ReviewDetailRecord.self] }
 }
 
-/// Adds where cards made from a document came from. Existing models are unchanged.
-enum SchemaV4: VersionedSchema {
-    static var versionIdentifier: Schema.Version { Schema.Version(4, 0, 0) }
-    static var models: [any PersistentModel.Type] { SchemaV3.models + [CardSourceRecord.self] }
+// Version 4, which added card sources, is in SchemaV4.swift with the frozen records of versions 1 to 4.
+
+/// Ready for iCloud, which cannot keep values unique and needs every value to have a default: no value is marked
+/// unique any more (the store keeps ids unique itself), and every value has a default. The records are in
+/// `Records.swift`.
+enum SchemaV5: VersionedSchema {
+    static var versionIdentifier: Schema.Version { Schema.Version(5, 0, 0) }
+    static var models: [any PersistentModel.Type] {
+        [
+            DeckRecord.self, CardRecord.self, ReviewEventRecord.self, MemoryStateRecord.self,
+            ReviewDetailRecord.self, CardSourceRecord.self,
+        ]
+    }
 }
 
 /// Add each new `VersionedSchema` to `schemas` and describe its migration in `stages`.
-/// Never edit a released schema in place.
+/// Never edit a released schema in place: freeze its records first, as `SchemaV4` does.
 enum CardsMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self] }
+    static var schemas: [any VersionedSchema.Type] {
+        [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self]
+    }
     static var stages: [MigrationStage] {
         [
             .lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self),
             .lightweight(fromVersion: SchemaV2.self, toVersion: SchemaV3.self),
             .lightweight(fromVersion: SchemaV3.self, toVersion: SchemaV4.self),
+            .lightweight(fromVersion: SchemaV4.self, toVersion: SchemaV5.self),
         ]
     }
 }
@@ -43,7 +55,7 @@ public enum PersistenceController {
     /// Creates the app's model container. Pass `inMemory: true` for tests and previews, or `storeURL` to
     /// place the database at a specific file (tests); otherwise the default app location is used.
     public static func makeContainer(inMemory: Bool = false, storeURL: URL? = nil) throws -> ModelContainer {
-        let schema = Schema(versionedSchema: SchemaV4.self)
+        let schema = Schema(versionedSchema: SchemaV5.self)
         // In-memory stores get a unique name so concurrently created containers (parallel tests,
         // previews) never share or contend for the same store.
         let configuration =

@@ -140,30 +140,59 @@ extension SwiftDataSuite {
 
     @Suite("Schema migration")
     struct MigrationTests {
-        @Test("a version 1 database upgrades in place, keeping its decks and cards, and accepts reviews")
-        func upgradesV1() async throws {
+        /// A copy of `Fixtures/<name>`, or an empty place for a new database, in a folder of its own.
+        private func storeURL(copying fixture: String? = nil) throws -> URL {
             let directory = FileManager.default.temporaryDirectory.appending(
                 path: "cards-migration-\(UUID().uuidString)")
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            defer { try? FileManager.default.removeItem(at: directory) }
             let url = directory.appending(path: "library.store")
-            let now = Date(timeIntervalSince1970: 1_800_000_000)
-            let deck = Deck(title: "From v1", createdAt: now)
-            let options = [ChoiceOption(text: "A"), ChoiceOption(text: "B")]
-            let card = Card(
-                deckID: deck.id,
-                content: .multipleChoice(prompt: "Q", options: options, correctOptionID: options[0].id),
-                createdAt: now)
+            if let fixture, let source = Bundle.module.url(forResource: "Fixtures/\(fixture)", withExtension: nil) {
+                try FileManager.default.copyItem(at: source, to: url)
+            }
+            return url
+        }
 
-            do {  // Write the database exactly as version 1 of the app did.
-                let oldContainer = try ModelContainer(
-                    for: Schema(versionedSchema: SchemaV1.self),
-                    configurations: ModelConfiguration(schema: Schema(versionedSchema: SchemaV1.self), url: url))
-                let deckRecord = DeckRecord(id: deck.id)
-                try deckRecord.update(from: deck)
-                let cardRecord = CardRecord(id: card.id)
-                try cardRecord.update(from: card)
-                let context = ModelContext(oldContainer)
+        @Test("a database written before iCloud sync (version 4) upgrades in place, keeping every record")
+        func upgradesV4() async throws {
+            let url = try storeURL(copying: "library-v4.store")
+            defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+
+            let store = CardsStore(modelContainer: try PersistenceController.makeContainer(storeURL: url))
+            #expect(try await store.decks() == [V4Fixture.deck])
+            #expect(try await store.cards(deckID: V4Fixture.deck.id) == [V4Fixture.choiceCard, V4Fixture.writtenCard])
+            #expect(
+                try await store.events(deckID: V4Fixture.deck.id) == [V4Fixture.choiceReview, V4Fixture.writtenReview])
+            #expect(
+                try await store.memoryStates()
+                    == [
+                        V4Fixture.choiceCard.id: V4Fixture.choiceState,
+                        V4Fixture.writtenCard.id: V4Fixture.writtenState,
+                    ])
+        }
+
+        @Test("a version 1 database upgrades through every version, keeping its decks and cards")
+        func upgradesV1() async throws {
+            let url = try storeURL()
+            defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+            let deck = V4Fixture.deck
+            let card = V4Fixture.writtenCard
+
+            do {  // Write the database with version 1's records.
+                let schema = Schema(versionedSchema: SchemaV1.self)
+                let context = ModelContext(
+                    try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url)))
+                let deckRecord = SchemaV4.DeckRecord(id: deck.id)
+                deckRecord.title = deck.title
+                deckRecord.tags = deck.tags
+                deckRecord.outcomesData = try JSONEncoder().encode(deck.outcomes)
+                deckRecord.examDate = deck.examDate
+                deckRecord.createdAt = deck.createdAt
+                deckRecord.updatedAt = deck.updatedAt
+                let cardRecord = SchemaV4.CardRecord(id: card.id)
+                cardRecord.deckID = deck.id
+                cardRecord.contentData = try JSONEncoder().encode(card.content)
+                cardRecord.createdAt = card.createdAt
+                cardRecord.updatedAt = card.updatedAt
                 context.insert(deckRecord)
                 context.insert(cardRecord)
                 try context.save()
@@ -172,96 +201,8 @@ extension SwiftDataSuite {
             let store = CardsStore(modelContainer: try PersistenceController.makeContainer(storeURL: url))
             #expect(try await store.decks() == [deck])
             #expect(try await store.cards(deckID: deck.id) == [card])
-
-            let review = ReviewEvent(
-                cardID: card.id, deckID: deck.id, reviewedAt: now, mode: .session, outcome: .correct, rating: .good,
-                responseTime: 5, selectedOptionID: options[0].id)
-            let state = MemoryState(
-                stability: 2, difficulty: 5, lastReviewedAt: now, dueAt: now.addingTimeInterval(86_400))
-            try await store.record(review, state: state)
-            #expect(try await store.memoryStates() == [card.id: state])
-        }
-
-        @Test("a version 3 database upgrades in place, keeping its cards, and accepts card sources")
-        func upgradesV3() async throws {
-            let directory = FileManager.default.temporaryDirectory.appending(
-                path: "cards-migration-\(UUID().uuidString)")
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            defer { try? FileManager.default.removeItem(at: directory) }
-            let url = directory.appending(path: "library.store")
-            let now = Date(timeIntervalSince1970: 1_800_000_000)
-            let deck = Deck(title: "From v3", createdAt: now)
-            let card = Card(
-                deckID: deck.id, content: .freeText(prompt: "Define it.", referenceAnswer: "This.", gradingNotes: nil),
-                createdAt: now)
-
-            do {  // Write the database exactly as version 3 of the app did.
-                let oldContainer = try ModelContainer(
-                    for: Schema(versionedSchema: SchemaV3.self),
-                    configurations: ModelConfiguration(schema: Schema(versionedSchema: SchemaV3.self), url: url))
-                let context = ModelContext(oldContainer)
-                let deckRecord = DeckRecord(id: deck.id)
-                try deckRecord.update(from: deck)
-                let cardRecord = CardRecord(id: card.id)
-                try cardRecord.update(from: card)
-                context.insert(deckRecord)
-                context.insert(cardRecord)
-                try context.save()
-            }
-
-            let store = CardsStore(modelContainer: try PersistenceController.makeContainer(storeURL: url))
-            #expect(try await store.cards(deckID: deck.id) == [card])
-
-            var sourced = card
-            sourced.source = CardSource(document: "Notes.pdf", pages: 2...3)
-            try await store.save(sourced)
-            #expect(try await store.card(id: card.id)?.source == sourced.source)
-        }
-
-        @Test("a version 2 database upgrades in place, keeping its reviews, and accepts written answers")
-        func upgradesV2() async throws {
-            let directory = FileManager.default.temporaryDirectory.appending(
-                path: "cards-migration-\(UUID().uuidString)")
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            defer { try? FileManager.default.removeItem(at: directory) }
-            let url = directory.appending(path: "library.store")
-            let now = Date(timeIntervalSince1970: 1_800_000_000)
-            let deck = Deck(title: "From v2", createdAt: now)
-            let options = [ChoiceOption(text: "A"), ChoiceOption(text: "B")]
-            let card = Card(
-                deckID: deck.id,
-                content: .multipleChoice(prompt: "Q", options: options, correctOptionID: options[0].id),
-                createdAt: now)
-            let review = ReviewEvent(
-                cardID: card.id, deckID: deck.id, reviewedAt: now, mode: .session, outcome: .correct, rating: .good,
-                responseTime: 5, selectedOptionID: options[0].id)
-
-            do {  // Write the database exactly as version 2 of the app did.
-                let oldContainer = try ModelContainer(
-                    for: Schema(versionedSchema: SchemaV2.self),
-                    configurations: ModelConfiguration(schema: Schema(versionedSchema: SchemaV2.self), url: url))
-                let context = ModelContext(oldContainer)
-                let deckRecord = DeckRecord(id: deck.id)
-                try deckRecord.update(from: deck)
-                let cardRecord = CardRecord(id: card.id)
-                try cardRecord.update(from: card)
-                context.insert(deckRecord)
-                context.insert(cardRecord)
-                context.insert(ReviewEventRecord(review))
-                try context.save()
-            }
-
-            let store = CardsStore(modelContainer: try PersistenceController.makeContainer(storeURL: url))
-            #expect(try await store.events(deckID: deck.id) == [review])
-
-            let written = ReviewEvent(
-                cardID: card.id, deckID: deck.id, reviewedAt: now.addingTimeInterval(60), mode: .session,
-                outcome: .correct, rating: .good, responseTime: 30, selectedOptionID: nil,
-                freeText: FreeTextAnswer(text: "answer", grade: nil))
-            let state = MemoryState(
-                stability: 2, difficulty: 5, lastReviewedAt: now, dueAt: now.addingTimeInterval(86_400))
-            try await store.record(written, state: state)
-            #expect(try await store.events(deckID: deck.id) == [review, written])
+            try await store.record(V4Fixture.writtenReview, state: V4Fixture.writtenState)
+            #expect(try await store.events(deckID: deck.id) == [V4Fixture.writtenReview])
         }
     }
 }

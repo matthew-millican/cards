@@ -3,12 +3,13 @@ import Foundation
 import SwiftData
 
 /// Records are an implementation detail; callers only see Domain types. Which schema version added each record is in
-/// `Schema.swift`.
+/// `Schema.swift`. iCloud needs every value to have a default and cannot keep values unique, so ids are not marked
+/// unique: the store looks a record up by its id before adding one.
 /// Decks and cards are linked by `deckID` (not a SwiftData relationship) to keep migrations simple;
 /// the store enforces the cascade.
 @Model
 final class DeckRecord {
-    @Attribute(.unique) var id: UUID
+    var id = UUID()
     var title = ""
     var tags: [String] = []
     /// JSON-encoded `[LearningOutcome]`; outcomes are always read and written with their deck.
@@ -45,7 +46,7 @@ final class DeckRecord {
 
 @Model
 final class CardRecord {
-    @Attribute(.unique) var id: UUID
+    var id = UUID()
     var deckID = UUID()
     /// Written but never read: kept because removing a column needs a new schema version and migration.
     var kindRaw = ""
@@ -83,14 +84,14 @@ final class CardRecord {
 
 @Model
 final class ReviewEventRecord {
-    @Attribute(.unique) var id: UUID
-    var cardID: UUID
-    var deckID: UUID
-    var reviewedAt: Date
-    var mode: ReviewMode
-    var outcome: ReviewOutcome
-    var rating: Rating
-    var responseTime: TimeInterval
+    var id = UUID()
+    var cardID = UUID()
+    var deckID = UUID()
+    var reviewedAt = Date.distantPast
+    var mode = ReviewMode.session
+    var outcome = ReviewOutcome.correct
+    var rating = Rating.good
+    var responseTime: TimeInterval = 0
     var selectedOptionID: UUID?
 
     init(_ event: ReviewEvent) {
@@ -115,10 +116,10 @@ final class ReviewEventRecord {
 /// The written answer and grade behind a free-text review; one per such review.
 @Model
 final class ReviewDetailRecord {
-    @Attribute(.unique) var eventID: UUID
-    var cardID: UUID
+    var eventID = UUID()
+    var cardID = UUID()
     /// JSON-encoded `FreeTextAnswer`.
-    var data: Data
+    var data = Data()
 
     init(eventID: UUID, cardID: UUID, freeText: FreeTextAnswer) throws {
         self.eventID = eventID
@@ -135,7 +136,7 @@ final class ReviewDetailRecord {
 /// no existing record.
 @Model
 final class CardSourceRecord {
-    @Attribute(.unique) var cardID: UUID
+    var cardID = UUID()
     var document = ""
     var firstPage = 1
     var lastPage = 1
@@ -154,7 +155,7 @@ final class CardSourceRecord {
 /// A card's latest scheduling state; one per reviewed card.
 @Model
 final class MemoryStateRecord {
-    @Attribute(.unique) var cardID: UUID
+    var cardID = UUID()
     var stability = 0.0
     var difficulty = 0.0
     var lastReviewedAt = Date.distantPast

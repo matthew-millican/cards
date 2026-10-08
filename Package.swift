@@ -35,6 +35,8 @@ let package = Package(
         .testTarget(name: "FeaturesTests", dependencies: ["Features", "Domain", "Scheduling", "Grading"], swiftSettings: strict),
         .testTarget(name: "GradingTests", dependencies: ["Grading", "Domain"], swiftSettings: strict),
         .testTarget(name: "SchedulingTests", dependencies: ["Scheduling", "Domain"], swiftSettings: strict),
-        .testTarget(name: "PersistenceTests", dependencies: ["Persistence", "Domain"], swiftSettings: strict),
+        .testTarget(
+            name: "PersistenceTests", dependencies: ["Persistence", "Domain"], resources: [.copy("Fixtures")],
+            swiftSettings: strict),
     ]
 )
