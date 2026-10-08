@@ -16,7 +16,7 @@ public final class AmbientViewModel: ViewModel {
 
     public private(set) var phase = Phase.idle
     /// When the next card is due to appear, and why then. Nil while ambient mode is off.
-    public private(set) var nextCard: NextAmbientCard?
+    public internal(set) var nextCard: NextAmbientCard?
     public var nextCardAt: Date? { nextCard?.time }
     public var errorMessage: String?
     /// The decks the user can limit ambient mode to.
@@ -30,18 +30,19 @@ public final class AmbientViewModel: ViewModel {
         }
     }
 
-    private let decks: any DeckRepository
-    private let cards: any CardRepository
-    private let reviews: any ReviewRepository
-    private let clock: any AppClock
-    private let settings: AmbientSettings
-    private let fsrs = FSRS()
+    let decks: any DeckRepository
+    let cards: any CardRepository
+    let reviews: any ReviewRepository
+    let clock: any AppClock
+    let settings: AmbientSettings
+    let notifier: (any AmbientNotifier)?
+    let fsrs = FSRS()
 
     private var schedule: Task<Void, Never>?
     private var lastShown: Date?
     private var shownAt = Date.distantPast
-    private var states: [UUID: MemoryState] = [:]
-    private var examDates: [UUID: Date] = [:]
+    var states: [UUID: MemoryState] = [:]
+    var examDates: [UUID: Date] = [:]
     /// Cards already shown since every card in scope last had a turn, so a card the user ignores is not repeated.
     private var alreadyShown: Set<UUID> = []
 
@@ -52,6 +53,7 @@ public final class AmbientViewModel: ViewModel {
         clock = environment.clock
         self.changes = changes
         settings = environment.ambientSettings
+        notifier = environment.ambientNotifier
         config = settings.config
     }
 
@@ -61,6 +63,9 @@ public final class AmbientViewModel: ViewModel {
 
     public var isPaused: Bool { config.pausedUntil.map { $0 > clock.now } ?? false }
 
+    /// False once the user has said no to notifications, which ambient cards need on the iPad and iPhone.
+    public internal(set) var notificationsAllowed = true
+
     // MARK: Schedule
 
     /// Starts showing cards on schedule, or stops and hides any card on screen. Starting again restarts the interval.
@@ -69,6 +74,10 @@ public final class AmbientViewModel: ViewModel {
         schedule = nil
         phase = .idle
         nextCard = nil
+        if notifier != nil {
+            schedule = Task { await planNotifications(isOn: running) }
+            return
+        }
         guard running else { return }
         lastShown = clock.now
         startSchedule()
@@ -77,7 +86,7 @@ public final class AmbientViewModel: ViewModel {
     /// Plans the next card again, for example after a setting changed. The interval carries on from the last card.
     private func startSchedule() {
         schedule?.cancel()
-        schedule = Task { await run() }
+        schedule = Task { notifier == nil ? await run() : await planNotifications(isOn: true) }
     }
 
     public func pause(hours: Int) {
@@ -111,12 +120,7 @@ public final class AmbientViewModel: ViewModel {
     func showNextCard() async {
         lastShown = clock.now
         await attempt {
-            var candidates: [Card] = []
-            for deck in try await decks.decks() where deck.status == .active && config.scope.includes(deck) {
-                examDates[deck.id] = deck.examDate
-                candidates += try await cards.cards(deckID: deck.id).filter { $0.content.kind == .multipleChoice }
-            }
-            states = try await reviews.memoryStates()
+            let candidates = try await ambientCards().map(\.card)
             var card = mostWorthwhile(of: candidates.filter { !alreadyShown.contains($0.id) })
             if card == nil {
                 alreadyShown = []
@@ -130,6 +134,20 @@ public final class AmbientViewModel: ViewModel {
             errorMessage = nil
             phase = .asking(Question(card: card))
         }
+    }
+
+    /// The multiple-choice cards ambient mode can ask, with their decks' titles. Also brings the cards' schedules and
+    /// exam dates up to date.
+    func ambientCards() async throws -> [(card: Card, deckTitle: String)] {
+        var candidates: [(card: Card, deckTitle: String)] = []
+        for deck in try await decks.decks() where deck.status == .active && config.scope.includes(deck) {
+            examDates[deck.id] = deck.examDate
+            candidates += try await cards.cards(deckID: deck.id)
+                .filter { $0.content.kind == .multipleChoice }
+                .map { (card: $0, deckTitle: deck.title) }
+        }
+        states = try await reviews.memoryStates()
+        return candidates
     }
 
     private func mostWorthwhile(of cards: [Card]) -> Card? {

@@ -228,8 +228,8 @@ struct Harness {
     var studySettings: StudySettings { StudySettings(defaults: preferences) }
     var dismissals: Dismissals { Dismissals(defaults: preferences) }
 
-    func ambient(reviews: (any ReviewRepository)? = nil) -> AmbientViewModel {
-        AmbientViewModel(environment: environment(reviews: reviews), changes: changes)
+    func ambient(reviews: (any ReviewRepository)? = nil, notifier: (any AmbientNotifier)? = nil) -> AmbientViewModel {
+        AmbientViewModel(environment: environment(reviews: reviews, ambientNotifier: notifier), changes: changes)
     }
 
     func modes(ambient: AmbientViewModel, defaults: UserDefaults = Harness.freshDefaults()) -> ModeController {
@@ -238,12 +238,13 @@ struct Harness {
 
     func environment(
         reviews: (any ReviewRepository)? = nil, grader: (any AnswerGrader)? = nil,
-        improver: (any CardImprover)? = nil, snapshots: BackupSnapshots? = nil
+        improver: (any CardImprover)? = nil, snapshots: BackupSnapshots? = nil,
+        ambientNotifier: (any AmbientNotifier)? = nil
     ) -> AppEnvironment {
         AppEnvironment(
             decks: store, cards: store, reviews: reviews ?? store, grader: grader ?? self.grader,
             improver: improver ?? self.improver, generator: generator, apiKeys: keys, preferences: preferences,
-            drafts: drafts, clock: clock, snapshots: snapshots)
+            drafts: drafts, clock: clock, snapshots: snapshots, ambientNotifier: ambientNotifier)
     }
 
     func freeTextCard(

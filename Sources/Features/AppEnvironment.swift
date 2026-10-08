@@ -24,6 +24,8 @@ public struct AppEnvironment: Sendable {
     public let clock: any AppClock
     /// Daily copies of the library. Nil where none are kept, such as in UI tests.
     public let snapshots: BackupSnapshots?
+    /// Shows ambient cards as notifications, on the iPad and iPhone. Nil on the Mac, which shows its own card.
+    public let ambientNotifier: (any AmbientNotifier)?
     /// Suggested cards waiting for review.
     public let drafts: SuggestionDrafts
     /// The user's choices, all kept in the same `preferences`.
@@ -38,7 +40,7 @@ public struct AppEnvironment: Sendable {
         decks: any DeckRepository, cards: any CardRepository, reviews: any ReviewRepository,
         grader: any AnswerGrader, improver: any CardImprover, generator: any CardGenerator, apiKeys: any APIKeyStore,
         preferences: UserDefaults, drafts: SuggestionDrafts, clock: any AppClock = SystemClock(),
-        snapshots: BackupSnapshots? = nil
+        snapshots: BackupSnapshots? = nil, ambientNotifier: (any AmbientNotifier)? = nil
     ) {
         self.decks = decks
         self.cards = cards
@@ -50,6 +52,7 @@ public struct AppEnvironment: Sendable {
         self.apiKeys = apiKeys
         self.clock = clock
         self.snapshots = snapshots
+        self.ambientNotifier = ambientNotifier
         gradingSettings = GradingSettings(defaults: preferences)
         studySettings = StudySettings(defaults: preferences)
         ambientSettings = AmbientSettings(defaults: preferences)

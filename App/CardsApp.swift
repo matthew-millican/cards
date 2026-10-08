@@ -5,11 +5,24 @@ import Persistence
 import SwiftData
 import SwiftUI
 
+#if os(iOS)
+    import UserNotifications
+#endif
+
 @main
 struct CardsApp: App {
     static let mainWindowID = "main"
 
     @State private var startup = Startup.opening
+    #if os(iOS)
+        /// The system's notification delegate from launch, as ambient answers need (see `AmbientNotificationDelegate`).
+        private let notifications = AmbientNotificationDelegate()
+        @Environment(\.scenePhase) private var scenePhase
+
+        init() {
+            UNUserNotificationCenter.current().delegate = notifications
+        }
+    #endif
 
     var body: some Scene {
         #if os(macOS)
@@ -117,7 +130,16 @@ struct CardsApp: App {
             appearance: app.appearance, sync: app.sync, start: startScreen, showsWelcome: !Startup.usesThrowawayLibrary
         )
         .styled(by: app.appearance)
+        #if os(iOS)
+            // Ambient cards are notifications planned ahead, so they are planned again whenever the app is opened.
+            .onChange(of: scenePhase) {
+                if scenePhase == .active { app.ambient.setRunning(app.modes.mode == .ambient) }
+            }
+        #endif
         .task {
+            #if os(iOS)
+                notifications.onAnswer = { await app.ambient.answerFromNotification($0) }
+            #endif
             _ = try? await app.environment.snapshots?.snapshotIfDue()
             try? await app.environment.drafts.removeOrphans(decks: app.environment.decks)
             await seedDemoData(app)
@@ -160,6 +182,15 @@ private enum Startup {
     case opening
     case ready(AppParts)
     case failed(String)
+
+    /// Ambient cards are the system's notifications on the iPad and iPhone; the Mac shows its own card.
+    private static var ambientNotifier: (any AmbientNotifier)? {
+        #if os(iOS)
+            SystemAmbientNotifier()
+        #else
+            nil
+        #endif
+    }
 
     /// Where the library syncs: the user's private database in this iCloud container.
     private static let iCloudContainer = "iCloud.com.mdm.Cards"
@@ -243,7 +274,8 @@ private enum Startup {
                     environment: AppEnvironment(
                         decks: store, cards: store, reviews: store, grader: grader, improver: improver,
                         generator: generator, apiKeys: keys, preferences: preferences,
-                        drafts: drafts(throwaway: throwaway), snapshots: throwaway ? nil : snapshots(of: store)),
+                        drafts: drafts(throwaway: throwaway), snapshots: throwaway ? nil : snapshots(of: store),
+                        ambientNotifier: ambientNotifier),
                     preferences: preferences, sync: sync, container: container))
         } catch {
             return .failed("The database could not be opened (\(String(describing: type(of: error)))).")

@@ -18,6 +18,13 @@ public struct AmbientSettings: @unchecked Sendable {
         nonmutating set { defaults.set(try? JSONEncoder().encode(newValue), forKey: "ambient.config") }
     }
 
+    /// The times ambient notifications were planned for: today's, which count towards the daily cap once they have
+    /// passed, and those still to come.
+    public var plannedTimes: [Date] {
+        get { defaults.array(forKey: "ambient.plannedTimes") as? [Date] ?? [] }
+        nonmutating set { defaults.set(newValue, forKey: "ambient.plannedTimes") }
+    }
+
     /// Only the latest day's count is kept, so nothing builds up over time.
     public func shownCount(on date: Date) -> Int {
         defaults.string(forKey: "ambient.shownDay") == Self.dayName(date)

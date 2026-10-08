@@ -289,6 +289,7 @@ Ambient on the iPad and iPhone is now part of **Stage 9**, after the Mac app is 
 - **Release:** signing and distribution to the partner's iPad and to iPhones (TestFlight, through the Apple Developer Program), and the iOS half of the accessibility, performance and privacy checks from Stage 8.
 - Stretch: widgets or a Lock Screen card, and Focus filters.
 - **Port check (done, 2026-10-08):** with the iOS platform installed, the app was set to run on iPhone and iPad and built for iOS with no errors or warnings; `make check` now builds it for iOS too. It runs in the iPhone 17 and iPad Pro simulators.
+- **Built (2026-10-08):** the iPhone's navigation (Today first, Back to the deck list), large titles shown once, small titles on sheets and the deck list, Settings' tabs reachable on the iPhone, answers within thumb reach on phone-width screens, and ambient cards as notifications on the iPad and iPhone (ADR-010). **Still to do:** the card editor and suggestions review checked on the iPhone, the iPad's sheets, landscape, the push entitlement for iCloud, and testing on real devices.
 - **Done when:** the iPad and the iPhone run the same app as the Mac, with ambient notifications answered from the notification and showing up in review history and scheduling, studying is comfortable one-handed on the iPhone, and the release checklist passes on every device.
 
 ### Stage 10 — Cards from PDFs

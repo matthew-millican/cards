@@ -40,6 +40,27 @@ public enum AmbientSchedule {
         return NextAmbientCard(time: allowed, reason: reason)
     }
 
+    /// The times of the next `count` cards, one after another, by the same rules as `nextCard`: for planning cards
+    /// ahead, as notifications on the iPad and iPhone. Each day's count starts again at zero.
+    public static func upcoming(
+        _ count: Int, now: Date, lastShown: Date?, shownToday: Int, config: AmbientConfig,
+        calendar: Calendar = .current
+    ) -> [Date] {
+        var times: [Date] = []
+        var from = now
+        var last = lastShown
+        var shown = shownToday
+        while times.count < count {
+            let time = nextCard(now: from, lastShown: last, shownToday: shown, config: config, calendar: calendar).time
+            if !calendar.isDate(time, inSameDayAs: from) { shown = 0 }
+            times.append(time)
+            from = time
+            last = time
+            shown += 1
+        }
+        return times
+    }
+
     private static func withinActiveHours(_ time: Date, config: AmbientConfig, calendar: Calendar) -> Date {
         let day = calendar.startOfDay(for: time)
         let opens = hour(config.activeFromHour, on: day, calendar: calendar)

@@ -119,14 +119,12 @@ public struct RootView: View {
             .fileImporter(isPresented: $isChoosingPDFForNewDeck, allowedContentTypes: [.pdf]) { result in
                 if case .success(let url) = result { Task { await newDeck { try PDFImport(url: url) } } }
             }
-            #if os(macOS)
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    VStack(spacing: 0) {
-                        if let notice = sync.notice { SyncNotice(text: notice, onShow: showSettings) }
-                        AmbientBar(modes: modes)
-                    }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 0) {
+                    if let notice = sync.notice { SyncNotice(text: notice, onShow: showSettings) }
+                    AmbientBar(modes: modes)
                 }
-            #endif
+            }
             .navigationSplitViewColumnWidth(
                 min: Self.sidebarMinWidth, ideal: min(Self.sidebarIdealWidth * textScale, Self.sidebarMaxIdealWidth),
                 max: Self.sidebarMaxWidth * textScale)

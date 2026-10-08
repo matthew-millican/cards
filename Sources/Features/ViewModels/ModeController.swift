@@ -7,13 +7,6 @@ public import Observation
 @MainActor
 @Observable
 public final class ModeController {
-    /// Ambient mode is on the Mac only until the iPad version is built.
-    #if os(macOS)
-        public static let hasAmbient = true
-    #else
-        public static let hasAmbient = false
-    #endif
-
     public private(set) var mode: AppMode
 
     /// Whether ambient cards are wanted: running now, or waiting for the session in progress to end.
@@ -30,13 +23,12 @@ public final class ModeController {
         self.defaults = defaults
         // A session is never resumed at launch: it starts from a button.
         let saved = defaults.string(forKey: defaultsKey).flatMap(AppMode.init(rawValue:))
-        mode = saved == .ambient && Self.hasAmbient ? .ambient : .off
+        mode = saved == .ambient ? .ambient : .off
         ambient.setRunning(mode == .ambient)
     }
 
     /// Turns ambient cards on or off. During a session the change takes effect when the session ends.
     public func setAmbient(_ isOn: Bool) {
-        guard Self.hasAmbient else { return }
         let wanted: AppMode = isOn ? .ambient : .off
         if mode == .session {
             modeBeforeSession = wanted

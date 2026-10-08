@@ -84,6 +84,18 @@ enum RichTextParser {
         return segments
     }
 
+    /// Card text where it cannot be drawn, such as in a notification: plain arithmetic as ordinary text, and any
+    /// other formula as its LaTeX source.
+    static func plainText(_ source: String) -> String {
+        parse(source).map { segment in
+            switch segment {
+            case .text(let text): text
+            case .inlineMath(let latex), .displayMath(let latex): plainArithmetic(latex) ?? latex
+            }
+        }
+        .joined()
+    }
+
     /// A formula that is only numbers and arithmetic, such as `15+4`, as ordinary text, so it is not set in the maths
     /// font in the middle of a sentence. It is spaced as LaTeX would space it, with a true minus sign. Nil for any
     /// other formula.

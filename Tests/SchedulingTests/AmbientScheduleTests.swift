@@ -87,4 +87,16 @@ struct AmbientScheduleTests {
         #expect(next(now: time(10), shownToday: 2, config: config) == time(10))
         #expect(next(now: time(22), lastShown: time(21), shownToday: 3, config: config) == time(9, day: 6))
     }
+
+    @Test("cards planned ahead are spaced by the interval, keep to the active hours and each day's cap")
+    func upcoming() {
+        var config = AmbientConfig()
+        config.intervalMinutes = 60
+        config.activeFromHour = 9
+        config.activeUntilHour = 12
+        config.dailyCap = 2
+        let times = AmbientSchedule.upcoming(
+            5, now: time(10, 30), lastShown: time(10), shownToday: 1, config: config, calendar: utc)
+        #expect(times == [time(11), time(9, day: 6), time(10, day: 6), time(9, day: 7), time(10, day: 7)])
+    }
 }
