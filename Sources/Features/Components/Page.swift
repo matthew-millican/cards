@@ -5,17 +5,33 @@ import SwiftUI
 struct PageColumn<Content: View>: View {
     private static var maxWidth: CGFloat { 720 }
 
+    /// True to make the column at least as tall as the screen, so a `Spacer` in it can push what follows to the
+    /// bottom. Taller content scrolls as usual.
+    var fillsHeight = false
     @ViewBuilder let content: Content
 
     var body: some View {
+        Group {
+            // Only then is the screen measured: measuring it hides the scrolling from iOS, whose large title then
+            // stops shrinking into the bar.
+            if fillsHeight {
+                GeometryReader { screen in column(minHeight: screen.size.height) }
+            } else {
+                column(minHeight: nil)
+            }
+        }
+        .background(.pageBackground)
+    }
+
+    private func column(minHeight: CGFloat?) -> some View {
         ScrollView {
             ScaledVStack(alignment: .leading, spacing: 24) { content }
                 .scaledPadding(.horizontal, 24)
                 .scaledPadding(.vertical, 20)
+                .frame(minHeight: minHeight, alignment: .top)
                 .scaledFrame(maxWidth: Self.maxWidth)
                 .frame(maxWidth: .infinity)
         }
-        .background(.pageBackground)
     }
 }
 
@@ -33,6 +49,10 @@ struct PageHeader<Detail: View>: View {
             #endif
             detail.foregroundStyle(.secondaryText)
         }
+        #if os(iOS)
+            // Said outright: a page pushed after one with a small title would otherwise take on its style.
+            .navigationBarTitleDisplayMode(.large)
+        #endif
     }
 }
 

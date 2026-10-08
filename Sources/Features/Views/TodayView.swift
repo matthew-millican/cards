@@ -23,10 +23,7 @@ struct TodayView: View {
 
     var body: some View {
         Group {
-            if !model.hasLoaded {
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if !model.hasActiveDecks {
+            if model.hasLoaded, !model.hasActiveDecks {
                 EmptyState(
                     "Nothing to study", systemImage: "rectangle.stack",
                     description: "Create a deck, or reopen a completed one, to start studying."
@@ -70,6 +67,10 @@ struct TodayView: View {
                         }
                     }
                 }
+                // Hidden behind a spinner until loaded, rather than replaced by one: on iOS the page must be there
+                // from the start for its large title to shrink into the bar as it scrolls.
+                .opacity(model.hasLoaded ? 1 : 0)
+                .overlay { if !model.hasLoaded { ProgressView() } }
             }
         }
         .background(.pageBackground)

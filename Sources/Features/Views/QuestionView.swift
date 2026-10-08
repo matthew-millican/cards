@@ -10,8 +10,16 @@ struct QuestionFrame<Content: View>: View {
     var isAnswered = false
     @ViewBuilder let content: Content
 
+    #if os(iOS)
+        @Environment(\.horizontalSizeClass) private var widthClass
+        /// On a phone-width screen the answers sit at the bottom, within reach of a thumb.
+        private var answersAtBottom: Bool { widthClass == .compact }
+    #else
+        private let answersAtBottom = false
+    #endif
+
     var body: some View {
-        PageColumn {
+        PageColumn(fillsHeight: answersAtBottom) {
             ScaledVStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text(position).foregroundStyle(.secondaryText)
@@ -23,6 +31,7 @@ struct QuestionFrame<Content: View>: View {
                     .accessibilityValue(position)
             }
             RichText(question.prompt, size: 22)
+            if answersAtBottom { Spacer(minLength: 0) }
             content
         }
     }
