@@ -288,6 +288,7 @@ Ambient on the iPad and iPhone is now part of **Stage 9**, after the Mac app is 
 - **Both:** touch targets of at least 44 points, the text-size setting following Dynamic Type until the user picks a size, iCloud's push entitlement (`aps-environment`) and the remote-notification background mode, so synced changes arrive promptly (Stage 11).
 - **Release:** signing and distribution to the partner's iPad and to iPhones (TestFlight, through the Apple Developer Program), and the iOS half of the accessibility, performance and privacy checks from Stage 8.
 - Stretch: widgets or a Lock Screen card, and Focus filters.
+- **Port check (done, 2026-10-08):** with the iOS platform installed, the app was set to run on iPhone and iPad and built for iOS with no errors or warnings; `make check` now builds it for iOS too. It runs in the iPhone 17 and iPad Pro simulators.
 - **Done when:** the iPad and the iPhone run the same app as the Mac, with ambient notifications answered from the notification and showing up in review history and scheduling, studying is comfortable one-handed on the iPhone, and the release checklist passes on every device.
 
 ### Stage 10 — Cards from PDFs

@@ -1,4 +1,4 @@
-.PHONY: project build build-app run demo seed unseed test ui-test lint format check
+.PHONY: project build build-app build-ios run demo seed unseed test ui-test lint format check
 
 # The Xcode project is generated from project.yml (brew install xcodegen).
 project:
@@ -14,6 +14,11 @@ SIGNING = $(if $(CI),CODE_SIGNING_ALLOWED=NO,-allowProvisioningUpdates -allowPro
 build-app: project
 	xcodebuild -project Cards.xcodeproj -scheme Cards \
 		-destination 'platform=macOS' build $(SIGNING)
+
+# Builds the app for iPhone and iPad (in the simulator, so it needs no signing), to catch iOS breakage early.
+build-ios: project
+	xcodebuild -project Cards.xcodeproj -scheme Cards -destination 'generic/platform=iOS Simulator' build \
+		CODE_SIGNING_ALLOWED=NO
 
 APP = $$(xcodebuild -project Cards.xcodeproj -scheme Cards -destination 'platform=macOS' -showBuildSettings \
 	| awk '/ BUILT_PRODUCTS_DIR/{print $$3}')/Cards.app
@@ -62,4 +67,4 @@ format:
 	swift format --in-place --recursive Sources Tests App UITests
 
 # Everything CI runs. Requires Xcode, swiftlint and xcodegen.
-check: build test lint build-app
+check: build test lint build-app build-ios
