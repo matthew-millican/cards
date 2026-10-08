@@ -5,10 +5,11 @@ import SwiftData
 extension CardsStore: ReviewRepository {
     public func record(_ event: ReviewEvent, state: MemoryState) async throws {
         try run {
-            guard try cardRecord(id: event.cardID) != nil else { throw AppError.notFound }
+            guard let card = try cardRecord(id: event.cardID) else { throw AppError.notFound }
             try insertRecords(for: event)
             let record = try memoryStateRecord(cardID: event.cardID) ?? insert(MemoryStateRecord(cardID: event.cardID))
             record.update(from: state)
+            record.reviewCount = try scheduledReviewCount(of: card)
             try modelContext.save()
         }
     }
@@ -38,8 +39,13 @@ extension CardsStore: ReviewRepository {
 
     public func resetSchedule(cardID: UUID) async throws {
         try run {
-            guard try cardRecord(id: cardID) != nil else { throw AppError.notFound }
+            guard let card = try cardRecord(id: cardID) else { throw AppError.notFound }
             if let record = try memoryStateRecord(cardID: cardID) { modelContext.delete(record) }
+            var latest = FetchDescriptor(
+                predicate: #Predicate<ReviewEventRecord> { $0.cardID == cardID },
+                sortBy: [SortDescriptor(\.reviewedAt, order: .reverse)])
+            latest.fetchLimit = 1
+            card.scheduleResetAt = try modelContext.fetch(latest).first?.reviewedAt
             try modelContext.save()
         }
     }
@@ -70,6 +76,15 @@ extension CardsStore: ReviewRepository {
 
     private func deleteAll<Record: PersistentModel>(matching predicate: Predicate<Record>) throws {
         for record in try modelContext.fetch(FetchDescriptor(predicate: predicate)) { modelContext.delete(record) }
+    }
+
+    /// How many of the card's reviews count towards its schedule: those since it was last started over.
+    private func scheduledReviewCount(of card: CardRecord) throws -> Int {
+        let cardID = card.id
+        let since = card.scheduleResetAt ?? .distantPast
+        return try modelContext.fetchCount(
+            FetchDescriptor(
+                predicate: #Predicate<ReviewEventRecord> { $0.cardID == cardID && $0.reviewedAt > since }))
     }
 
     private func insertRecords(for event: ReviewEvent) throws {

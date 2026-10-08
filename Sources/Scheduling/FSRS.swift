@@ -87,6 +87,15 @@ public struct FSRS: Sendable {
             .review(previous, rating: rating, at: date, maxIntervalDays: plan.maxIntervalDays)
     }
 
+    /// The card's state rebuilt from its reviews, as if each had been made in time order: the same state reviewing
+    /// them one by one gives. Nil when there are none. `examDate` is the deck's exam date now, which may not be the
+    /// one each review was made with.
+    public func replay(_ reviews: [ReviewEvent], examDate: Date?, calendar: Calendar = .current) -> MemoryState? {
+        reviews.sorted { $0.reviewedAt < $1.reviewedAt }.reduce(nil) { state, event in
+            review(state, rating: event.rating, at: event.reviewedAt, examDate: examDate, calendar: calendar)
+        }
+    }
+
     // MARK: Formulas
 
     private func retrievability(stability: Double, elapsedDays: Int) -> Double {

@@ -58,6 +58,9 @@ final class CardRecord {
     var suspended = false
     var createdAt = Date.distantPast
     var updatedAt = Date.distantPast
+    /// When the card's schedule was last started over: the time of its latest review then. Reviews up to it no
+    /// longer count towards its schedule, so rebuilding the schedule after a sync leaves them out too.
+    var scheduleResetAt: Date?
 
     init(id: UUID) { self.id = id }
 
@@ -160,6 +163,9 @@ final class MemoryStateRecord {
     var difficulty = 0.0
     var lastReviewedAt = Date.distantPast
     var dueAt = Date.distantPast
+    /// How many of the card's reviews the state was built from, so a review that arrives from another device can be
+    /// noticed. Zero for a state saved before this was counted.
+    var reviewCount = 0
 
     init(cardID: UUID) { self.cardID = cardID }
 

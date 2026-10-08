@@ -19,7 +19,8 @@ extension SwiftDataSuite {
         }
 
         /// Measured on a development Mac: saving the cards 3 s, restoring 60,000 reviews 8 s, loading them 3 s,
-        /// purging the deck 6 s, and everything else well under a second.
+        /// purging the deck 6 s, repairing after a sync 5 s (on its own context, so the store stays free), and
+        /// everything else well under a second.
         @Test("saving, loading, counting and clearing thousands of cards and their history stays fast")
         func largeLibrary() async throws {
             let store = try SwiftDataSuite.makeStore()
@@ -58,6 +59,11 @@ extension SwiftDataSuite {
             timings["load events"] = try await seconds { loadedEvents = try await store.events(deckID: deck.id).count }
             #expect([loadedCards, counted, loadedStates] == Array(repeating: Self.cardCount, count: 3))
             #expect(loadedEvents == Self.cardCount * Self.reviewsPerCard)
+            var repair = SyncRepair()
+            timings["repair after sync"] = try await seconds {
+                repair = try await SyncRepairer(modelContainer: store.modelContainer).repair()
+            }
+            #expect(repair == SyncRepair())
             timings["purge deck"] = try await seconds { try await store.purge(id: deck.id) }
 
             for (name, time) in timings { #expect(time < 20, "\(name) took \(time) seconds") }

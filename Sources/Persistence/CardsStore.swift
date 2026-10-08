@@ -6,8 +6,6 @@ public import SwiftData
 /// SwiftData-backed implementation of both repositories. All work runs on the actor's own context.
 @ModelActor
 public actor CardsStore: DeckRepository, CardRepository {
-    private static let log = Logger(subsystem: "com.mdm.Cards", category: "persistence")
-
     // MARK: DeckRepository
 
     public func decks() async throws -> [Deck] {
@@ -187,13 +185,23 @@ public actor CardsStore: DeckRepository, CardRepository {
     /// Runs a unit of work, mapping unexpected failures to `AppError.storage` without leaking content. Any failure
     /// undoes the work's unsaved changes, so a later save cannot commit half of it.
     func run<T>(_ work: () throws -> T) throws -> T {
+        try modelContext.undoingOnFailure(work)
+    }
+}
+
+extension ModelContext {
+    private static let log = Logger(subsystem: "com.mdm.Cards", category: "persistence")
+
+    /// Runs `work`. If it fails, its unsaved changes are undone, and any failure that is not already an `AppError`
+    /// is logged and thrown as `AppError.storage`.
+    func undoingOnFailure<T>(_ work: () throws -> T) throws -> T {
         do {
             return try work()
         } catch let error as AppError {
-            modelContext.rollback()
+            rollback()
             throw error
         } catch {
-            modelContext.rollback()
+            rollback()
             Self.log.error("Storage failure: \(String(describing: type(of: error)), privacy: .public)")
             throw AppError.storage(String(describing: type(of: error)))
         }

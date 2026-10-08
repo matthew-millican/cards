@@ -211,4 +211,26 @@ struct FSRSTests {
         }
         #expect(replay() == replay())
     }
+
+    @Test("replaying a card's reviews, in any order, gives the state reviewing them one by one gave")
+    func replayMatchesReviewByReview() throws {
+        let fsrs = FSRS()
+        let calendar = Calendar(identifier: .gregorian)
+        let examDate = Self.start.addingTimeInterval(30 * 86_400)
+        let cardID = UUID()
+        var state: MemoryState?
+        var reviews: [ReviewEvent] = []
+        var date = Self.start
+        for rating in [Rating.good, .again, .good, .easy] {
+            state = fsrs.review(state, rating: rating, at: date, examDate: examDate, calendar: calendar)
+            reviews.append(
+                ReviewEvent(
+                    cardID: cardID, deckID: UUID(), reviewedAt: date, mode: .session, outcome: .correct,
+                    rating: rating, responseTime: 5, selectedOptionID: nil))
+            date = try #require(state).dueAt
+        }
+
+        #expect(fsrs.replay(reviews.reversed(), examDate: examDate, calendar: calendar) == state)
+        #expect(fsrs.replay([], examDate: nil) == nil)
+    }
 }

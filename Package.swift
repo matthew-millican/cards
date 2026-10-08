@@ -22,7 +22,8 @@ let package = Package(
     targets: [
         // Pure Swift: models, rules, protocols. Depends on nothing.
         .target(name: "Domain", swiftSettings: strict),
-        .target(name: "Persistence", dependencies: ["Domain"], swiftSettings: strict),
+        // Rebuilding schedules after a sync replays reviews through the scheduler.
+        .target(name: "Persistence", dependencies: ["Domain", "Scheduling"], swiftSettings: strict),
         .target(name: "Scheduling", dependencies: ["Domain"], swiftSettings: strict),
         .target(name: "Grading", dependencies: ["Domain"], swiftSettings: strict),
         // SwiftUI screens, view models and rich-text rendering shared by the Mac and iPad apps.
