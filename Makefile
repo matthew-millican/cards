@@ -7,9 +7,13 @@ project:
 build:
 	swift build -Xswiftc -warnings-as-errors
 
+# Local builds sign with the team in project.yml, letting Xcode create the app's profile. CI has no signing
+# certificate, so it builds unsigned (GitHub Actions sets CI).
+SIGNING = $(if $(CI),CODE_SIGNING_ALLOWED=NO,-allowProvisioningUpdates)
+
 build-app: project
 	xcodebuild -project Cards.xcodeproj -scheme Cards \
-		-destination 'platform=macOS' build
+		-destination 'platform=macOS' build $(SIGNING)
 
 APP = $$(xcodebuild -project Cards.xcodeproj -scheme Cards -destination 'platform=macOS' -showBuildSettings \
 	| awk '/ BUILT_PRODUCTS_DIR/{print $$3}')/Cards.app
@@ -48,7 +52,7 @@ test:
 # System log archives are not collected: each one is hundreds of megabytes.
 ui-test: project
 	xcodebuild -project Cards.xcodeproj -scheme Cards -destination 'platform=macOS' test \
-		-collect-test-diagnostics never
+		-collect-test-diagnostics never $(SIGNING)
 
 lint:
 	swiftlint --strict

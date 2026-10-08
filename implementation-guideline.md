@@ -403,10 +403,10 @@ An audit of the running app in every theme and text size found contrast failures
 - Ambient evidence: **lighter** (§4.2).
 - **Login: none.** The email + passcode login was replaced by iCloud sync through each person's Apple account (Stage 11, ADR-008).
 - **Cards from PDFs:** pages are chunked on the device and sent to Anthropic as documents; every suggestion is reviewed before it is added; generation has its own model setting (Sonnet by default) and shares the monthly spend limit (Stage 10).
+- **Apple Developer Program:** joined 2026-10-08 (team T62GCG8582). The app is signed with it locally; CI builds unsigned. It enables iCloud sync (Stage 11) and year-long installs on the iPad.
 - **What syncs** (Stage 11, decided 2026-10-08): only decks and cards, with their review history and sources. Appearance, ambient and study settings are set per device.
 - **"I don't know" on every card:** scored as incorrect (*Again*), logged as its own `dontKnow` outcome, immediately reveals the answer and explanation, and skips the LLM for free-text cards (§4.2, §4.4).
 
 **Still open**
-1. **Apple Developer Program ($99/yr)?** Now needed for iCloud sync (Stage 11) as well as the iPad. Without it, apps installed on the iPad via Xcode expire after 7 days and need reinstalling. With it you get 1-year installs, TestFlight for her iPad, and notarised Mac builds. This can wait until Stage 0's device-run step, but it must be settled before Stage 9 (the iPad) is used day to day.
-2. **Thresholds** for "deck learnt" (§4.3) and "problem card" (§4.4) ship with sensible defaults and are editable in Settings. Revisit after real use.
-3. **The monthly AI limit once PDF generation exists** (Stage 10): $5 covers about five 100-page PDFs on Sonnet with nothing left for grading. Raise the default, or keep it and let the import screen offer to raise it.
+1. **Thresholds** for "deck learnt" (§4.3) and "problem card" (§4.4) ship with sensible defaults and are editable in Settings. Revisit after real use.
+2. **The monthly AI limit once PDF generation exists** (Stage 10): $5 covers about five 100-page PDFs on Sonnet with nothing left for grading. Raise the default, or keep it and let the import screen offer to raise it.
