@@ -34,18 +34,12 @@ struct WelcomeView: View {
                 point(
                     "lock.shield", "Your data stays with you",
                     """
-                    Everything is kept on this device, and backed up daily. Only the AI features send anything out, \
-                    and Settings lists exactly what.
+                    Your library is kept on this device and backed up daily. If you are signed in to iCloud, it syncs \
+                    to your other Apple devices through your own iCloud, which only you can read. Only the AI \
+                    features send anything elsewhere, and Settings lists exactly what.
                     """
                 )
-                FittingStack(spacing: 12) {
-                    Button("Create Your First Deck", action: onCreateDeck)
-                        .buttonStyle(.prominent)
-                        .keyboardShortcut(.defaultAction)
-                        .accessibilityIdentifier("createFirstDeckButton")
-                    Button("Not Now", action: onSkip)
-                        .accessibilityIdentifier("skipWelcomeButton")
-                }
+                actions
             }
             .scaledPadding(32)
             .scaledFrame(maxWidth: 560)
@@ -54,6 +48,33 @@ struct WelcomeView: View {
         #if os(macOS)
             .sheetSized(minWidth: 520)
         #endif
+    }
+
+    /// On a phone, the buttons fill the width, below a gap, as the way on; elsewhere they sit side by side.
+    @ViewBuilder
+    private var actions: some View {
+        #if os(iOS)
+            ScaledVStack(spacing: 16) {
+                createDeck.buttonStyle(.prominentFullWidth)
+                skip
+            }
+            .scaledPadding(.top, 16)
+        #else
+            FittingStack(spacing: 12) {
+                createDeck.buttonStyle(.prominent)
+                skip
+            }
+        #endif
+    }
+
+    private var createDeck: some View {
+        Button("Create Your First Deck", action: onCreateDeck)
+            .keyboardShortcut(.defaultAction)
+            .accessibilityIdentifier("createFirstDeckButton")
+    }
+
+    private var skip: some View {
+        Button("Not Now", action: onSkip).accessibilityIdentifier("skipWelcomeButton")
     }
 
     private func point(_ symbol: String, _ title: String, _ detail: String) -> some View {

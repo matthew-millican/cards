@@ -191,5 +191,7 @@ struct ContinueButton: View {
             .keyboardShortcut(.defaultAction)
             .buttonStyle(.prominent)
             .accessibilityIdentifier("continueButton")
+            // Apart from the explanation above it, so the explanation reads on its own.
+            .scaledPadding(.top, 12)
     }
 }

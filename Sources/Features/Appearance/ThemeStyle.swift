@@ -31,6 +31,10 @@ private struct ThemedSheet: ViewModifier {
             .scrollContentBackground(.hidden)
             .presentationBackground(palette.background.color)
             .preferredColorScheme(palette.isDark ? .dark : .light)
+            #if os(iOS)
+                // A sheet does not take the button style the app's window sets (see `Styling`).
+                .buttonStyle(AccentTextButtonStyle())
+            #endif
     }
 }
 

@@ -6,7 +6,9 @@ extension EnvironmentValues {
 }
 
 /// A toolbar button that opens a list of actions. The system's toolbar menus ignore the text size on the Mac, so
-/// this draws its own. Every button in the content becomes a row that closes the menu once it is used.
+/// there this draws its own, and every button in the content becomes a row that closes the menu once it is used.
+/// On the iPad and iPhone the system's menu follows the text size and is what people expect, so it is used there:
+/// a popover would fill an iPhone's screen.
 struct PopoverMenu<Content: View>: View {
     let title: String
     let systemImage: String
@@ -15,6 +17,18 @@ struct PopoverMenu<Content: View>: View {
     @State private var isOpen = false
 
     var body: some View {
+        #if os(iOS)
+            Menu {
+                content
+            } label: {
+                Label(title, systemImage: systemImage)
+            }
+        #else
+            popover
+        #endif
+    }
+
+    private var popover: some View {
         Button {
             isOpen = true
         } label: {

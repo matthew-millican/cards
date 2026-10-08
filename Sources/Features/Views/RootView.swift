@@ -171,8 +171,13 @@ public struct RootView: View {
             Text(backup.notice ?? "")
         }
         .onChange(of: selection) { _, newSelection in
-            if newSelection != nil { modes.endSession() }
+            guard newSelection != nil else { return }
+            modes.endSession()
+            // On an iPhone, which shows one column at a time, choosing a deck opens its page.
+            compactColumn = .detail
         }
+        // Going back to the deck list on an iPhone leaves no deck chosen, so the same one can be opened again.
+        .onChange(of: compactColumn) { if compactColumn == .sidebar { selection = nil } }
         .sheet(item: $sheet, onDismiss: { changes.didChange() }, content: { sheetContent($0).themedSheet() })
     }
 

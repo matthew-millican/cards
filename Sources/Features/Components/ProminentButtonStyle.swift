@@ -7,6 +7,9 @@ struct ProminentButtonStyle: ButtonStyle {
     private static let pressedOpacity = 0.8
     private static let disabledOpacity = 0.4
 
+    /// True for a button as wide as the space it is in, and taller, such as the one way on from a phone's screen.
+    var fillsWidth = false
+
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -14,9 +17,10 @@ struct ProminentButtonStyle: ButtonStyle {
             .scaledFont(.body, weight: .semibold)
             // A main button's title stays on one line: a row that cannot fit it puts the button on a line of its own.
             .fixedSize()
+            .frame(maxWidth: fillsWidth ? .infinity : nil)
             .foregroundStyle(.onAccent)
             .scaledPadding(.horizontal, 12)
-            .scaledPadding(.vertical, 5)
+            .scaledPadding(.vertical, fillsWidth ? 12 : 5)
             .background(.accentFill, in: RoundedRectangle(cornerRadius: Self.corner))
             .contentShape(RoundedRectangle(cornerRadius: Self.corner))
             .opacity(isEnabled ? (configuration.isPressed ? Self.pressedOpacity : 1) : Self.disabledOpacity)
@@ -25,4 +29,5 @@ struct ProminentButtonStyle: ButtonStyle {
 
 extension ButtonStyle where Self == ProminentButtonStyle {
     static var prominent: ProminentButtonStyle { ProminentButtonStyle() }
+    static var prominentFullWidth: ProminentButtonStyle { ProminentButtonStyle(fillsWidth: true) }
 }
