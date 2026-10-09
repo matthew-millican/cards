@@ -167,10 +167,7 @@ that question, as in a study session. The answer is given in the app.
 - **The code gets smaller:** answering from a notification, the per-notification categories, keeping the buttons of
   delivered notifications when replanning, the answers that wait for the library to open, and the result
   notification all go. A tap carries only the card's id.
-- **Written cards stay out of ambient mode**, as on the Mac. Now that the app opens, they could be included: to decide.
-
-**The Mac is unchanged.** Its ambient card works and keeps its design (ADR-010 only concerns iOS). The rating rules
-are shared, so the iPhone and iPad now follow the Mac's.
+- **Ambient mode stays multiple choice only** (decided 2026-10-09), on iOS as on the Mac: written cards are not asked.
 
 **Not doing:** answering without opening the app, or putting any answer on the notification.
 
