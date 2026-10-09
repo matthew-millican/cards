@@ -59,9 +59,9 @@ first trying an AI feature; and the AI features say the key is rejected instead 
 **Status:** planned
 
 **Problem.** Card maths is drawn by SwiftMath (ADR-004), which does not know some everyday LaTeX commands. A formula
-using any of them is not drawn at all: `$P(E_1),\dots,P(E_n)$` fails because of `\dots`. The card editor lists it
-under "LaTeX problems", but that is easy to miss, and cards made from PDFs use these commands too, since the AI
-writes ordinary LaTeX.
+using any of them is not drawn at all: `$P(E_1),\dots,P(E_n)$` fails because of `\dots`, and `\dfrac` has turned up
+in real cards too. The card editor lists such formulas under "LaTeX problems", but that is easy to miss, and cards
+made from PDFs use these commands too, since the AI writes ordinary LaTeX.
 
 **Commands found missing** (checked against SwiftMath 1.7.3), and what each is drawn as instead:
 
