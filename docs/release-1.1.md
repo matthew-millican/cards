@@ -107,19 +107,19 @@ and grows when a missing command turns up in real cards.
 **Problem.** In the deck editor, clicking the minus button beside a learning outcome crashes Cadence on the Mac.
 Reported from the 1.0 TestFlight build; it did not happen in the iPhone simulator.
 
-**Likely cause.** Each outcome's text field is bound into the list of outcomes by its position
-(`ForEach($model.draft.outcomes)`). On the Mac, clicking the button takes the keyboard from the field being edited,
-and as it lets go, the field writes its text back through that binding. The outcome has already been removed, so the
-write goes to a position that no longer exists, and Swift stops the app ("index out of range"). iOS writes back
-differently, which is why only the Mac crashes. **The card editor's answer options use the same pattern**
+**Cause (confirmed by the 1.0 crash report from TestFlight).** Each outcome's text field is bound into the list of
+outcomes by its position (`ForEach($model.draft.outcomes)`). When an outcome is removed while its field is being
+edited, the Mac's text field (`SystemTextField`) reads its value once more through that binding as the window
+redraws, at a position that no longer exists, and Swift stops the app: "index out of range" in
+`Array._checkSubscript`, reached from `Binding.subscript` and `TextField.state`. iOS does not read the field again
+that way, which is why only the Mac crashes. **The card editor's answer options use the same pattern**
 (`ForEach(Array($model.options.enumerated()))` with a minus button) and are expected to crash the same way.
 
 **What changes**
 - The outcome and option fields are bound by id instead of position: each field reads and writes the item with its
   id, and a write for an item that has gone is ignored. Removing an item while its field is being edited is then
   safe on every platform.
-- First, confirm the cause: reproduce on the Mac (a build from Xcode shows the crash and where it happened), and read
-  the 1.0 crash report in Xcode's Organizer (Window → Organizer → Crashes).
+- Check the answer options on the Mac before and after the change, since they are expected to crash too.
 
 **Tests**
 - The view models: removing an outcome or option and then writing to it changes nothing and does not stop the app.
