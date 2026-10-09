@@ -1,0 +1,140 @@
+DEFINE SCHEMA
+
+    RECORD TYPE CD_CardRecord (
+        CD_contentData      BYTES QUERYABLE SORTABLE,
+        CD_copyID           STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_createdAt        TIMESTAMP QUERYABLE SORTABLE,
+        CD_deckID           STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_entityName       STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_explanation      STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_id               STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_kindRaw          STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_outcomeIDs       BYTES QUERYABLE SORTABLE,
+        CD_prompt           STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_scheduleResetAt  TIMESTAMP QUERYABLE SORTABLE,
+        CD_suspended        INT64 QUERYABLE SORTABLE,
+        CD_updatedAt        TIMESTAMP QUERYABLE SORTABLE,
+        "___createTime"     TIMESTAMP,
+        "___createdBy"      REFERENCE,
+        "___etag"           STRING,
+        "___modTime"        TIMESTAMP,
+        "___modifiedBy"     REFERENCE,
+        "___recordID"       REFERENCE,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE CD_CardSourceRecord (
+        CD_cardID       STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_copyID       STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_document     STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_entityName   STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_firstPage    INT64 QUERYABLE SORTABLE,
+        CD_lastPage     INT64 QUERYABLE SORTABLE,
+        "___createTime" TIMESTAMP,
+        "___createdBy"  REFERENCE,
+        "___etag"       STRING,
+        "___modTime"    TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID"   REFERENCE,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE CD_DeckRecord (
+        CD_completedAt  TIMESTAMP QUERYABLE SORTABLE,
+        CD_copyID       STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_createdAt    TIMESTAMP QUERYABLE SORTABLE,
+        CD_deletedAt    TIMESTAMP QUERYABLE SORTABLE,
+        CD_entityName   STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_examDate     TIMESTAMP QUERYABLE SORTABLE,
+        CD_id           STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_outcomesData BYTES QUERYABLE SORTABLE,
+        CD_statusRaw    STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_tags         BYTES QUERYABLE SORTABLE,
+        CD_title        STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_updatedAt    TIMESTAMP QUERYABLE SORTABLE,
+        "___createTime" TIMESTAMP,
+        "___createdBy"  REFERENCE,
+        "___etag"       STRING,
+        "___modTime"    TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID"   REFERENCE,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE CD_MemoryStateRecord (
+        CD_cardID         STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_copyID         STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_difficulty     DOUBLE QUERYABLE SORTABLE,
+        CD_dueAt          TIMESTAMP QUERYABLE SORTABLE,
+        CD_entityName     STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_lastReviewedAt TIMESTAMP QUERYABLE SORTABLE,
+        CD_reviewCount    INT64 QUERYABLE SORTABLE,
+        CD_stability      DOUBLE QUERYABLE SORTABLE,
+        "___createTime"   TIMESTAMP,
+        "___createdBy"    REFERENCE,
+        "___etag"         STRING,
+        "___modTime"      TIMESTAMP,
+        "___modifiedBy"   REFERENCE,
+        "___recordID"     REFERENCE,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE CD_ReviewDetailRecord (
+        CD_cardID       STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_copyID       STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_data         BYTES QUERYABLE SORTABLE,
+        CD_entityName   STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_eventID      STRING QUERYABLE SEARCHABLE SORTABLE,
+        "___createTime" TIMESTAMP,
+        "___createdBy"  REFERENCE,
+        "___etag"       STRING,
+        "___modTime"    TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID"   REFERENCE,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE CD_ReviewEventRecord (
+        CD_cardID           STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_copyID           STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_deckID           STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_entityName       STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_id               STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_mode             BYTES QUERYABLE SORTABLE,
+        CD_outcome          BYTES QUERYABLE SORTABLE,
+        CD_rating           BYTES QUERYABLE SORTABLE,
+        CD_responseTime     DOUBLE QUERYABLE SORTABLE,
+        CD_reviewedAt       TIMESTAMP QUERYABLE SORTABLE,
+        CD_selectedOptionID STRING QUERYABLE SEARCHABLE SORTABLE,
+        "___createTime"     TIMESTAMP,
+        "___createdBy"      REFERENCE,
+        "___etag"           STRING,
+        "___modTime"        TIMESTAMP,
+        "___modifiedBy"     REFERENCE,
+        "___recordID"       REFERENCE,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE Users (
+        "___createTime" TIMESTAMP,
+        "___createdBy"  REFERENCE,
+        "___etag"       STRING,
+        "___modTime"    TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID"   REFERENCE,
+        roles           LIST<INT64>,
+        GRANT WRITE TO "_creator",
+        GRANT READ TO "_world"
+    );
