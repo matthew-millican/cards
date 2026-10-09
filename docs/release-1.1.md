@@ -97,3 +97,34 @@ and grows when a missing command turns up in real cards.
 
 **Done when:** the card in the problem above draws its formula, and none of the commands in the table appears under
 "LaTeX problems".
+
+---
+
+## 3. Removing a learning outcome crashes on the Mac
+
+**Status:** planned
+
+**Problem.** In the deck editor, clicking the minus button beside a learning outcome crashes Cadence on the Mac.
+Reported from the 1.0 TestFlight build; it did not happen in the iPhone simulator.
+
+**Likely cause.** Each outcome's text field is bound into the list of outcomes by its position
+(`ForEach($model.draft.outcomes)`). On the Mac, clicking the button takes the keyboard from the field being edited,
+and as it lets go, the field writes its text back through that binding. The outcome has already been removed, so the
+write goes to a position that no longer exists, and Swift stops the app ("index out of range"). iOS writes back
+differently, which is why only the Mac crashes. **The card editor's answer options use the same pattern**
+(`ForEach(Array($model.options.enumerated()))` with a minus button) and are expected to crash the same way.
+
+**What changes**
+- The outcome and option fields are bound by id instead of position: each field reads and writes the item with its
+  id, and a write for an item that has gone is ignored. Removing an item while its field is being edited is then
+  safe on every platform.
+- First, confirm the cause: reproduce on the Mac (a build from Xcode shows the crash and where it happened), and read
+  the 1.0 crash report in Xcode's Organizer (Window → Organizer → Crashes).
+
+**Tests**
+- The view models: removing an outcome or option and then writing to it changes nothing and does not stop the app.
+- A UI test on the Mac: add an outcome, type in it, and remove it while it is being edited; the same for an answer
+  option. Both leave the editor open with the item gone.
+
+**Done when:** outcomes and answer options can be removed on the Mac while being edited, with no crash, and the
+crash no longer appears in the Organizer for builds after the fix.
