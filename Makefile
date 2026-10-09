@@ -24,7 +24,7 @@ build-ios: project
 		-derivedDataPath .build/ios -clonedSourcePackagesDirPath .build/ios-packages CODE_SIGNING_ALLOWED=NO
 
 APP = $$(xcodebuild -project Cards.xcodeproj -scheme Cards -destination 'platform=macOS' -showBuildSettings \
-	| awk '/ BUILT_PRODUCTS_DIR/{print $$3}')/Cards.app
+	| awk '/ BUILT_PRODUCTS_DIR/{print $$3}')/Cadence.app
 
 # Builds the Mac app and opens it, without needing Xcode's Run button.
 run: build-app

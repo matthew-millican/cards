@@ -37,6 +37,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mdm.Cards
+        # The app's own name. "Cards" is the name of an Apple app, which App Store Connect refuses.
+        PRODUCT_NAME: Cadence
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Cadence
         # The version people see, and the build number, which every upload to App Store Connect must raise (Xcode's
