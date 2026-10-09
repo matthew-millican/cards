@@ -79,6 +79,28 @@ struct CardGenerationTests {
         #expect(part.pageCount == 10)
     }
 
+    @Test("a typed page number is taken only if it is a page of the PDF")
+    func typedPages() async throws {
+        let (model, _) = try await model(pages: 600)
+        #expect(model.page(typed: "250") == 250)
+        #expect(model.page(typed: " 7 ") == 7)
+        #expect(model.page(typed: "1") == 1)
+        #expect(model.page(typed: "600") == 600)
+        for typed in ["0", "601", "-3", "2.5", "abc", ""] { #expect(model.page(typed: typed) == nil, "\(typed)") }
+    }
+
+    @Test("pages chosen the wrong way round are put the right way round")
+    func ordersPages() async throws {
+        let (model, _) = try await model(pages: 600)
+        model.firstPage = 300
+        model.lastPage = 200
+        #expect(model.pages == 200...300, "the choice reads the same either way")
+        model.orderPages()
+        #expect(model.firstPage == 200 && model.lastPage == 300)
+        model.orderPages()
+        #expect(model.firstPage == 200 && model.lastPage == 300, "already in order, so unchanged")
+    }
+
     // MARK: Estimating
 
     @Test("the estimate adds up every chunk, and says whether it fits in what is left of the monthly limit")

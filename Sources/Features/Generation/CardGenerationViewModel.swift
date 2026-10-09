@@ -61,6 +61,16 @@ public final class CardGenerationViewModel: ErrorReporting {
 
     public var pages: ClosedRange<Int> { min(firstPage, lastPage)...max(firstPage, lastPage) }
 
+    /// The page a typed number names, or nil if it is not a page of the PDF: 0, 601 in a 600-page file, or text.
+    public func page(typed text: String) -> Int? {
+        Int(text.trimmed).flatMap { pdf.allPages.contains($0) ? $0 : nil }
+    }
+
+    /// Puts the first and last page the right way round, once both are chosen: 300 to 200 means pages 200 to 300.
+    public func orderPages() {
+        if firstPage > lastPage { (firstPage, lastPage) = (lastPage, firstPage) }
+    }
+
     /// What is left of this month's AI limit, in US dollars.
     public var remainingBudget: Double { max(0, settings.monthlyCap - settings.spent(inMonthOf: clock.now)) }
 

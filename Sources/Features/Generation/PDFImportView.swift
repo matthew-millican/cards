@@ -4,15 +4,13 @@ import SwiftUI
 /// Making cards for a deck from a PDF: choose the pages and what to make, see the cost, then generate. When it is
 /// done, the suggestions are reviewed before any is added.
 struct PDFImportView: View {
-    /// The size of the page thumbnails before the text size is applied.
-    private static let thumbnailSize = CGSize(width: 54, height: 70)
-
     /// The section that shows the cost, the progress and the results, scrolled to whenever they change.
     private static let resultsID = "results"
 
     @State private var model: CardGenerationViewModel
+    /// The page being looked at larger, if any.
+    @State private var previewedPage: PreviewedPage?
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.textScale) private var textScale
     #if os(macOS)
         @Environment(\.openSettings) private var openSettings
     #endif
@@ -44,6 +42,7 @@ struct PDFImportView: View {
             .themedToolbar()
             .sheetTitle("Make Cards from a PDF")
             .errorAlert($model.errorMessage)
+            .sheet(item: $previewedPage) { PagePreviewSheet(pdf: model.pdf, page: $0.number).themedSheet() }
         }
         .sheetActions(status: { status }, { actions })
         .interactiveDismissDisabled(model.isWorking)
@@ -73,31 +72,28 @@ struct PDFImportView: View {
 
     private var pagesSection: some View {
         ScaledSection {
-            ScaledHStack(spacing: 16) {
-                thumbnail(of: model.pages.lowerBound)
-                thumbnail(of: model.pages.upperBound)
-                ScaledVStack(alignment: .leading, spacing: 8) {
-                    Stepper("From page \(model.firstPage)", value: $model.firstPage, in: model.pdf.allPages)
-                    Stepper("To page \(model.lastPage)", value: $model.lastPage, in: model.pdf.allPages)
+            PageNumberField(
+                title: "From page", page: $model.firstPage, pages: model.pdf.allPages, onLeave: model.orderPages)
+            PageNumberField(
+                title: "To page", page: $model.lastPage, pages: model.pdf.allPages, onLeave: model.orderPages)
+            ScaledHStack(spacing: 24) {
+                PageThumbnail(pdf: model.pdf, page: model.pages.lowerBound) {
+                    previewedPage = PreviewedPage(number: model.pages.lowerBound)
+                }
+                PageThumbnail(pdf: model.pdf, page: model.pages.upperBound) {
+                    previewedPage = PreviewedPage(number: model.pages.upperBound)
                 }
             }
+            .frame(maxWidth: .infinity)
         } header: {
             Text("Pages")
         } footer: {
-            Text("\(model.pages.count) of \(model.pdf.pageCount.counted("page"))")
+            Text(
+                """
+                \(model.pages.count) of \(model.pdf.pageCount.counted("page")). Type the page numbers, and click a \
+                page to see it larger and look through the pages around it.
+                """)
         }
-    }
-
-    private func thumbnail(of page: Int) -> some View {
-        ScaledVStack(spacing: 4) {
-            model.pdf.thumbnail(ofPage: page, size: Self.thumbnailSize)?
-                .resizable()
-                .scaledToFit()
-                .frame(width: Self.thumbnailSize.width * textScale, height: Self.thumbnailSize.height * textScale)
-                .overlay(Rectangle().strokeBorder(.outline))
-            Text("p. \(page)").scaledFont(.caption).foregroundStyle(.secondaryText)
-        }
-        .accessibilityHidden(true)
     }
 
     private var choicesSection: some View {
@@ -269,6 +265,12 @@ struct PDFImportView: View {
                 .accessibilityIdentifier("reviewSuggestionsButton")
         }
     }
+}
+
+/// A page opened larger, so the sheet can be shown for it.
+private struct PreviewedPage: Identifiable {
+    let number: Int
+    var id: Int { number }
 }
 
 extension GenerationKinds {
