@@ -232,3 +232,50 @@ the outcome's percentage, where it should not move. Reported from using 1.0.
 
 **Done when:** marking every card in an outcome "I don't know" leaves its percentage at 0%, and answering them correctly
 raises it.
+
+---
+
+## 6. Format card text with the keyboard: ⌘B, ⌘I and more
+
+**Status:** planned
+
+**Problem.** Card text is Markdown, so bold and italic are written by hand: `**bold**`, `*italic*`. There is no way
+to select a word and make it bold, as in any other editor, and the editor's only hint is a note under the field.
+
+**Possible?** Yes. The text editor can now report what is selected, on both the Mac (macOS 15) and iOS (18): the app
+targets both versions, and the call was checked to compile for both. Formatting changes the Markdown in the text; the
+text stays what it is stored as, so sync, export and rendering are unchanged.
+
+**What changes**
+- **⌘B makes the selection bold, ⌘I italic**, in every field that takes card text: the question, the explanation,
+  the reference answer, the grading notes and the answer options.
+- **Pressing it again removes the formatting.** The asterisks around the selection are read as a run: one is italic,
+  two is bold, three is both, so each can be removed alone (bold and italic can be combined).
+- **More, as suggested keys** (to be checked for clashes with the Mac's menus when built): code `` `x` `` (⇧⌘M),
+  strikethrough `~~x~~` (⇧⌘X, if the renderer's Markdown draws it), and wrapping the selection as inline maths `$x$`.
+  Underline is left out: Markdown has none.
+- **With nothing selected,** the shortcut inserts an empty pair of markers and places the cursor between them, ready
+  to type.
+- **Spaces stay outside the markers:** selecting " word " makes " **word** ", since Markdown does not draw bold or
+  italic that touches a space inside the markers.
+- **Not inside maths:** a selection inside `$…$` is left alone, as `*` and `**` mean something else to LaTeX.
+- **On the Mac,** a **Format** menu holds Bold, Italic, Code and the rest with their keys, so they can be found, and
+  it acts on the field being edited. **On the iPad,** the keys work with a hardware keyboard. **On the iPhone,** and
+  the iPad's on-screen keyboard, a small bar above the keyboard has the same buttons (B, I, code, maths).
+- The note under the field says what the keys are.
+
+**To check first.** Changing the text from code can break undo in the system's editors: ⌘Z might undo more than the
+formatting, or nothing. If it does, formatting ⌘B again reverses it as a fallback, and the editor would move to a
+direct text-view wrapper, which supports undo properly, as a larger change.
+
+**Not doing:** showing bold and italic as you type (a rich-text editor), lists and headings, and formatting in the
+deck's title or outcomes, which are plain text.
+
+**Tests**
+- Each action on a selection: wrap, unwrap, bold on italic text and the reverse, both together and either removed
+  alone, surrounding spaces kept outside, an empty selection, a selection inside maths left alone.
+- The keyboard shortcuts and the on-screen buttons call the same code, so they cannot differ.
+- Manual on each platform: ⌘B and ⌘I, the Format menu on the Mac, the bar on the iPhone, undo after formatting.
+
+**Done when:** selecting a word in a card's question and pressing ⌘B or ⌘I formats it, pressing it again undoes that,
+on the Mac and iPad with a keyboard, and the same buttons work on the iPhone.
