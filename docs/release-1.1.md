@@ -183,3 +183,52 @@ that question, as in a study session. The answer is given in the app.
 **Done when:** tapping a notification on the iPhone and iPad opens Cadence at the question, with formulas drawn and
 every option, the result follows, Done returns to the deck list, and it works from a closed app, with no crash.
 ADR-010 is replaced by a new ADR recording this.
+
+---
+
+## 5. A card you got wrong does not count as remembered
+
+**Status:** planned
+
+**Problem.** A learning outcome's "% remembered" is the average chance of recalling its cards right now, as the
+scheduler (FSRS) estimates it, and a card never reviewed counts as 0%. The estimate falls away from the moment a card
+was last seen, so at the moment of review it is 100% **whatever the answer was**. Marking a card "I don't know" (or
+answering it wrongly) takes it from 0% to 100% at once, and it still reads 77% a day later and 66% after three, although
+the scheduler knows the memory is weak (it brings the card back soon). So answering every card "I don't know" raises
+the outcome's percentage, where it should not move. Reported from using 1.0.
+
+| First answer | Right after | After 1 day | After 3 days | After 7 days |
+|---|---|---|---|---|
+| "I don't know" or wrong | 100% | 77% | 66% | 58% |
+| Hard | 100% | 92% | 83% | 75% |
+| Good | 100% | 95% | 88% | 81% |
+| Easy | 100% | 98% | 95% | 91% |
+
+**What changes**
+- **A card counts as remembered only if its latest review was a recall.** If its latest review was wrong or "I don't
+  know", it counts as 0%, as a card never reviewed does, until it is next answered correctly. After a correct answer it
+  counts by the scheduler's estimate as now (so a card answered correctly decays over the days after, as it should).
+- **Any review mode counts,** the session's and ambient mode's alike: the latest review decides.
+- **A card with a schedule but no recorded reviews** (restored from a file made without history) is counted as it is
+  now, since there is no review to judge it by.
+- **The same figure feeds the "looks learnt" check.** Its "remembered" requirement uses the same average, so a failed
+  card cannot count towards a deck being learnt either. Its other requirements are unchanged.
+
+**Not changing**
+- The scheduler and when cards are due. A failed card is still scheduled to come back soon.
+- The study queue's ordering, and the exam panel's "recall on the day": those use the scheduler's raw estimate on
+  purpose. The exam projection assumes you keep up with reviews, so a failed card's projection is worth a second look
+  once this is built (to decide then).
+
+**Tests**
+- A card whose only review is "I don't know", and one whose only review is wrong, count as 0%; the outcome's
+  percentage does not rise when they are answered.
+- After a later correct review the same card counts by the scheduler's estimate; after a later wrong one it is 0%
+  again.
+- An outcome with one remembered card and one failed card shows about half the remembered card's figure.
+- An ambient review decides in the same way as a session's.
+- A card with a schedule and no reviews is counted as before; a card never reviewed is 0%.
+- A deck whose only unremembered card was failed is not "remembered", so not learnt.
+
+**Done when:** marking every card in an outcome "I don't know" leaves its percentage at 0%, and answering them correctly
+raises it.
