@@ -51,3 +51,49 @@ enough, and nothing is sent to Anthropic without the user doing something that n
 
 **Done when:** revoking the key in the Anthropic Console and opening Settings shows it is no longer accepted, without
 first trying an AI feature; and the AI features say the key is rejected instead of failing request by request.
+
+---
+
+## 2. Draw the common LaTeX commands the renderer lacks
+
+**Status:** planned
+
+**Problem.** Card maths is drawn by SwiftMath (ADR-004), which does not know some everyday LaTeX commands. A formula
+using any of them is not drawn at all: `$P(E_1),\dots,P(E_n)$` fails because of `\dots`. The card editor lists it
+under "LaTeX problems", but that is easy to miss, and cards made from PDFs use these commands too, since the AI
+writes ordinary LaTeX.
+
+**Commands found missing** (checked against SwiftMath 1.7.3), and what each is drawn as instead:
+
+| Written | Drawn as | Note |
+|---|---|---|
+| `\dots`, `\dotsc` | `\ldots` | dots on the line, as in a list |
+| `\dotsb`, `\dotsm` | `\cdots` | centred dots, between operators |
+| `\implies` | `\Rightarrow` | |
+| `\varnothing` | `\emptyset` | a slightly different glyph |
+| `\dfrac`, `\tfrac` | `\frac` | display and text sizes are not distinguished |
+| `\boldsymbol{…}` | `\mathbf{…}` | upright bold, where LaTeX keeps letters italic |
+| `\operatorname{…}` | `\mathrm{…}` | operator spacing is approximate |
+| `\lvert`, `\rvert` | `|` | |
+| `\lVert`, `\rVert` | `\|` | |
+
+**What changes**
+- **The rendering code swaps these commands** for the ones in the table, just before drawing, so cards are drawn as
+  written without anyone editing them. The card's text is never changed: export, sync and editing keep exactly what
+  was typed.
+- A command is swapped only as a whole word (`\dots` but not `\dotsxyz`), and only inside maths.
+- The "LaTeX problems" check draws formulas the same way, so it no longer flags these commands.
+- **The card generator's prompt** asks for LaTeX the app can draw, naming the table above, as a second line of
+  defence. Its version (`GenerationPrompt.version`) goes up.
+
+**Not doing:** adding commands to SwiftMath itself, or a general LaTeX-to-LaTeX translator. The table is kept short
+and grows when a missing command turns up in real cards.
+
+**Tests**
+- Each command in the table draws, and draws the same as its stand-in.
+- A longer command sharing a prefix (`\dotsx`, `\impliesto`) is left alone, and text outside maths is untouched.
+- The "LaTeX problems" check passes for each command in the table.
+- The card's stored text is unchanged after it is drawn.
+
+**Done when:** the card in the problem above draws its formula, and none of the commands in the table appears under
+"LaTeX problems".
