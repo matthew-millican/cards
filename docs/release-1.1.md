@@ -128,3 +128,61 @@ that way, which is why only the Mac crashes. **The card editor's answer options 
 
 **Done when:** outcomes and answer options can be removed on the Mac while being edited, with no crash, and the
 crash no longer appears in the Organizer for builds after the fix.
+
+---
+
+## 4. Ambient mode on the iPhone and iPad: open the question in the app
+
+**Status:** planned. iOS only (iPhone and iPad). Replaces the answer-from-the-notification design of ADR-010, which
+does not work.
+
+**Problem.** Seen on the iPhone with the 1.0 TestFlight build:
+- **Tapping an ambient notification crashes Cadence.** The cause is not confirmed: no crash report was to hand. The
+  code that handles a tap (`AmbientNotificationDelegate`) ignores anything that is not an answer button, so the crash is
+  suspected to be in how the delegate is called (an isolation check on the main actor) rather than in the answer.
+  First step: read the crash report (Xcode → Window → Organizer → Crashes, iOS), and reproduce it in the simulator by
+  sending a notification with `xcrun simctl push`.
+- **The answers cannot be seen or read.** Answers are buttons on the notification, shown only when it is pressed and
+  held, and maths in them is plain LaTeX source: a notification cannot draw a formula.
+- **It is not how people use notifications.** The question is tiny, the options are cut to three, and the result
+  arrives as a second notification.
+
+**Decision (2026-10-09, from using the 1.0 build).** A notification shows the question, and tapping it opens Cadence at
+that question, as in a study session. The answer is given in the app.
+
+**What changes**
+- **The notification** keeps its planning (60 ahead, the interval, active hours, daily cap and pauses) and its
+  content: the deck's title, and the question as plain text. It has **no answer buttons**: no categories, no actions,
+  no "I don't know" action, no follow-up result notification.
+- **Tapping it opens the question**, straight from a closed app, a background app or an open one: the card as in a
+  session, with its maths drawn, every option (not three), and "I don't know". If a study session is under way, the
+  question is shown over it, and finishing returns to the session.
+- **After answering**, the same result screen as in a session: right or wrong, the answer, the explanation.
+  Its one button, **Done**, goes to the deck list. Closing the app instead is fine: nothing is left running, and the
+  review is already saved.
+- **The review is rated as on the Mac**, now that the time to answer is known: a slow right answer is *Hard*, a wrong
+  or "I don't know" is *Again*, never *Easy*. (The notification version could only say *Good* or *Again*.)
+- **Once answered, its notification is removed** from Notification Centre. A notification for a card since deleted
+  opens the deck list, with a note that the card is gone.
+- **The code gets smaller:** answering from a notification, the per-notification categories, keeping the buttons of
+  delivered notifications when replanning, the answers that wait for the library to open, and the result
+  notification all go. A tap carries only the card's id.
+- **Written cards stay out of ambient mode**, as on the Mac. Now that the app opens, they could be included: to decide.
+
+**The Mac is unchanged.** Its ambient card works and keeps its design (ADR-010 only concerns iOS). The rating rules
+are shared, so the iPhone and iPad now follow the Mac's.
+
+**Not doing:** answering without opening the app, or putting any answer on the notification.
+
+**Tests**
+- Tapping a notification (for a card, and for a card since deleted) gives the right screen request, and any other
+  response, such as dismissing it, gives none.
+- Answering records an ambient review with the measured time, rated by the Mac's rules; a second tap on the same
+  notification is not a second review.
+- The answered notification is removed; replanning no longer registers categories.
+- Manual, on a device and in the simulator (`xcrun simctl push`): tap from a closed app, a background app and an open
+  one; with a session under way; after the card was deleted; on the iPad.
+
+**Done when:** tapping a notification on the iPhone and iPad opens Cadence at the question, with formulas drawn and
+every option, the result follows, Done returns to the deck list, and it works from a closed app, with no crash.
+ADR-010 is replaced by a new ADR recording this.
