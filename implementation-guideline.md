@@ -417,7 +417,8 @@ An audit of the running app in every theme and text size found contrast failures
 - **"I don't know" on every card:** scored as incorrect (*Again*), logged as its own `dontKnow` outcome, immediately reveals the answer and explanation, and skips the LLM for free-text cards (§4.2, §4.4).
 
 **After 1.0:** an urgent patch, 1.0.1 (choosing pages in a long PDF), is described in `docs/release-1.0.1.md`; fixes and
-improvements for the next release are specified in `docs/release-1.1.md`.
+improvements are specified in `docs/release-1.1.md`, and those for the release after it in
+`docs/release-1.2.md`.
 
 **Still open**
 1. **Thresholds** for "deck learnt" (§4.3) and "problem card" (§4.4) ship with sensible defaults and are editable in Settings. Revisit after real use.
