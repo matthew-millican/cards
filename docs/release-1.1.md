@@ -279,3 +279,34 @@ deck's title or outcomes, which are plain text.
 
 **Done when:** selecting a word in a card's question and pressing ⌘B or ⌘I formats it, pressing it again undoes that,
 on the Mac and iPad with a keyboard, and the same buttons work on the iPhone.
+
+---
+
+## 7. Ambient card: leave the answer up long enough to read
+
+**Status:** planned
+
+**Problem.** On the Mac, after an ambient card is answered, the card shows the answer and explanation for a fixed
+time and then disappears. For a right or wrong answer that time is 6 seconds, which is too short to read a
+paragraph of explanation. Only "I don't know" gets longer (15 seconds). (`AmbientCardView`: `answerTime`,
+`dontKnowAnswerTime`; an unanswered card waits 90 seconds.)
+
+**What changes**
+- Scale the time to the length of the explanation instead of a fixed number: a base of about 10 seconds plus time
+  for the words (roughly 4 words a second), capped at about 45 seconds. "I don't know" keeps a longer base.
+- The countdown bar stays, so the user can see how long is left.
+- Hovering the card pauses the countdown, and a close button or a click dismisses it at once, so a long time costs
+  nothing when the user has finished reading.
+
+**To decide.** Whether to make the time a setting ("How long answers stay") rather than a fixed rule. Proposed: no
+setting; the rule above, and add one only if people still find it wrong.
+
+**Not changing:** the 90 seconds a card waits for an answer, and the iPhone and iPad (a notification stays until
+it is dismissed).
+
+**Tests**
+- The time for an empty, short and very long explanation, and for "I don't know".
+- The countdown pauses while hovering and resumes after.
+
+**Done when:** a correct answer with a few sentences of explanation stays long enough to read, and can be
+dismissed early.
