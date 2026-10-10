@@ -33,3 +33,26 @@ the card as Good whatever the grade said. The owner does not want it (decided 20
 
 **Done when:** a written answer graded below Good shows no "I actually knew this", and "I got this wrong" still works
 on a good grade.
+
+---
+
+## 2. The buttons beside Continue line up with it on the Mac
+
+**Status:** planned
+
+**Problem.** On the Mac, after a written answer is graded, **I got this wrong** (and, until item 1, **I actually knew
+this**) sits beside **Continue** but not level with it. Reported from using 1.1.
+
+**Likely cause.** `ContinueButton` (`QuestionView.swift`) has padding above it, to keep it apart from the explanation
+over it. In the graded-answer screen it shares a row (`FittingStack`) with the other button, so the padding pushes
+Continue down and the other button sits higher.
+
+**What changes**
+- The space above belongs to the row, not to Continue: Continue loses its own top padding, and the screens that need
+  the gap (the multiple-choice result and the graded answer) put it above the row instead.
+- Check every screen that uses Continue looks as before apart from this.
+
+**Tests:** none; layout. Checked by eye on the Mac and the iPhone, at the standard and largest text sizes.
+
+**Done when:** on the Mac, Continue and the button beside it sit on one line, with the same gap above the row as
+there is now above Continue.
