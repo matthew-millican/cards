@@ -30,4 +30,32 @@ struct MathRendererTests {
         #expect(flat.descent >= 0)
         #expect(deep.descent > flat.descent)
     }
+
+    @Test("each command SwiftMath lacks is drawn, and passes the LaTeX check")
+    func substitutedCommands() {
+        let formulas = [
+            "P(E_1),\\dots,P(E_n)", "a,\\dotsc,b", "a+\\dotsb+b", "a\\dotsm b", "p\\implies q", "\\varnothing",
+            "\\dfrac{a}{b}", "\\tfrac{a}{b}", "\\boldsymbol{x}", "\\operatorname{rank}A", "\\lvert x\\rvert",
+            "\\lVert x\\rVert",
+        ]
+        for formula in formulas {
+            #expect(MathRenderer.render(formula, fontSize: 17, display: false) != nil, "\(formula)")
+            #expect(MathRenderer.validationError(formula) == nil, "\(formula)")
+        }
+    }
+
+    @Test("a command is swapped only as a whole word, and a line break is not read as a command")
+    func wholeWordsOnly() {
+        #expect(LaTeXSubstitutions.drawable("\\dots") == "\\ldots")
+        #expect(LaTeXSubstitutions.drawable("\\dotsx") == "\\dotsx")
+        #expect(LaTeXSubstitutions.drawable("\\impliesto") == "\\impliesto")
+        #expect(LaTeXSubstitutions.drawable("a\\\\dots") == "a\\\\dots")
+        #expect(LaTeXSubstitutions.drawable("\\lvert x\\rvert") == "| x|")
+        #expect(LaTeXSubstitutions.drawable("plain text, dots") == "plain text, dots")
+    }
+
+    @Test("a command that is not in the table still fails")
+    func unknownStillFails() {
+        #expect(MathRenderer.render("\\notacommand", fontSize: 17, display: false) == nil)
+    }
 }

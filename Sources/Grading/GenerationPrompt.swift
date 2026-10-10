@@ -4,7 +4,7 @@ import Foundation
 /// What the model is told when asked to make cards from some pages of a document, and the shape of its reply.
 enum GenerationPrompt {
     /// Bump when the instructions change, so the change can be traced in the cards it produced.
-    static let version = 1
+    static let version = 2
 
     static let system = """
         You write flash cards that help a university student learn the material in a document. The document is \
@@ -32,7 +32,11 @@ enum GenerationPrompt {
         answer contains. grading_notes says what must be present and what may be accepted. Set options to an empty \
         list and correct_index to 0.
         - explanation teaches why the answer is right, in two or three sentences.
-        - Write mathematics as LaTeX between $ signs, and display equations between $$ signs.
+        - Write mathematics as LaTeX between $ signs, and display equations between $$ signs. The app draws a \
+        limited set of LaTeX, so use \\ldots or \\cdots rather than \\dots, \\Rightarrow rather than \\implies, \
+        \\emptyset rather than \\varnothing, \\frac rather than \\dfrac or \\tfrac, \\mathbf rather than \
+        \\boldsymbol, \\mathrm rather than \\operatorname, and | or \\| rather than \\lvert, \\rvert, \\lVert or \
+        \\rVert.
         - first_page and last_page are the pages of the excerpt the card draws on, counting the excerpt's pages \
         from 1.
 

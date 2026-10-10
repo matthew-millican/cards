@@ -59,7 +59,7 @@ first trying an AI feature; and the AI features say the key is rejected instead 
 
 ## 2. Draw the common LaTeX commands the renderer lacks
 
-**Status:** planned
+**Status:** built (2026-10-10)
 
 **Problem.** Card maths is drawn by SwiftMath (ADR-004), which does not know some everyday LaTeX commands. A formula
 using any of them is not drawn at all: `$P(E_1),\dots,P(E_n)$` fails because of `\dots`, and `\dfrac` has turned up

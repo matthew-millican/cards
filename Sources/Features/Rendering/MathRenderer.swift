@@ -22,7 +22,8 @@ enum MathRenderer {
     private static let cacheLimit = 500
 
     /// Returns nil if the LaTeX cannot be parsed or drawn.
-    static func render(_ latex: String, fontSize: CGFloat, display: Bool) -> RenderedMath? {
+    static func render(_ original: String, fontSize: CGFloat, display: Bool) -> RenderedMath? {
+        let latex = LaTeXSubstitutions.drawable(original)
         let key = Key(latex: latex, fontSize: fontSize, display: display)
         if let hit = cache[key] { return hit }
 
@@ -42,7 +43,7 @@ enum MathRenderer {
     /// A short, user-facing reason the LaTeX is invalid, or nil if it parses.
     static func validationError(_ latex: String) -> String? {
         var error: NSError?
-        _ = MTMathListBuilder.build(fromString: latex, error: &error)
+        _ = MTMathListBuilder.build(fromString: LaTeXSubstitutions.drawable(latex), error: &error)
         guard let error else { return nil }
         return error.localizedDescription
     }
