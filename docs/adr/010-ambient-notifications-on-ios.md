@@ -1,6 +1,6 @@
 # ADR-010: Ambient cards as notifications on the iPad and iPhone
 
-**Status:** accepted · 2026-10-08 (Stage 9)
+**Status:** superseded by [ADR-011](011-ambient-notifications-open-the-card.md) · was accepted 2026-10-08 (Stage 9). The planning below still stands; answering from the notification does not.
 
 **Context:** On the Mac, ambient mode puts a small card on screen every so often. iOS lets no app put anything on screen by itself, and an app in the background cannot keep a timer running, so on the iPad and iPhone ambient cards must be notifications scheduled ahead of time. iOS keeps at most 64 waiting, and a notification has room for four buttons.
 

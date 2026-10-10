@@ -31,6 +31,8 @@ public struct RootView: View {
         case needsAttention
         case settings
         case welcome
+        /// The card of a tapped ambient notification, on the iPad and iPhone.
+        case ambientQuestion
 
         var id: String {
             switch self {
@@ -40,6 +42,7 @@ public struct RootView: View {
             case .needsAttention: "needsAttention"
             case .settings: "settings"
             case .welcome: "welcome"
+            case .ambientQuestion: "ambientQuestion"
             }
         }
     }
@@ -161,7 +164,38 @@ public struct RootView: View {
         }
         // Going back to the deck list on an iPhone leaves no deck chosen, so the same one can be opened again.
         .onChange(of: compactColumn) { if compactColumn == .sidebar { selection = nil } }
-        .sheet(item: $sheet, onDismiss: { changes.didChange() }, content: { sheetContent($0).themedSheet() })
+        .sheet(item: $sheet, onDismiss: sheetDismissed, content: { sheetContent($0).themedSheet() })
+        #if os(iOS)
+            // A tapped ambient notification opens its card over whatever is on screen.
+            .onChange(of: ambient.phase) { if case .asking = ambient.phase { sheet = .ambientQuestion } }
+            .onChange(of: ambient.cardIsGone) { if ambient.cardIsGone { showDeckList() } }
+            .alert("That card is no longer there", isPresented: cardIsGone) { Button("OK") {} }
+        #endif
+    }
+
+    private func sheetDismissed() {
+        changes.didChange()
+        #if os(iOS)
+            ambient.dismiss()
+        #endif
+    }
+
+    #if os(iOS)
+        private var cardIsGone: Binding<Bool> {
+            Binding(get: { ambient.cardIsGone }, set: { if !$0 { ambient.acknowledgeGoneCard() } })
+        }
+
+        /// Closes the card of a notification and, unless a session is under way to go back to, shows the deck list.
+        private func finishAmbientQuestion() {
+            ambient.dismiss()
+            sheet = nil
+            if modes.mode != .session { showDeckList() }
+        }
+    #endif
+
+    private func showDeckList() {
+        selection = nil
+        compactColumn = .sidebar
     }
 
     /// Opens the screen the app was told to start on, or the welcome the first time the library is empty, once the
@@ -258,6 +292,10 @@ public struct RootView: View {
                 // Done goes in the bar at the top, leaving the foot of the sheet to the settings' tabs.
                 .toolbar { ToolbarItem(placement: .confirmationAction) { SheetDoneButton() } }
             }
+        case .ambientQuestion:
+            #if os(iOS)
+                AmbientQuestionView(model: ambient, onDone: finishAmbientQuestion)
+            #endif
         case .welcome:
             WelcomeView(
                 onCreateDeck: { finishWelcome(thenCreateDeck: true) }, onSkip: { finishWelcome(thenCreateDeck: false) })

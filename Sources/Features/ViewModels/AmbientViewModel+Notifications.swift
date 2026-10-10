@@ -2,9 +2,9 @@ import Domain
 import Foundation
 import Scheduling
 
-/// Ambient mode on the iPad and iPhone: cards planned ahead as notifications, answered from their buttons.
+/// Ambient mode on the iPad and iPhone: cards planned ahead as notifications, each opening its card when tapped.
 extension AmbientViewModel {
-    /// How many notifications are planned ahead: iOS keeps at most 64 waiting, and a few stay free for results.
+    /// How many notifications are planned ahead: iOS keeps at most 64 waiting.
     static let plannedAhead = 60
 
     /// Plans the next cards as notifications, by the same rules as on the Mac, replacing those still to come; or,
@@ -33,14 +33,12 @@ extension AmbientViewModel {
                 cards: candidates.map(\.card), states: states, at: now, limit: Self.plannedAhead,
                 newCardLimit: Self.plannedAhead, fsrs: fsrs)
             // With fewer cards than times, the cards take turns.
-            var random = SystemRandomNumberGenerator()
             let notifications: [AmbientNotification] =
                 ranked.isEmpty
                 ? []
                 : times.enumerated().compactMap { index, time in
                     let card = ranked[index % ranked.count]
-                    return AmbientNotification(
-                        card: card, deckTitle: deckTitles[card.deckID] ?? "", at: time, using: &random)
+                    return AmbientNotification(card: card, deckTitle: deckTitles[card.deckID] ?? "", at: time)
                 }
             settings.plannedTimes = passedToday + notifications.map(\.time)
             await notifier.schedule(notifications)
@@ -49,35 +47,32 @@ extension AmbientViewModel {
         }
     }
 
-    /// Records an answer given from a notification, says how it went, and, while ambient mode is on, plans the cards
-    /// again. A notification cannot tell how long the answer took, so a right answer counts as Good, and any other as
-    /// Again. An answer to a card deleted since is let go.
-    public func answerFromNotification(_ answer: AmbientAnswer) async {
-        guard let notifier else { return }
-        let notification = answer.notification
-        guard (try? await cards.card(id: notification.cardID)) != nil else { return }
-        let now = clock.now
-        let rating: Rating = answer.outcome == .correct ? .good : .again
-        let saved = await mutate {
-            let examDate = try await decks.deck(id: notification.deckID)?.examDate
-            let state = fsrs.review(
-                try await reviews.memoryStates()[notification.cardID], rating: rating, at: now, examDate: examDate)
-            let event = ReviewEvent(
-                cardID: notification.cardID, deckID: notification.deckID, reviewedAt: now, mode: .ambient,
-                outcome: answer.outcome, rating: rating, responseTime: now.timeIntervalSince(notification.time),
-                selectedOptionID: answer.chosen)
-            try await reviews.record(event, state: state)
+    /// Opens the question of a notification the user tapped, as in a study session, to be answered with `choose` or
+    /// `dontKnow`. A card deleted since, or one that no longer has options, is let go, with a note.
+    public func open(_ tap: AmbientNotificationTap) async {
+        guard phase == .idle else { return }
+        await attempt {
+            guard let card = try await cards.card(id: tap.cardID), card.content.kind == .multipleChoice,
+                let deck = try await decks.deck(id: card.deckID), !deck.isDeleted
+            else {
+                cardIsGone = true
+                return
+            }
+            states = try await reviews.memoryStates()
+            examDates[deck.id] = deck.examDate
+            errorMessage = nil
+            openedNotificationID = tap.notificationID
+            shownAt = clock.now
+            phase = .asking(Question(card: card))
         }
-        guard saved else { return }
-        await notifier.sendResult(title: Self.resultTitle(for: answer), body: notification.explanation ?? "")
-        if isRunning { await planNotifications(isOn: true) }
     }
 
-    /// "Correct", or the right answer.
-    static func resultTitle(for answer: AmbientAnswer) -> String {
-        let notification = answer.notification
-        guard answer.outcome != .correct else { return "Correct" }
-        let correct = notification.options.first { $0.id == notification.correctOptionID }?.text ?? ""
-        return "The answer: \(correct)"
+    /// Takes the answered card's notification off the screen, and, while ambient mode is on, plans the cards again,
+    /// since this one is no longer due.
+    func finishNotification() async {
+        guard let notifier, let id = openedNotificationID else { return }
+        openedNotificationID = nil
+        await notifier.remove(id: id)
+        if isRunning { await planNotifications(isOn: true) }
     }
 }

@@ -1,6 +1,7 @@
 import Domain
 import Foundation
 import Testing
+import UserNotifications
 
 @testable import Features
 
@@ -8,13 +9,13 @@ import Testing
 actor FakeNotifier: AmbientNotifier {
     private let isAllowed: Bool
     private(set) var scheduled: [AmbientNotification] = []
-    private(set) var results: [String] = []
+    private(set) var removed: [String] = []
 
     init(isAllowed: Bool = true) { self.isAllowed = isAllowed }
 
     func requestPermission() async -> Bool { isAllowed }
     func schedule(_ notifications: [AmbientNotification]) async { scheduled = notifications }
-    func sendResult(title: String, body: String) async { results.append(title) }
+    func remove(id: String) async { removed.append(id) }
 }
 
 @MainActor
@@ -36,17 +37,14 @@ struct AmbientNotificationTests {
         return (deck, card)
     }
 
-    @Test("a card with four options is asked with its correct answer and two others, as plain text")
-    func threeOptions() async throws {
-        let (_, card) = try await deckWithCards()
-        var random = SystemRandomNumberGenerator()
+    @Test("a notification shows the question as plain text, and only multiple-choice cards have one")
+    func plainQuestion() async throws {
+        let (deck, card) = try await deckWithCards()
         let notification = try #require(
-            AmbientNotification(card: card, deckTitle: "Statistics", at: harness.clock.now, using: &random))
-
-        #expect(notification.options.count == 3)
-        #expect(notification.options.contains { $0.id == notification.correctOptionID && $0.text == "4" })
+            AmbientNotification(card: card, deckTitle: "Statistics", at: harness.clock.now))
         #expect(notification.prompt == "What is 2 + 2?")
-        #expect(notification.explanation == "Add them.")
+        #expect(notification.deckTitle == "Statistics")
+        #expect(AmbientNotification(card: harness.freeTextCard(deckID: deck.id), deckTitle: "", at: .now) == nil)
     }
 
     @Test("turned on, multiple-choice cards are planned ahead in turn; turned off, they are taken away")
@@ -95,44 +93,132 @@ struct AmbientNotificationTests {
         #expect(today.count == 1)
     }
 
-    @Test("an answer from a notification is recorded as an ambient review, then the result is sent and cards replanned")
-    func answers() async throws {
+    /// Plans the notifications and returns the first, as the user taps it.
+    private func tappedNotification(_ ambient: AmbientViewModel, _ notifier: FakeNotifier) async throws
+        -> AmbientNotificationTap
+    {
+        await ambient.planNotifications(isOn: true)
+        let notification = try #require(await notifier.scheduled.first)
+        let userInfo = SystemAmbientNotifier.userInfo(for: notification)
+        return try #require(
+            SystemAmbientNotifier.tap(action: UNNotificationDefaultActionIdentifier, userInfo: userInfo))
+    }
+
+    @Test("tapping a notification gives its card, and any other response gives nothing")
+    func tap() async throws {
+        let (_, card) = try await deckWithCards()
+        let notification = try #require(
+            AmbientNotification(card: card, deckTitle: "Statistics", at: harness.clock.now))
+        let userInfo = SystemAmbientNotifier.userInfo(for: notification)
+
+        let tap = SystemAmbientNotifier.tap(action: UNNotificationDefaultActionIdentifier, userInfo: userInfo)
+        #expect(tap == AmbientNotificationTap(notificationID: notification.id, cardID: card.id))
+        #expect(SystemAmbientNotifier.tap(action: UNNotificationDismissActionIdentifier, userInfo: userInfo) == nil)
+        #expect(SystemAmbientNotifier.tap(action: UNNotificationDefaultActionIdentifier, userInfo: [:]) == nil)
+    }
+
+    @Test("a tapped notification opens its card with every option, and an answer is recorded as an ambient review")
+    func opensAndAnswers() async throws {
         let (_, card) = try await deckWithCards()
         let notifier = FakeNotifier()
         let ambient = harness.ambient(notifier: notifier)
-        await ambient.planNotifications(isOn: true)
-        let notification = try #require(await notifier.scheduled.first)
-        let wrong = try #require(notification.options.first { $0.id != notification.correctOptionID })
+        let tap = try await tappedNotification(ambient, notifier)
 
-        await ambient.answerFromNotification(
-            AmbientAnswer(notification: notification, chosen: notification.correctOptionID))
-        await ambient.answerFromNotification(AmbientAnswer(notification: notification, chosen: wrong.id))
-        await ambient.answerFromNotification(AmbientAnswer(notification: notification, chosen: nil))
+        await ambient.open(tap)
+        guard case .asking(let question) = ambient.phase else {
+            Issue.record("not asking: \(ambient.phase)")
+            return
+        }
+        #expect(question.card.id == card.id)
+        #expect(question.options.count == 4, "every option, not three")
+
+        harness.clock.advance(seconds: 2)
+        let correct = try #require(question.options.first { $0.id == question.correctOptionID })
+        await ambient.choose(correct)
 
         let events = try await harness.store.events(deckID: card.deckID)
-        #expect(events.map(\.rating) == [.good, .again, .again])
-        #expect(events.map(\.outcome) == [.correct, .incorrect, .dontKnow])
-        #expect(events.allSatisfy { $0.mode == .ambient })
-        #expect(await notifier.results == ["Correct", "The answer: 4", "The answer: 4"])
+        #expect(events.map(\.mode) == [.ambient])
+        #expect(events.map(\.outcome) == [.correct])
+        #expect(events.first?.responseTime == 2)
         #expect(try await harness.store.memoryStates()[card.id] != nil)
+        #expect(await notifier.removed == [tap.notificationID], "its notification is taken off the screen")
+        guard case .revealed = ambient.phase else {
+            Issue.record("not revealed: \(ambient.phase)")
+            return
+        }
     }
 
-    @Test("a notification survives the trip through the system, and its buttons give the answer chosen")
-    func roundTrip() async throws {
+    @Test("a notification's answer is rated by how long it took, never easy, and a wrong one is again")
+    func rating() async throws {
         let (_, card) = try await deckWithCards()
-        var random = SystemRandomNumberGenerator()
-        let sent = try #require(AmbientNotification(card: card, deckTitle: "Statistics", at: .now, using: &random))
-        let userInfo = SystemAmbientNotifier.userInfo(for: sent)
-        let option = try #require(sent.options.last)
+        let notifier = FakeNotifier()
+        let ambient = harness.ambient(notifier: notifier)
+        let tap = try await tappedNotification(ambient, notifier)
 
-        let answer = SystemAmbientNotifier.answer(action: "option:\(option.id.uuidString)", userInfo: userInfo)
-        #expect(answer?.notification.cardID == sent.cardID)
-        #expect(answer?.notification.options == sent.options)
-        #expect(answer?.chosen == option.id)
-        #expect(SystemAmbientNotifier.answer(action: "dontKnow", userInfo: userInfo)?.outcome == .dontKnow)
-        #expect(
-            SystemAmbientNotifier.answer(action: "com.apple.UNNotificationDefaultActionIdentifier", userInfo: userInfo)
-                == nil)
+        func answer(afterSeconds seconds: Double, correct: Bool) async throws {
+            await ambient.open(tap)
+            guard case .asking(let question) = ambient.phase else {
+                Issue.record("not asking")
+                return
+            }
+            harness.clock.advance(seconds: seconds)
+            let option = question.options.first { ($0.id == question.correctOptionID) == correct }
+            await ambient.choose(try #require(option))
+            ambient.dismiss()
+        }
+        try await answer(afterSeconds: 1, correct: true)
+        try await answer(afterSeconds: 30, correct: true)
+        try await answer(afterSeconds: 1, correct: false)
+
+        let events = try await harness.store.events(deckID: card.deckID)
+        #expect(events.map(\.rating) == [.good, .hard, .again])
+    }
+
+    @Test("tapping again while a card is open is not a second review")
+    func secondTap() async throws {
+        let (_, card) = try await deckWithCards()
+        let notifier = FakeNotifier()
+        let ambient = harness.ambient(notifier: notifier)
+        let tap = try await tappedNotification(ambient, notifier)
+
+        await ambient.open(tap)
+        await ambient.dontKnow()
+        await ambient.open(tap)
+        guard case .revealed = ambient.phase else {
+            Issue.record("the answer was replaced: \(ambient.phase)")
+            return
+        }
+        #expect(try await harness.store.events(deckID: card.deckID).count == 1)
+    }
+
+    @Test("closing the card without answering records nothing and leaves its notification")
+    func closedUnanswered() async throws {
+        let (_, card) = try await deckWithCards()
+        let notifier = FakeNotifier()
+        let ambient = harness.ambient(notifier: notifier)
+        let tap = try await tappedNotification(ambient, notifier)
+
+        await ambient.open(tap)
+        ambient.dismiss()
+        #expect(ambient.phase == .idle)
+        #expect(try await harness.store.events(deckID: card.deckID).isEmpty)
+        #expect(await notifier.removed.isEmpty)
+    }
+
+    @Test("a card deleted since is let go, with a note and no error")
+    func deletedCard() async throws {
+        let (_, card) = try await deckWithCards()
+        let notifier = FakeNotifier()
+        let ambient = harness.ambient(notifier: notifier)
+        let tap = try await tappedNotification(ambient, notifier)
+        try await harness.store.delete(id: card.id)
+
+        await ambient.open(tap)
+        #expect(ambient.phase == .idle)
+        #expect(ambient.cardIsGone)
+        #expect(ambient.errorMessage == nil)
+        ambient.acknowledgeGoneCard()
+        #expect(!ambient.cardIsGone)
     }
 
     @Test("with ambient mode off, changing its settings plans nothing")
@@ -146,35 +232,6 @@ struct AmbientNotificationTests {
         ambient.resume()
         try await Task.sleep(for: .milliseconds(200))
         #expect(await notifier.scheduled.isEmpty)
-    }
-
-    @Test("an answer given after ambient mode was turned off is recorded, but plans nothing")
-    func answerWhileOff() async throws {
-        let (_, card) = try await deckWithCards()
-        let notifier = FakeNotifier()
-        let ambient = harness.ambient(notifier: notifier)
-        await ambient.planNotifications(isOn: true)
-        let notification = try #require(await notifier.scheduled.first)
-        ambient.setRunning(false)
-        try await Task.sleep(for: .milliseconds(200))
-
-        await ambient.answerFromNotification(AmbientAnswer(notification: notification, chosen: nil))
-        #expect(try await harness.store.events(deckID: card.deckID).count == 1)
-        #expect(await notifier.scheduled.isEmpty)
-    }
-
-    @Test("an answer to a card deleted since is let go, without an error")
-    func answerForDeletedCard() async throws {
-        let (_, card) = try await deckWithCards()
-        let notifier = FakeNotifier()
-        let ambient = harness.ambient(notifier: notifier)
-        await ambient.planNotifications(isOn: true)
-        let notification = try #require(await notifier.scheduled.first)
-        try await harness.store.delete(id: card.id)
-
-        await ambient.answerFromNotification(AmbientAnswer(notification: notification, chosen: nil))
-        #expect(ambient.errorMessage == nil)
-        #expect(await notifier.results.isEmpty)
     }
 
     @Test("without permission for notifications, the ambient status says how to turn them on")

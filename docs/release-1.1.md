@@ -105,7 +105,7 @@ and grows when a missing command turns up in real cards.
 
 ## 3. Removing a learning outcome crashes on the Mac
 
-**Status:** built (2026-10-10), the Mac check of the editors still to do
+**Status:** built (2026-10-10). Still to check by hand on the Mac: removing an outcome and an answer option while typing in it.
 
 **Problem.** In the deck editor, clicking the minus button beside a learning outcome crashes Cadence on the Mac.
 Reported from the 1.0 TestFlight build; it did not happen in the iPhone simulator.
@@ -136,8 +136,10 @@ crash no longer appears in the Organizer for builds after the fix.
 
 ## 4. Ambient mode on the iPhone and iPad: open the question in the app
 
-**Status:** planned. iOS only (iPhone and iPad). Replaces the answer-from-the-notification design of ADR-010, which
-does not work.
+**Status:** built (2026-10-10). iOS only (iPhone and iPad). Replaces the answer-from-the-notification design of
+ADR-010, which does not work (see ADR-011). The sheet, the result and Done were checked in the iPhone simulator. The
+crash was not reproduced, so its cause is unconfirmed: the code that handled a tap is gone, but tapping a real
+notification on an iPhone, from a closed app, is the check that matters.
 
 **Problem.** Seen on the iPhone with the 1.0 TestFlight build:
 - **Tapping an ambient notification crashes Cadence.** The cause is not confirmed: no crash report was to hand. The

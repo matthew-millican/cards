@@ -1,25 +1,25 @@
 public import Foundation
 public import UserNotifications
 
-/// Receives the answers given from ambient notifications, and shows notifications while the app is open too. It
-/// must be the system's delegate from launch: iOS may start the app in the background just to hand it an answer,
-/// before the library has opened, so answers wait until `onAnswer` is set.
+/// Receives the taps on ambient notifications, and shows notifications while the app is open too. It must be the
+/// system's delegate from launch: iOS may start the app just to hand it a tap, before the library has opened, so a
+/// tap waits until `onOpen` is set.
 @MainActor
 public final class AmbientNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
-    /// Records an answer. Set once the library is open.
-    public var onAnswer: ((AmbientAnswer) async -> Void)? {
-        didSet { answerWaiting() }
+    /// Opens the tapped notification's card. Set once the library is open.
+    public var onOpen: ((AmbientNotificationTap) async -> Void)? {
+        didSet { openWaiting() }
     }
 
-    private var waiting: [(AmbientAnswer, CheckedContinuation<Void, Never>)] = []
+    private var waiting: AmbientNotificationTap?
 
     public nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
     ) async {
         let action = response.actionIdentifier
         let userInfo = response.notification.request.content.userInfo
-        guard let answer = SystemAmbientNotifier.answer(action: action, userInfo: userInfo) else { return }
-        await record(answer)
+        guard let tap = SystemAmbientNotifier.tap(action: action, userInfo: userInfo) else { return }
+        await open(tap)
     }
 
     public nonisolated func userNotificationCenter(
@@ -28,23 +28,17 @@ public final class AmbientNotificationDelegate: NSObject, UNUserNotificationCent
         [.banner, .sound]
     }
 
-    private func record(_ answer: AmbientAnswer) async {
-        if let onAnswer {
-            await onAnswer(answer)
+    private func open(_ tap: AmbientNotificationTap) async {
+        if let onOpen {
+            await onOpen(tap)
         } else {
-            await withCheckedContinuation { waiting.append((answer, $0)) }
+            waiting = tap
         }
     }
 
-    private func answerWaiting() {
-        guard let onAnswer else { return }
-        let answers = waiting
-        waiting = []
-        Task {
-            for (answer, continuation) in answers {
-                await onAnswer(answer)
-                continuation.resume()
-            }
-        }
+    private func openWaiting() {
+        guard let onOpen, let tap = waiting else { return }
+        waiting = nil
+        Task { await onOpen(tap) }
     }
 }

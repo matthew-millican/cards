@@ -15,7 +15,8 @@ struct CardsApp: App {
 
     @State private var startup = Startup.opening
     #if os(iOS)
-        /// The system's notification delegate from launch, as ambient answers need (see `AmbientNotificationDelegate`).
+        /// The system's notification delegate from launch, as taps on ambient notifications need (see
+        /// `AmbientNotificationDelegate`).
         private let notifications = AmbientNotificationDelegate()
         @Environment(\.scenePhase) private var scenePhase
 
@@ -142,7 +143,7 @@ struct CardsApp: App {
         #endif
         .task {
             #if os(iOS)
-                notifications.onAnswer = { await app.ambient.answerFromNotification($0) }
+                notifications.onOpen = { await app.ambient.open($0) }
             #endif
             _ = try? await app.environment.snapshots?.snapshotIfDue()
             try? await app.environment.drafts.removeOrphans(decks: app.environment.decks)

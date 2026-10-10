@@ -2,7 +2,7 @@
 
 **Targets:** macOS (Matthew's laptop), iPadOS (partner's iPad) and iOS on the iPhone (added 2026-10-08)
 **Stack:** Swift 6, SwiftUI multiplatform, SwiftData, Xcode
-**Decisions made:** native SwiftUI · data on the device, synced through the user's own iCloud (Stage 11; no login, server or deck sharing) · direct-to-LLM with per-user API key in Keychain · cheapest model for grading (default `claude-haiku-4-5`, configurable) with an in-app monthly spend cap · ambient mode = floating panel/notifications on Mac, interactive notifications on iPad and iPhone · Markdown + LaTeX in cards · single-correct MC only · optional exam target dates per deck · ambient answers are lighter evidence
+**Decisions made:** native SwiftUI · data on the device, synced through the user's own iCloud (Stage 11; no login, server or deck sharing) · direct-to-LLM with per-user API key in Keychain · cheapest model for grading (default `claude-haiku-4-5`, configurable) with an in-app monthly spend cap · ambient mode = floating panel/notifications on Mac, notifications on iPad and iPhone that open the card when tapped · Markdown + LaTeX in cards · single-correct MC only · optional exam target dates per deck · ambient answers are lighter evidence
 
 ---
 
@@ -97,7 +97,7 @@ Use the **Free Spaced Repetition Scheduler (FSRS)**. It is the current open stan
 | Free text | 0.65–0.9 | Good |
 | Free text | > 0.9 | Easy |
 
-**"I don't know" (decided).** Every card, in every mode, offers an **I don't know** action next to the answer controls (session: a button plus a keyboard shortcut; Mac ambient panel: a button plus a key; iPad and iPhone notification: an action button). Choosing it:
+**"I don't know" (decided).** Every card, in every mode, offers an **I don't know** action next to the answer controls (session: a button plus a keyboard shortcut; Mac ambient panel: a button plus a key; iPad and iPhone: a button on the card a tapped notification opens). Choosing it:
 1. Records the review as **incorrect** (FSRS rating *Again*) with outcome `dontKnow`, in full weight in every mode, including ambient.
 2. **Immediately reveals the answer and the explanation:** the correct option for MC, or the reference answer for free text, plus the card's explanation if it has one. For free-text cards it skips the LLM call, so it costs nothing.
 3. Shows the answer in the same screen the user would have seen after answering, so the experience is "I'll see what I missed", not a penalty screen. There is no confirmation dialog, and skipping can't be undone (the review is logged).
@@ -144,7 +144,7 @@ Surface it in a "Needs attention" list with the evidence (accuracy, lapse count,
 | **Session** | Full-window study flow. Cards one by one, MC and free text, each with an **I don't know** option, ending in a summary screen. |
 | **Ambient** | MC only. Mac: a small non-activating floating panel (or notification, user's choice) at a configurable interval, answerable from the keyboard (1–4, with a key for **I don't know**). iPad and iPhone: interactive local notifications with answer buttons. Ambient turns off automatically outside configured active hours. |
 
-**Platform constraints to plan around (ambient on the iPad and iPhone):** iOS does not allow an app to pop up UI on its own. Delivery is via scheduled local notifications only, with a hard limit of 64 pending notifications, ≤4 action buttons, and no guarantee of exact timing. **"I don't know" takes one of those action slots**, so an ambient notification on the iPad or iPhone can show at most **3 answer options + I don't know**. Cards with 4 or more options are shown as tap-to-open (the notification opens the app on that card, which has the full set of options and the I-don't-know button), or are skipped for ambient on iOS, a choice to settle in Stage 5 and record in an ADR. Because actions can't display a reveal inline, choosing I don't know on the iPad or iPhone follows the same follow-up as any other answer (see Stage 5). The app **re-plans the notification queue** each time it launches, or each time a notification is answered. The next cards are chosen at scheduling time, so there are slight staleness trade-offs, and they are documented in an ADR.
+**Platform constraints to plan around (ambient on the iPad and iPhone; since 1.1 a notification shows only the question and opens the card in the app when tapped, ADR-011, so the limit on action buttons below no longer applies):** iOS does not allow an app to pop up UI on its own. Delivery is via scheduled local notifications only, with a hard limit of 64 pending notifications, ≤4 action buttons, and no guarantee of exact timing. **"I don't know" takes one of those action slots**, so an ambient notification on the iPad or iPhone can show at most **3 answer options + I don't know**. Cards with 4 or more options are shown as tap-to-open (the notification opens the app on that card, which has the full set of options and the I-don't-know button), or are skipped for ambient on iOS, a choice to settle in Stage 5 and record in an ADR. Because actions can't display a reveal inline, choosing I don't know on the iPad or iPhone follows the same follow-up as any other answer (see Stage 5). The app **re-plans the notification queue** each time it launches, or each time a notification is answered. The next cards are chosen at scheduling time, so there are slight staleness trade-offs, and they are documented in an ADR.
 
 ---
 
@@ -291,7 +291,7 @@ Ambient on the iPad and iPhone is now part of **Stage 9**, after the Mac app is 
 - Stretch: widgets or a Lock Screen card, and Focus filters.
 - **Port check (done, 2026-10-08):** with the iOS platform installed, the app was set to run on iPhone and iPad and built for iOS with no errors or warnings; `make check` now builds it for iOS too. It runs in the iPhone 17 and iPad Pro simulators.
 - **Built (2026-10-08):** the iPhone's navigation (Today first, Back to the deck list), large titles shown once, small titles on sheets and the deck list, Settings' tabs reachable on the iPhone, answers within thumb reach on phone-width screens, and ambient cards as notifications on the iPad and iPhone (ADR-010). **Still to do:** the card editor and suggestions review checked on the iPhone, the iPad's sheets, landscape, the push entitlement for iCloud, and testing on real devices.
-- **Done when:** the iPad and the iPhone run the same app as the Mac, with ambient notifications answered from the notification and showing up in review history and scheduling, studying is comfortable one-handed on the iPhone, and the release checklist passes on every device.
+- **Done when:** the iPad and the iPhone run the same app as the Mac, with ambient notifications that open the card to answer, and showing up in review history and scheduling, studying is comfortable one-handed on the iPhone, and the release checklist passes on every device.
 
 ### Stage 10 — Cards from PDFs
 **Goal:** turn lecture notes, slides or a paper into a deck's worth of good cards in minutes, with the user choosing what is kept. Nothing is added to a deck until the user accepts it.

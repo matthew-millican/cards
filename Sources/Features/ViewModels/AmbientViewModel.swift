@@ -14,7 +14,7 @@ public final class AmbientViewModel: ViewModel {
         case revealed(Question, chosen: UUID?, outcome: ReviewOutcome)
     }
 
-    public private(set) var phase = Phase.idle
+    public internal(set) var phase = Phase.idle
     /// When the next card is due to appear, and why then. Nil while ambient mode is off.
     public internal(set) var nextCard: NextAmbientCard?
     public var nextCardAt: Date? { nextCard?.time }
@@ -42,7 +42,9 @@ public final class AmbientViewModel: ViewModel {
     /// Whether ambient mode is on, so a change of setting plans the cards again only then.
     private(set) var isRunning = false
     private var lastShown: Date?
-    private var shownAt = Date.distantPast
+    var shownAt = Date.distantPast
+    /// The notification whose card is open, until it is answered or closed.
+    var openedNotificationID: String?
     var states: [UUID: MemoryState] = [:]
     var examDates: [UUID: Date] = [:]
     /// Cards already shown since every card in scope last had a turn, so a card the user ignores is not repeated.
@@ -67,6 +69,12 @@ public final class AmbientViewModel: ViewModel {
 
     /// False once the user has said no to notifications, which ambient cards need on the iPad and iPhone.
     public internal(set) var notificationsAllowed = true
+    /// A tapped notification's card has been deleted since. The screen says so, and calls `acknowledgeGoneCard`.
+    public internal(set) var cardIsGone = false
+
+    public func acknowledgeGoneCard() {
+        cardIsGone = false
+    }
 
     // MARK: Schedule
 
@@ -169,6 +177,7 @@ public final class AmbientViewModel: ViewModel {
 
     public func dismiss() {
         phase = .idle
+        openedNotificationID = nil
     }
 
     /// Hides the card without an answer, and lets it come back next time instead of after every other card.
@@ -192,5 +201,6 @@ public final class AmbientViewModel: ViewModel {
         phase = revealed
         let saved = await mutate { try await reviews.record(event, state: state) }
         if !saved, phase == revealed { phase = .asking(question) }
+        if saved { await finishNotification() }
     }
 }
