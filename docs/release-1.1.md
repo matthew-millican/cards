@@ -240,7 +240,7 @@ raises it.
 
 ## 6. Format card text with the keyboard: ⌘B, ⌘I and more
 
-**Status:** planned
+**Status:** built (2026-10-10). Checked in the iPhone simulator (bold, italic, both, removing one). To check by hand: ⌘B and ⌘I and the Format menu on the Mac and on an iPad with a keyboard, the bar above the keyboard, and undo after formatting.
 
 **Problem.** Card text is Markdown, so bold and italic are written by hand: `**bold**`, `*italic*`. There is no way
 to select a word and make it bold, as in any other editor, and the editor's only hint is a note under the field.

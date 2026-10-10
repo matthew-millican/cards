@@ -6,6 +6,10 @@ struct MathTextEditor: View {
     @Binding var text: String
     let prompt: String
     var minHeight: CGFloat = 70
+    /// Whether ⌘B and ⌘I format the text: for card text, not for an answer given.
+    var formatsText = true
+
+    @State private var selection: TextSelection?
 
     /// Where TextEditor draws its first character, so the placeholder lines up with the cursor.
     private static var textInset: CGSize {
@@ -19,7 +23,8 @@ struct MathTextEditor: View {
     var body: some View {
         ScaledVStack(alignment: .leading, spacing: 6) {
             Text(title).scaledFont(.subheadline).foregroundStyle(.secondaryText)
-            TextEditor(text: $text)
+            TextEditor(text: $text, selection: $selection)
+                .formatsMarkdown(isOn: formatsText, text: $text, selection: $selection)
                 .scaledFont(.body)
                 // Autocorrect would "fix" LaTeX such as \frac as it is typed.
                 .autocorrectionDisabled()
@@ -51,8 +56,16 @@ struct MathTextEditor: View {
 }
 
 struct FormattingHelp: View {
+    private static var boldAndItalic: String {
+        #if os(iOS)
+            "To make selected text bold or italic, tap B or I above the keyboard, or press ⌘B or ⌘I."
+        #else
+            "To make selected text bold or italic, press ⌘B or ⌘I."
+        #endif
+    }
+
     var body: some View {
-        Text("Use $…$ for inline maths and $$…$$ for display maths. **bold**, *italic* and `code` also work.")
+        Text("Use $…$ for inline maths and $$…$$ for display maths. \(Self.boldAndItalic)")
             .scaledFont(.caption)
             .foregroundStyle(.secondaryText)
     }

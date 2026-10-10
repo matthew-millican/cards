@@ -30,7 +30,10 @@ struct CardsApp: App {
                 .defaultSize(width: 1000, height: 700)
                 // Opens at launch even if it was closed when the app last quit, so the app never starts with no window.
                 .defaultLaunchBehavior(.presented)
-                .commands { textSizeCommands }
+                .commands {
+                    textSizeCommands
+                    FormatCommands()
+                }
             Settings {
                 if case .ready(let app) = startup {
                     SettingsView(
@@ -47,6 +50,7 @@ struct CardsApp: App {
             }
         #else
             WindowGroup { content }
+                .commands { FormatCommands() }
         #endif
     }
 

@@ -59,6 +59,9 @@ public struct CardEditorView: View {
             }
         }
         .background(.pageBackground)
+        #if os(iOS)
+            .toolbar { FormatBar() }
+        #endif
         .editorChrome(
             title: model.isNew ? "New Card" : "Edit Card", isDirty: model.isDirty, isSaving: model.isSaving,
             errorMessage: $model.errorMessage, save: model.save
@@ -83,17 +86,11 @@ public struct CardEditorView: View {
                         .buttonStyle(.borderless)
                         .accessibilityLabel(
                             isCorrect ? "Option \(index + 1), correct" : "Mark option \(index + 1) as correct")
-                        TextField(
-                            "Option \(index + 1)",
+                        OptionField(
+                            number: index + 1,
                             text: Binding(
                                 get: { model.optionText(id: option.id) },
-                                set: { model.setOptionText($0, id: option.id) }),
-                            prompt: Text("Option \(index + 1)"), axis: .vertical
-                        )
-                        .labelsHidden()
-                        .autocorrectionDisabled()
-                        .themedField()
-                        .accessibilityIdentifier("option-\(index + 1)")
+                                set: { model.setOptionText($0, id: option.id) }))
                         if model.canRemoveOption {
                             Button(role: .destructive) {
                                 model.removeOption(id: option.id)
@@ -159,5 +156,23 @@ public struct CardEditorView: View {
         } footer: {
             Text("Linking cards to outcomes lets the app tell which outcomes are well covered.")
         }
+    }
+}
+
+/// The text field of one answer option. It has its own selection, so ⌘B and ⌘I format this option's text.
+private struct OptionField: View {
+    let number: Int
+    @Binding var text: String
+    @State private var selection: TextSelection?
+
+    var body: some View {
+        TextField(
+            "Option \(number)", text: $text, selection: $selection, prompt: Text("Option \(number)"), axis: .vertical
+        )
+        .formatsMarkdown(text: $text, selection: $selection)
+        .labelsHidden()
+        .autocorrectionDisabled()
+        .themedField()
+        .accessibilityIdentifier("option-\(number)")
     }
 }
