@@ -6,6 +6,9 @@ protocols where it touches the outside world, `make check` green, and docs and A
 
 Each item has a status: *planned*, *built* (with the date) or *dropped* (with the reason).
 
+**Decisions (2026-10-10).** 1.1 ships as one release, built in this order, one commit per item: 3, 7, 2, 5, 6, 4, 1.
+The crash and the smallest changes come first, and the largest piece, 4, is built once the rest is safe.
+
 ---
 
 ## 1. Know whether the API key still works
@@ -251,17 +254,16 @@ text stays what it is stored as, so sync, export and rendering are unchanged.
   the reference answer, the grading notes and the answer options.
 - **Pressing it again removes the formatting.** The asterisks around the selection are read as a run: one is italic,
   two is bold, three is both, so each can be removed alone (bold and italic can be combined).
-- **More, as suggested keys** (to be checked for clashes with the Mac's menus when built): code `` `x` `` (⇧⌘M),
-  strikethrough `~~x~~` (⇧⌘X, if the renderer's Markdown draws it), and wrapping the selection as inline maths `$x$`.
-  Underline is left out: Markdown has none.
+- **Only bold and italic in 1.1** (decided 2026-10-10). Code, strikethrough and inline maths are left for later, so
+  there are no key clashes with the Mac's menus to settle now. Underline is left out: Markdown has none.
 - **With nothing selected,** the shortcut inserts an empty pair of markers and places the cursor between them, ready
   to type.
 - **Spaces stay outside the markers:** selecting " word " makes " **word** ", since Markdown does not draw bold or
   italic that touches a space inside the markers.
 - **Not inside maths:** a selection inside `$…$` is left alone, as `*` and `**` mean something else to LaTeX.
-- **On the Mac,** a **Format** menu holds Bold, Italic, Code and the rest with their keys, so they can be found, and
+- **On the Mac,** a **Format** menu holds Bold and Italic with their keys, so they can be found, and
   it acts on the field being edited. **On the iPad,** the keys work with a hardware keyboard. **On the iPhone,** and
-  the iPad's on-screen keyboard, a small bar above the keyboard has the same buttons (B, I, code, maths).
+  the iPad's on-screen keyboard, a small bar above the keyboard has the same buttons (B and I).
 - The note under the field says what the keys are.
 
 **To check first.** Changing the text from code can break undo in the system's editors: ⌘Z might undo more than the
