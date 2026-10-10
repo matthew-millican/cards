@@ -21,8 +21,8 @@ public struct LearntThresholds: Equatable, Sendable, Codable {
 public struct OutcomeProgress: Identifiable, Equatable, Sendable {
     public let outcome: LearningOutcome
     public let cardCount: Int
-    /// The average chance of recalling the outcome's cards now, from 0 to 1. A card never reviewed counts as 0.
-    /// Nil when the outcome has no cards.
+    /// The average chance of recalling the outcome's cards now, from 0 to 1. A card never reviewed, or whose latest
+    /// review was wrong, counts as 0. Nil when the outcome has no cards.
     public let recall: Double?
     public var id: UUID { outcome.id }
 }
@@ -50,9 +50,15 @@ public struct DeckProgress: Equatable, Sendable {
         let linked = deck.outcomes.map { outcome in (outcome, active.filter { $0.outcomeIDs.contains(outcome.id) }) }
         let groups = deck.outcomes.isEmpty ? [active] : linked.map(\.1)
 
+        // A card whose latest review, in any mode, was wrong or "I don't know" is not remembered, however recently
+        // it was seen: the scheduler's estimate falls away from the moment of review, whatever the answer was.
+        let latestReview = Dictionary(events.map { ($0.cardID, $0) }) { _, later in later }
+        func recall(of card: Card) -> Double {
+            guard let state = states[card.id], latestReview[card.id]?.outcome ?? .correct == .correct else { return 0 }
+            return fsrs.retrievability(of: state, at: now)
+        }
         func averageRecall(_ cards: [Card]) -> Double? {
-            let recall = cards.map { card in states[card.id].map { fsrs.retrievability(of: $0, at: now) } ?? 0 }
-            return recall.isEmpty ? nil : recall.reduce(0, +) / Double(recall.count)
+            cards.isEmpty ? nil : cards.map(recall(of:)).reduce(0, +) / Double(cards.count)
         }
 
         let sessionReviews = Dictionary(grouping: events.filter { $0.mode == .session }, by: \.cardID)

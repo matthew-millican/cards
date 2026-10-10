@@ -160,4 +160,73 @@ struct DeckProgressTests {
         let result = DeckProgress.evaluate(deck: deck, cards: [], states: [:], events: [], now: now, calendar: utc)
         #expect(!result.isLearnt)
     }
+
+    // MARK: A failed card does not count as remembered
+
+    private func review(_ card: Card, daysAgo: Double, outcome: ReviewOutcome, mode: ReviewMode = .session)
+        -> ReviewEvent
+    {
+        ReviewEvent(
+            cardID: card.id, deckID: card.deckID, reviewedAt: now.addingTimeInterval(-daysAgo * 86_400), mode: mode,
+            outcome: outcome, rating: outcome == .correct ? .good : .again, responseTime: 5, selectedOptionID: nil)
+    }
+
+    /// One outcome with two cards, each last reviewed an hour ago, the first with `events`.
+    private func recall(_ events: (Card) -> [ReviewEvent]) -> Double {
+        let deck = deck([first])
+        let cards = [card(deck, outcomes: [first]), card(deck, outcomes: [first])]
+        let states = Dictionary(uniqueKeysWithValues: cards.map { ($0.id, state(daysAgo: 0.04)) })
+        let result = DeckProgress.evaluate(
+            deck: deck, cards: cards, states: states, events: events(cards[0]), now: now, calendar: utc)
+        return result.outcomes[0].recall ?? -1
+    }
+
+    @Test("a card whose only review was wrong, or \"I don't know\", counts as 0%")
+    func failedCardCountsAsNothing() {
+        let remembered = recall { [review($0, daysAgo: 0.04, outcome: .correct)] }
+        #expect(recall { [review($0, daysAgo: 0.04, outcome: .incorrect)] } < remembered / 2 + 0.01)
+        #expect(recall { [review($0, daysAgo: 0.04, outcome: .dontKnow)] } < remembered / 2 + 0.01)
+    }
+
+    @Test("the latest review decides: a correct one after a wrong one counts again, and the reverse")
+    func latestReviewDecides() {
+        let allRemembered = recall { [review($0, daysAgo: 0.04, outcome: .correct)] }
+        let recovered = recall {
+            [review($0, daysAgo: 2, outcome: .dontKnow), review($0, daysAgo: 0.04, outcome: .correct)]
+        }
+        let lapsed = recall {
+            [review($0, daysAgo: 2, outcome: .correct), review($0, daysAgo: 0.04, outcome: .incorrect)]
+        }
+        #expect(recovered == allRemembered)
+        #expect(lapsed < allRemembered)
+    }
+
+    @Test("an ambient review decides in the same way as a session's")
+    func ambientReviewDecides() {
+        let session = recall { [review($0, daysAgo: 0.04, outcome: .incorrect)] }
+        #expect(recall { [review($0, daysAgo: 0.04, outcome: .incorrect, mode: .ambient)] } == session)
+    }
+
+    @Test("a card with a schedule but no reviews counts as before, and one never reviewed as 0%")
+    func noReviews() {
+        let deck = deck([first])
+        let scheduled = card(deck, outcomes: [first])
+        let never = card(deck, outcomes: [first])
+        let result = DeckProgress.evaluate(
+            deck: deck, cards: [scheduled, never], states: [scheduled.id: state(daysAgo: 0.04)], events: [], now: now,
+            calendar: utc)
+        let bothScheduled = recall { _ in [] }
+        #expect(bothScheduled > 0.9)
+        #expect(result.outcomes[0].recall == bothScheduled / 2)
+    }
+
+    @Test("a deck whose only unremembered card was failed is not remembered, so not learnt")
+    func failedCardBlocksLearnt() {
+        var setup = learntDeck()
+        let failed = setup.cards[0]
+        setup.events.append(review(failed, daysAgo: 0.5, outcome: .incorrect))
+        let result = progress(setup)
+        #expect(!result.isRemembered)
+        #expect(!result.isLearnt)
+    }
 }

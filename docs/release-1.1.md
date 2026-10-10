@@ -191,7 +191,7 @@ ADR-010 is replaced by a new ADR recording this.
 
 ## 5. A card you got wrong does not count as remembered
 
-**Status:** planned
+**Status:** built (2026-10-10)
 
 **Problem.** A learning outcome's "% remembered" is the average chance of recalling its cards right now, as the
 scheduler (FSRS) estimates it, and a card never reviewed counts as 0%. The estimate falls away from the moment a card
