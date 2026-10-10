@@ -13,7 +13,7 @@ The crash and the smallest changes come first, and the largest piece, 4, is buil
 
 ## 1. Know whether the API key still works
 
-**Status:** planned
+**Status:** built (2026-10-10). To check by hand: revoke the key in the Anthropic Console, open Settings → AI (it should say the key is no longer accepted), then try Make Cards (it should say so at once).
 
 **Problem.** A key is checked with Anthropic only when it is saved. If it later stops working (revoked or deleted in
 the Anthropic Console, or its workspace disabled), the app finds out only when an AI feature next uses it: grading a

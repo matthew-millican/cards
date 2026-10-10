@@ -67,7 +67,7 @@ struct AnthropicClient {
         guard settings.spent(inMonthOf: now) < settings.monthlyCap else { throw AppError.grading(.spendLimitReached) }
 
         let urlRequest = try Self.request(to: "/v1/messages", key: key, body: messageBody(request))
-        let data = try await send(urlRequest, isStreamed: request.isStreamed)
+        let data = try await sendWithSavedKey(urlRequest, isStreamed: request.isStreamed)
         let decoded =
             request.isStreamed
             ? Self.reply(fromEventStream: data)
@@ -87,7 +87,7 @@ struct AnthropicClient {
         var body = messageBody(request)
         // The counting endpoint takes the message, not the settings for the reply.
         for setting in ["max_tokens", "output_config", "stream"] { body[setting] = nil }
-        let data = try await send(
+        let data = try await sendWithSavedKey(
             try Self.request(to: "/v1/messages/count_tokens", key: key, body: body), isStreamed: false)
         guard let count = try? Self.decoder.decode(TokenCount.self, from: data) else {
             throw AppError.grading(.unusableResponse)
@@ -114,6 +114,8 @@ struct AnthropicClient {
 
     private func loadKey() throws -> String {
         guard let key = try keys.load(), !key.isEmpty else { throw AppError.grading(.noAPIKey) }
+        // A key known to be refused is not sent again: the user is told at once, and Settings checks it afresh.
+        guard settings.keyRejectedAt == nil else { throw AppError.grading(.invalidAPIKey) }
         return key
     }
 
@@ -160,6 +162,18 @@ struct AnthropicClient {
     }
 
     // MARK: Sending
+
+    /// Sends a request made with the saved key, and remembers whether Anthropic accepted that key.
+    private func sendWithSavedKey(_ request: URLRequest, isStreamed: Bool) async throws -> Data {
+        do {
+            let data = try await send(request, isStreamed: isStreamed)
+            settings.keyRejectedAt = nil
+            return data
+        } catch {
+            if case AppError.grading(.invalidAPIKey) = error { settings.keyRejectedAt = clock.now }
+            throw error
+        }
+    }
 
     /// Sends the request, retrying after temporary failures, and returns the body of a successful response.
     private func send(_ request: URLRequest, isStreamed: Bool) async throws -> Data {

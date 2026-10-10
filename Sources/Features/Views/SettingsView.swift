@@ -35,7 +35,7 @@ public struct SettingsView: View {
                 ambientSection
             }
             tab("AI", systemImage: "sparkles") {
-                keySection
+                KeySection(model: model)
                 modelSection
                 generationModelSection
                 spendingSection
@@ -152,38 +152,6 @@ public struct SettingsView: View {
             Text("Support")
         } footer: {
             Text("Counts and settings you can copy into a bug report. They never include card text, answers or keys.")
-        }
-    }
-
-    private var keySection: some View {
-        ScaledSection {
-            Label(
-                model.hasKey ? "A key is saved on this device" : "No key saved",
-                systemImage: model.hasKey ? "checkmark.seal.fill" : "key"
-            )
-            .foregroundStyle(model.hasKey ? ThemeStyle.success : ThemeStyle.secondaryText)
-            SecureField("API key", text: $model.keyDraft, prompt: Text("Paste your Anthropic API key"))
-                .labelsHidden()
-                .themedField()
-                .accessibilityIdentifier("apiKeyField")
-            FittingStack {
-                Button("Check and Save") { Task { await model.saveKey() } }
-                    .disabled(model.keyDraft.isBlank)
-                    .accessibilityIdentifier("saveKeyButton")
-                if model.hasKey {
-                    Button("Remove Key", role: .destructive) { Task { await model.removeKey() } }
-                }
-            }
-            if let notice = model.notice { Text(notice).foregroundStyle(.secondaryText) }
-        } header: {
-            Text("Anthropic API key")
-        } footer: {
-            Text(
-                """
-                Written answers are graded by Anthropic's AI. The key stays in this device's Keychain and is sent \
-                only to Anthropic. Create a key just for this app at console.anthropic.com, and set a spend limit \
-                there as a safety net.
-                """)
         }
     }
 

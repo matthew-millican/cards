@@ -127,4 +127,63 @@ struct SettingsViewModelTests {
         #expect(settings.snapshots?.first?.takenAt == harness.clock.now)
         #expect(settings.errorMessage == nil)
     }
+
+    // MARK: Whether the saved key still works
+
+    @Test("with no key, the status says so and nothing is sent to Anthropic")
+    func noKeyNoCheck() async {
+        let harness = Harness()
+        let settings = model(harness)
+        await settings.load()
+        await settings.checkSavedKey()
+        #expect(settings.keyStatus == .noKey)
+        #expect(await harness.grader.verifiedKeys.isEmpty)
+    }
+
+    @Test("a saved key is checked, and shown to work, or as no longer accepted, or as unchecked")
+    func checksSavedKey() async throws {
+        let harness = Harness()
+        try harness.keys.save("sk-saved")
+        let settings = model(harness)
+        await settings.load()
+
+        await settings.checkSavedKey()
+        #expect(settings.keyStatus == .works)
+        #expect(await harness.grader.verifiedKeys == ["sk-saved"])
+
+        await harness.grader.rejectKeys(because: .invalidAPIKey)
+        await settings.checkSavedKey()
+        #expect(settings.keyStatus == .rejected)
+        #expect(harness.gradingSettings.keyRejectedAt != nil)
+
+        await harness.grader.rejectKeys(because: .offline)
+        await settings.checkSavedKey()
+        #expect(settings.keyStatus == .couldNotCheck, "a key that could not be checked is not called bad")
+    }
+
+    @Test("a refusal remembered from an AI request shows when Settings opens, and saving a new key clears it")
+    func rememberedRefusal() async throws {
+        let harness = Harness()
+        try harness.keys.save("sk-saved")
+        harness.gradingSettings.keyRejectedAt = harness.clock.now
+        let settings = model(harness)
+        await settings.load()
+        #expect(settings.keyStatus == .rejected)
+
+        settings.keyDraft = "sk-new"
+        await settings.saveKey()
+        #expect(settings.keyStatus == .works)
+        #expect(harness.gradingSettings.keyRejectedAt == nil)
+    }
+
+    @Test("the key is not checked while a new one is being typed")
+    func notWhileTyping() async throws {
+        let harness = Harness()
+        try harness.keys.save("sk-saved")
+        let settings = model(harness)
+        await settings.load()
+        settings.keyDraft = "sk-ne"
+        await settings.checkSavedKey()
+        #expect(await harness.grader.verifiedKeys.isEmpty)
+    }
 }

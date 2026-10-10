@@ -235,4 +235,50 @@ struct AnthropicGraderTests {
         let rejected = ScriptedHTTPClient([Fixtures.status(401)])
         await expectProblem(.invalidAPIKey) { try await grader(rejected).verifyKey("sk-bad") }
     }
+
+    // MARK: Remembering that the key was refused
+
+    @Test("a refused key is remembered, and not sent again until a new key is saved or Settings finds it works")
+    func rememberedRejection() async throws {
+        let settings = Fixtures.settings()
+        let http = ScriptedHTTPClient([Fixtures.status(401), Fixtures.reply()])
+        await expectProblem(.invalidAPIKey) { try await grader(http, settings: settings).grade(Fixtures.request()) }
+        #expect(settings.keyRejectedAt == now)
+
+        await expectProblem(.invalidAPIKey) { try await grader(http, settings: settings).grade(Fixtures.request()) }
+        #expect(await http.requests.count == 1, "the second grading made no request")
+
+        settings.keyRejectedAt = nil
+        _ = try await grader(http, settings: settings).grade(Fixtures.request())
+        #expect(await http.requests.count == 2)
+    }
+
+    @Test("a request that succeeds clears a refusal")
+    func successClears() async throws {
+        let settings = Fixtures.settings()
+        settings.keyRejectedAt = nil
+        let http = ScriptedHTTPClient([Fixtures.reply()])
+        _ = try await grader(http, settings: settings).grade(Fixtures.request())
+        #expect(settings.keyRejectedAt == nil)
+    }
+
+    @Test("a refusal over billing or credit does not mark the key as refused")
+    func billingIsNotTheKey() async {
+        let settings = Fixtures.settings()
+        for code in [400, 402] {
+            let http = ScriptedHTTPClient([Fixtures.status(code)])
+            await expectProblem(.requestRejected) {
+                try await grader(http, settings: settings).grade(Fixtures.request())
+            }
+        }
+        #expect(settings.keyRejectedAt == nil)
+    }
+
+    @Test("checking a key that is typed in does not mark the saved key")
+    func checkingADraftLeavesTheSavedKeyAlone() async {
+        let settings = Fixtures.settings()
+        let http = ScriptedHTTPClient([Fixtures.status(401)])
+        await expectProblem(.invalidAPIKey) { try await grader(http, settings: settings).verifyKey("sk-bad") }
+        #expect(settings.keyRejectedAt == nil)
+    }
 }

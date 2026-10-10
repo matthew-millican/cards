@@ -4,12 +4,24 @@ public import Grading
 public import Observation
 public import Scheduling
 
+/// What is known about the saved API key.
+public enum KeyStatus: Equatable, Sendable {
+    case noKey
+    case checking
+    case works
+    /// Anthropic no longer accepts it.
+    case rejected
+    /// The check did not get an answer, so the key may well be fine.
+    case couldNotCheck
+}
+
 @MainActor
 @Observable
 public final class SettingsViewModel: ErrorReporting {
     /// The key being typed or pasted. It is never shown again once saved.
     public var keyDraft = ""
     public private(set) var hasKey = false
+    public private(set) var keyStatus = KeyStatus.noKey
     /// Confirmation of the last thing that worked, such as "Key saved".
     public private(set) var notice: String?
     public var errorMessage: String?
@@ -77,7 +89,25 @@ public final class SettingsViewModel: ErrorReporting {
     public func load() async {
         await attempt {
             hasKey = try keys.load()?.isEmpty == false
+            keyStatus = !hasKey ? .noKey : settings.keyRejectedAt == nil ? .works : .rejected
             snapshots = try backups?.snapshots()
+        }
+    }
+
+    /// Asks Anthropic whether the saved key is still accepted, which costs nothing. Not done while a new key is being
+    /// typed, and a key that cannot be checked is not called bad.
+    public func checkSavedKey() async {
+        guard keyDraft.isBlank, let key = try? keys.load(), !key.isEmpty else { return }
+        keyStatus = .checking
+        do {
+            try await grader.verifyKey(key)
+            settings.keyRejectedAt = nil
+            keyStatus = .works
+        } catch AppError.grading(.invalidAPIKey) {
+            settings.keyRejectedAt = clock.now
+            keyStatus = .rejected
+        } catch {
+            keyStatus = .couldNotCheck
         }
     }
 
@@ -107,6 +137,8 @@ public final class SettingsViewModel: ErrorReporting {
         guard saved else { return }
         keyDraft = ""
         hasKey = true
+        keyStatus = .works
+        settings.keyRejectedAt = nil
         notice = "Key checked and saved."
     }
 
@@ -114,6 +146,8 @@ public final class SettingsViewModel: ErrorReporting {
         notice = nil
         if await attempt({ try keys.delete() }) {
             hasKey = false
+            keyStatus = .noKey
+            settings.keyRejectedAt = nil
             notice = "Key removed."
         }
     }
