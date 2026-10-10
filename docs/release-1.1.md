@@ -286,7 +286,7 @@ on the Mac and iPad with a keyboard, and the same buttons work on the iPhone.
 
 ## 7. Ambient card: leave the answer up long enough to read
 
-**Status:** planned
+**Status:** built (2026-10-10)
 
 **Problem.** On the Mac, after an ambient card is answered, the card shows the answer and explanation for a fixed
 time and then disappears. For a right or wrong answer that time is 6 seconds, which is too short to read a
@@ -301,6 +301,6 @@ paragraph of explanation. Only "I don't know" gets longer (15 seconds). (`Ambien
 it is dismissed). No setting, and no scaling to the length of the explanation: one plain number.
 
 **Tests**
-- The time after a right answer, a wrong answer and "I don't know" is the same.
+- None: the time is one constant in the view, with no logic left to test.
 
 **Done when:** a correct answer with a few sentences of explanation stays long enough to read.

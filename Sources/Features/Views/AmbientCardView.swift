@@ -4,9 +4,8 @@ public import SwiftUI
 public struct AmbientCardView: View {
     /// How long a card waits for an answer before it goes away.
     private static let unansweredTimeout = Duration.seconds(90)
-    /// How long the answer stays on screen. "I don't know" stays longer, because the answer is what was wanted.
-    private static let answerTime = Duration.seconds(6)
-    private static let dontKnowAnswerTime = Duration.seconds(15)
+    /// How long the answer stays on screen, whatever was answered: long enough to read the explanation.
+    private static let answerTime = Duration.seconds(15)
 
     /// The width the card is laid out at, before the text size is applied.
     private static let width: CGFloat = 420
@@ -72,7 +71,7 @@ public struct AmbientCardView: View {
         switch model.phase {
         case .idle: nil
         case .asking: Self.unansweredTimeout
-        case .revealed(_, _, let outcome): outcome == .dontKnow ? Self.dontKnowAnswerTime : Self.answerTime
+        case .revealed: Self.answerTime
         }
     }
 
