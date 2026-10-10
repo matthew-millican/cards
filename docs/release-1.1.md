@@ -308,3 +308,26 @@ it is dismissed). No setting, and no scaling to the length of the explanation: o
 - None: the time is one constant in the view, with no logic left to test.
 
 **Done when:** a correct answer with a few sentences of explanation stays long enough to read.
+
+---
+
+## 8. "iCloud account changed" shows when it has not
+
+**Status:** built (2026-10-10). Added to 1.1 after it was specified.
+
+**Problem.** The Mac's sidebar said "iCloud account changed" with the same account signed in throughout. The app
+listened for the system's `CKAccountChanged` message and showed the notice whenever it came, but iCloud sends it for
+much more than a change of account: the Mac waking, iCloud reconnecting or being briefly unavailable, the account's
+sign-in being renewed. Sync itself was unaffected; only the notice, and Settings' advice to quit and reopen, were wrong.
+
+**What changes**
+- When the message comes, the app asks whether anyone is signed in, and compares the account signed in now with the
+  one the library syncs with, the same comparison made at launch (ADR-008).
+- Only **signing out** or **a different account** shows the notice. When the device cannot say which account is
+  signed in, nothing is shown.
+
+**Tests:** the same account, an account the device cannot name, a different account, and signing out.
+
+**Done when:** the notice no longer appears with the same account, and step 5 of `docs/icloud-manual-test-plan.md`
+(signing out with Cadence open) still shows it.
+

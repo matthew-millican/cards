@@ -71,8 +71,9 @@ struct SyncMonitorTests {
     private let changes = ChangeTracker()
     private let repairs = RepairCount()
 
-    private func monitor(_ state: SyncState = .syncing) -> SyncMonitor {
-        SyncMonitor(state: state, settings: settings, changes: changes, repairDelay: .zero) { [repairs] in
+    private func monitor(_ state: SyncState = .syncing, account: FakeAccount = FakeAccount()) -> SyncMonitor {
+        let repairs = repairs
+        return SyncMonitor(state: state, settings: settings, account: account, changes: changes, repairDelay: .zero) {
             repairs.count.withLock { $0 += 1 }
         }
     }
@@ -130,6 +131,28 @@ struct SyncMonitorTests {
         #expect(monitor.changesNextLaunch)
         monitor.isOn = true
         #expect(!monitor.changesNextLaunch)
+    }
+
+    @Test("iCloud saying the account changed counts only for signing out or a different account")
+    func accountChange() async {
+        settings.account = Data("alex".utf8)
+        let same = monitor()
+        await same.accountMayHaveChanged()
+        #expect(!same.accountChanged, "the same account, as after the Mac wakes")
+        #expect(same.notice == nil)
+
+        let unknown = monitor(account: FakeAccount(signedIn: nil))
+        await unknown.accountMayHaveChanged()
+        #expect(!unknown.accountChanged, "the device cannot say who is signed in")
+
+        let other = monitor(account: FakeAccount(signedIn: Data("sam".utf8)))
+        await other.accountMayHaveChanged()
+        #expect(other.accountChanged)
+        #expect(other.notice == "iCloud account changed")
+
+        let signedOut = monitor(account: FakeAccount(answer: .noAccount, signedIn: nil))
+        await signedOut.accountMayHaveChanged()
+        #expect(signedOut.accountChanged)
     }
 
     @Test("sync turned off by choice needs no attention")

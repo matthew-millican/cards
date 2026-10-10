@@ -42,6 +42,7 @@ public final class SyncMonitor {
     private var isSwitchingAccount = false
 
     private let settings: SyncSettings
+    private let account: any ICloudAccount
     private let changes: ChangeTracker
     private let repair: @Sendable () async -> Void
     /// How long to wait after changes arrive before putting the library right, so a burst of changes is dealt with
@@ -50,11 +51,12 @@ public final class SyncMonitor {
     private(set) var pendingRepair: Task<Void, Never>?
 
     public init(
-        state: SyncState, settings: SyncSettings, changes: ChangeTracker, repairDelay: Duration = .seconds(2),
-        repair: @escaping @Sendable () async -> Void
+        state: SyncState, settings: SyncSettings, account: any ICloudAccount, changes: ChangeTracker,
+        repairDelay: Duration = .seconds(2), repair: @escaping @Sendable () async -> Void
     ) {
         self.state = state
         self.settings = settings
+        self.account = account
         self.changes = changes
         self.repairDelay = repairDelay
         self.repair = repair
@@ -76,8 +78,20 @@ public final class SyncMonitor {
             MainActor.assumeIsolated { self?.syncEnded(at: ended, type: type, error: error) }
         }
         center.addObserver(forName: .CKAccountChanged, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.accountChanged = true }
+            Task { @MainActor in await self?.accountMayHaveChanged() }
         }
+    }
+
+    /// iCloud says something about the account changed. It says so for much more than a change of account, such as
+    /// the Mac waking or iCloud reconnecting, so only signing out, or a different account from the library's,
+    /// counts. When the device cannot say which account is signed in, nothing is said.
+    func accountMayHaveChanged() async {
+        if await account.status() == .noAccount {
+            accountChanged = true
+            return
+        }
+        guard let signedIn = account.identity(), let libraryAccount = settings.account else { return }
+        if !account.isSameAccount(signedIn, as: libraryAccount) { accountChanged = true }
     }
 
     /// Keeps this library on this device without syncing: the choice after a different account signed in.

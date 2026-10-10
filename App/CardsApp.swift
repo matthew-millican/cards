@@ -167,10 +167,15 @@ private struct AppParts {
 
     /// `preferences` is where the mode, appearance and sync choice are kept, the same as `environment`'s other
     /// choices. `sync` is what was decided about iCloud before `container`, the library, was opened.
-    init(environment: AppEnvironment, preferences: UserDefaults, sync: SyncState, container: ModelContainer) {
+    init(
+        environment: AppEnvironment, preferences: UserDefaults, sync: SyncState, account: any ICloudAccount,
+        container: ModelContainer
+    ) {
         self.environment = environment
         changes = ChangeTracker()
-        self.sync = SyncMonitor(state: sync, settings: SyncSettings(defaults: preferences), changes: changes) {
+        self.sync = SyncMonitor(
+            state: sync, settings: SyncSettings(defaults: preferences), account: account, changes: changes
+        ) {
             _ = try? await SyncRepairer(modelContainer: container).repair()
         }
         self.sync.start()
@@ -281,7 +286,8 @@ private enum Startup {
                         generator: generator, apiKeys: keys, preferences: preferences,
                         drafts: drafts(throwaway: throwaway), snapshots: throwaway ? nil : snapshots(of: store),
                         ambientNotifier: ambientNotifier),
-                    preferences: preferences, sync: sync, container: container))
+                    preferences: preferences, sync: sync, account: CloudKitAccount(containerID: iCloudContainer),
+                    container: container))
         } catch {
             return .failed("The database could not be opened (\(String(describing: type(of: error)))).")
         }
