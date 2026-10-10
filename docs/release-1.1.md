@@ -292,21 +292,13 @@ paragraph of explanation. Only "I don't know" gets longer (15 seconds). (`Ambien
 `dontKnowAnswerTime`; an unanswered card waits 90 seconds.)
 
 **What changes**
-- Scale the time to the length of the explanation instead of a fixed number: a base of about 10 seconds plus time
-  for the words (roughly 4 words a second), capped at about 45 seconds. "I don't know" keeps a longer base.
+- **15 seconds for every answer:** right, wrong or "I don't know". The two constants become one.
 - The countdown bar stays, so the user can see how long is left.
-- Hovering the card pauses the countdown, and a close button or a click dismisses it at once, so a long time costs
-  nothing when the user has finished reading.
-
-**To decide.** Whether to make the time a setting ("How long answers stay") rather than a fixed rule. Proposed: no
-setting; the rule above, and add one only if people still find it wrong.
 
 **Not changing:** the 90 seconds a card waits for an answer, and the iPhone and iPad (a notification stays until
-it is dismissed).
+it is dismissed). No setting, and no scaling to the length of the explanation: one plain number.
 
 **Tests**
-- The time for an empty, short and very long explanation, and for "I don't know".
-- The countdown pauses while hovering and resumes after.
+- The time after a right answer, a wrong answer and "I don't know" is the same.
 
-**Done when:** a correct answer with a few sentences of explanation stays long enough to read, and can be
-dismissed early.
+**Done when:** a correct answer with a few sentences of explanation stays long enough to read.
