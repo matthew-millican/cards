@@ -93,6 +93,20 @@ struct CardEditorViewModelTests {
         #expect(model.options.count == 2)
     }
 
+    @Test("a field still showing a removed option reads nothing, and writing to it changes nothing")
+    func removedOptionIsLeftAlone() async throws {
+        let (harness, deck) = try await setUp()
+        let model = editor(harness, deck)
+        let removed = model.options[0].id
+        let kept = model.options[1].id
+        model.removeOption(id: removed)
+        #expect(model.optionText(id: removed) == "")
+        model.setOptionText("late edit", id: removed)
+        model.setOptionText("changed", id: kept)
+        #expect(model.options.map(\.text).contains("late edit") == false)
+        #expect(model.optionText(id: kept) == "changed")
+    }
+
     @Test("editing an existing card keeps its identity and suspended flag, and tracks unsaved edits")
     func editExisting() async throws {
         let (harness, deck) = try await setUp()

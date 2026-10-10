@@ -70,7 +70,7 @@ public struct CardEditorView: View {
 
     private var optionsSection: some View {
         ScaledSection {
-            ForEach(Array($model.options.enumerated()), id: \.element.id) { index, $option in
+            ForEach(Array(model.options.enumerated()), id: \.element.id) { index, option in
                 let isCorrect = model.correctOptionID == option.id
                 ScaledVStack(alignment: .leading, spacing: 4) {
                     HStack {
@@ -84,8 +84,11 @@ public struct CardEditorView: View {
                         .accessibilityLabel(
                             isCorrect ? "Option \(index + 1), correct" : "Mark option \(index + 1) as correct")
                         TextField(
-                            "Option \(index + 1)", text: $option.text, prompt: Text("Option \(index + 1)"),
-                            axis: .vertical
+                            "Option \(index + 1)",
+                            text: Binding(
+                                get: { model.optionText(id: option.id) },
+                                set: { model.setOptionText($0, id: option.id) }),
+                            prompt: Text("Option \(index + 1)"), axis: .vertical
                         )
                         .labelsHidden()
                         .autocorrectionDisabled()

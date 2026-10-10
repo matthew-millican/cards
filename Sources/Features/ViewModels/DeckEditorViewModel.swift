@@ -55,6 +55,17 @@ public final class DeckEditorViewModel: ViewModel {
         draft.outcomes.removeAll { $0.id == id }
     }
 
+    /// The text of an outcome, found by id: a field still on screen after its outcome was removed reads nothing.
+    public func outcomeText(id: UUID) -> String {
+        draft.outcomes.first { $0.id == id }?.text ?? ""
+    }
+
+    /// Changes the text of an outcome. A write for an outcome that has been removed is ignored.
+    public func setOutcomeText(_ text: String, id: UUID) {
+        guard let index = draft.outcomes.firstIndex(where: { $0.id == id }) else { return }
+        draft.outcomes[index].text = text
+    }
+
     public var hasExamDate: Bool {
         get { draft.examDate != nil }
         set { draft.examDate = newValue ? draft.examDate ?? clock.now.addingTimeInterval(30 * 86_400) : nil }

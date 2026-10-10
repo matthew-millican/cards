@@ -131,6 +131,17 @@ public final class CardEditorViewModel: ViewModel {
         if correctOptionID == id { correctOptionID = nil }
     }
 
+    /// The text of an option, found by id: a field still on screen after its option was removed reads nothing.
+    public func optionText(id: UUID) -> String {
+        options.first { $0.id == id }?.text ?? ""
+    }
+
+    /// Changes the text of an option. A write for an option that has been removed is ignored.
+    public func setOptionText(_ text: String, id: UUID) {
+        guard let index = options.firstIndex(where: { $0.id == id }) else { return }
+        options[index].text = text
+    }
+
     public func toggleOutcome(_ id: UUID) {
         if selectedOutcomeIDs.contains(id) {
             selectedOutcomeIDs.remove(id)

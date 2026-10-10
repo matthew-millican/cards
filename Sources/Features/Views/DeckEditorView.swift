@@ -63,10 +63,13 @@ public struct DeckEditorView: View {
 
     private var outcomesSection: some View {
         ScaledSection {
-            ForEach($model.draft.outcomes) { $outcome in
+            ForEach(model.draft.outcomes) { outcome in
                 HStack {
                     TextField(
-                        "Learning outcome", text: $outcome.text,
+                        "Learning outcome",
+                        text: Binding(
+                            get: { model.outcomeText(id: outcome.id) },
+                            set: { model.setOutcomeText($0, id: outcome.id) }),
                         prompt: Text("What should you be able to do or explain?"), axis: .vertical
                     )
                     .labelsHidden()

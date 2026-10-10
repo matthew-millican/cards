@@ -105,7 +105,7 @@ and grows when a missing command turns up in real cards.
 
 ## 3. Removing a learning outcome crashes on the Mac
 
-**Status:** planned
+**Status:** built (2026-10-10), the Mac check of the editors still to do
 
 **Problem.** In the deck editor, clicking the minus button beside a learning outcome crashes Cadence on the Mac.
 Reported from the 1.0 TestFlight build; it did not happen in the iPhone simulator.

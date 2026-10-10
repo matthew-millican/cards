@@ -77,6 +77,18 @@ struct DeckEditorViewModelTests {
         #expect(model.draft.outcomes.map(\.id) == [second])
     }
 
+    @Test("a field still showing a removed outcome reads nothing, and writing to it changes nothing")
+    func removedOutcomeIsLeftAlone() {
+        let model = editor(Harness())
+        let first = addOutcome("one", to: model)
+        let second = addOutcome("two", to: model)
+        model.removeOutcome(id: first)
+        #expect(model.outcomeText(id: first) == "")
+        model.setOutcomeText("late edit", id: first)
+        model.setOutcomeText("changed", id: second)
+        #expect(model.draft.outcomes.map(\.text) == ["changed"])
+    }
+
     @Test("exam date is optional: enabling defaults to 30 days ahead, disabling clears it")
     func examDate() {
         let harness = Harness()
