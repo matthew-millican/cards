@@ -25,8 +25,9 @@ Settings."* Settings → AI meanwhile still says *"A key is saved on this device
   which costs nothing and generates nothing). It checks at most once per opening, and not while a key is being
   typed.
 - **A rejection is remembered when it happens.** Any request answered with "not accepted" (HTTP 401 or 403) records
-  that the saved key was rejected, and when. A later request that succeeds, or saving a new key, clears it. It is kept
-  on the device with the other AI settings, never in the key's Keychain item and never synced.
+  that the saved key was rejected, and when. While it is remembered, the key is not sent again; Settings finding it
+  works, or saving a new key, clears it. It is kept on the device with the other AI settings, never in the key's
+  Keychain item and never synced.
 - **Settings shows one of these** in place of today's single line:
 
   | State | Shown |
@@ -48,7 +49,8 @@ enough, and nothing is sent to Anthropic without the user doing something that n
 
 **Tests**
 - The status for each answer to the check: accepted, rejected (401 and 403), offline, timed out, server error.
-- A rejection during grading is remembered; a later success and saving a new key each clear it.
+- A rejection during grading is remembered, and the key is not sent again; Settings finding it works and saving a
+  new key each clear it.
 - A billing refusal does not mark the key as rejected.
 - Opening Settings with no key makes no request.
 

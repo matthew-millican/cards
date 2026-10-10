@@ -238,7 +238,7 @@ struct AnthropicGraderTests {
 
     // MARK: Remembering that the key was refused
 
-    @Test("a refused key is remembered, and not sent again until a new key is saved or Settings finds it works")
+    @Test("a refused key is remembered, and not sent again until the refusal is cleared")
     func rememberedRejection() async throws {
         let settings = Fixtures.settings()
         let http = ScriptedHTTPClient([Fixtures.status(401), Fixtures.reply()])
@@ -251,15 +251,6 @@ struct AnthropicGraderTests {
         settings.keyRejectedAt = nil
         _ = try await grader(http, settings: settings).grade(Fixtures.request())
         #expect(await http.requests.count == 2)
-    }
-
-    @Test("a request that succeeds clears a refusal")
-    func successClears() async throws {
-        let settings = Fixtures.settings()
-        settings.keyRejectedAt = nil
-        let http = ScriptedHTTPClient([Fixtures.reply()])
-        _ = try await grader(http, settings: settings).grade(Fixtures.request())
-        #expect(settings.keyRejectedAt == nil)
     }
 
     @Test("a refusal over billing or credit does not mark the key as refused")

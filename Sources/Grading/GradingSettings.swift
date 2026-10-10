@@ -28,7 +28,8 @@ public struct GradingSettings: @unchecked Sendable {
         nonmutating set { defaults.set(newValue, forKey: "grading.monthlyCap") }
     }
 
-    /// When Anthropic last refused the saved key, until a request succeeds or a new key is saved. Kept on this device.
+    /// When Anthropic last refused the saved key, until Settings finds it works or a new key is saved. Kept on this
+    /// device.
     public var keyRejectedAt: Date? {
         get { defaults.object(forKey: "grading.keyRejectedAt") as? Date }
         nonmutating set { defaults.set(newValue, forKey: "grading.keyRejectedAt") }

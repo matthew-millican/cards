@@ -152,11 +152,13 @@ struct SettingsViewModelTests {
         #expect(await harness.grader.verifiedKeys == ["sk-saved"])
 
         await harness.grader.rejectKeys(because: .invalidAPIKey)
+        settings.settingsClosed()
         await settings.checkSavedKey()
         #expect(settings.keyStatus == .rejected)
         #expect(harness.gradingSettings.keyRejectedAt != nil)
 
         await harness.grader.rejectKeys(because: .offline)
+        settings.settingsClosed()
         await settings.checkSavedKey()
         #expect(settings.keyStatus == .couldNotCheck, "a key that could not be checked is not called bad")
     }
@@ -185,5 +187,22 @@ struct SettingsViewModelTests {
         settings.keyDraft = "sk-ne"
         await settings.checkSavedKey()
         #expect(await harness.grader.verifiedKeys.isEmpty)
+    }
+
+    @Test("the key is checked once each time Settings opens, and shown as being checked until then")
+    func checkedOncePerOpening() async throws {
+        let harness = Harness()
+        try harness.keys.save("sk-saved")
+        let settings = model(harness)
+        await settings.load()
+        #expect(settings.keyStatus == .checking)
+
+        await settings.checkSavedKey()
+        await settings.checkSavedKey()
+        #expect(await harness.grader.verifiedKeys.count == 1)
+
+        settings.settingsClosed()
+        await settings.checkSavedKey()
+        #expect(await harness.grader.verifiedKeys.count == 2)
     }
 }

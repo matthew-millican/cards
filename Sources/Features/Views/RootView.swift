@@ -176,7 +176,8 @@ public struct RootView: View {
     private func sheetDismissed() {
         changes.didChange()
         #if os(iOS)
-            ambient.dismiss()
+            // A sheet swapped for a notification's card closes too; the card stays open then.
+            if sheet?.id != Sheet.ambientQuestion.id { ambient.dismiss() }
         #endif
     }
 

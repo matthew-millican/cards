@@ -61,6 +61,7 @@ public final class SettingsViewModel: ErrorReporting {
         didSet { study.cardHealth = cardHealth }
     }
 
+    private var hasCheckedKey = false
     private let study: StudySettings
     private let backups: BackupSnapshots?
     private let keys: any APIKeyStore
@@ -89,15 +90,17 @@ public final class SettingsViewModel: ErrorReporting {
     public func load() async {
         await attempt {
             hasKey = try keys.load()?.isEmpty == false
-            keyStatus = !hasKey ? .noKey : settings.keyRejectedAt == nil ? .works : .rejected
+            // A key not known to be refused is shown as being checked: the AI settings check it when they open.
+            keyStatus = !hasKey ? .noKey : settings.keyRejectedAt == nil ? .checking : .rejected
             snapshots = try backups?.snapshots()
         }
     }
 
-    /// Asks Anthropic whether the saved key is still accepted, which costs nothing. Not done while a new key is being
-    /// typed, and a key that cannot be checked is not called bad.
+    /// Asks Anthropic whether the saved key is still accepted, which costs nothing. Done once each time Settings is
+    /// opened, and not while a new key is being typed. A key that cannot be checked is not called bad.
     public func checkSavedKey() async {
-        guard keyDraft.isBlank, let key = try? keys.load(), !key.isEmpty else { return }
+        guard !hasCheckedKey, keyDraft.isBlank, let key = try? keys.load(), !key.isEmpty else { return }
+        hasCheckedKey = true
         keyStatus = .checking
         do {
             try await grader.verifyKey(key)
@@ -109,6 +112,11 @@ public final class SettingsViewModel: ErrorReporting {
         } catch {
             keyStatus = .couldNotCheck
         }
+    }
+
+    /// Settings has been closed, so the key is checked again when it next opens.
+    public func settingsClosed() {
+        hasCheckedKey = false
     }
 
     public func resetRules() {

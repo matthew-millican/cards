@@ -21,6 +21,14 @@ enum MarkdownFormat {
         // Spaces stay outside the markers, since Markdown does not draw bold or italic that touches a space inside.
         while start < end && characters[start].isWhitespace { start += 1 }
         while end > start && characters[end - 1].isWhitespace { end -= 1 }
+        // A selection that takes in its own markers, such as all of `**word**`, is read as the text between them.
+        let leading = characters[start..<end].prefix { $0 == "*" }.count
+        let trailing = characters[start..<end].reversed().prefix { $0 == "*" }.count
+        let inner = min(leading, trailing)
+        if inner > 0 && inner * 2 < end - start {
+            start += inner
+            end -= inner
+        }
         let onlySpaces = start == end && !selection.isEmpty
         if onlySpaces || Self.isInsideMaths(characters, at: start) || Self.isInsideMaths(characters, at: end) {
             return nil

@@ -163,12 +163,10 @@ struct AnthropicClient {
 
     // MARK: Sending
 
-    /// Sends a request made with the saved key, and remembers whether Anthropic accepted that key.
+    /// Sends a request made with the saved key, and remembers if Anthropic refused that key.
     private func sendWithSavedKey(_ request: URLRequest, isStreamed: Bool) async throws -> Data {
         do {
-            let data = try await send(request, isStreamed: isStreamed)
-            settings.keyRejectedAt = nil
-            return data
+            return try await send(request, isStreamed: isStreamed)
         } catch {
             if case AppError.grading(.invalidAPIKey) = error { settings.keyRejectedAt = clock.now }
             throw error

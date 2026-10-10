@@ -57,7 +57,10 @@ public struct SettingsView: View {
             await ambient.loadChoices()
         }
         // The study rules decide what deck pages show, so they reload once the settings are put away.
-        .onDisappear { changes.didChange() }
+        .onDisappear {
+            changes.didChange()
+            model.settingsClosed()
+        }
         .errorAlert($model.errorMessage)
     }
 

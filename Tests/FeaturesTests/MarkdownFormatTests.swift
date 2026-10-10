@@ -29,6 +29,13 @@ struct MarkdownFormatTests {
         #expect(apply(.italic, to: "a *[word]* b") == "a [word] b")
     }
 
+    @Test("a selection that takes in its markers is read as the text between them")
+    func selectedMarkers() {
+        #expect(apply(.bold, to: "a [**word**] b") == "a [word] b")
+        #expect(apply(.italic, to: "a [***word***] b") == "a **[word]** b")
+        #expect(apply(.bold, to: "[*]") == "**[*]**", "a lone asterisk is text")
+    }
+
     @Test("bold on italic text makes both, and each can then be removed alone")
     func combined() {
         #expect(apply(.bold, to: "*[word]*") == "***[word]***")
