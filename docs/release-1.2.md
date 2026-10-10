@@ -56,3 +56,38 @@ Continue down and the other button sits higher.
 
 **Done when:** on the Mac, Continue and the button beside it sit on one line, with the same gap above the row as
 there is now above Continue.
+
+---
+
+## 3. Ambient mode stops asking a card you keep putting off
+
+**Status:** planned. Mac only (the iPad and iPhone have no Later).
+
+**Problem.** A card that takes too long to answer in passing, better suited to a study session, kept coming back in
+ambient mode, and was put off with **Later** each time. That is by design today: Later lets the card come back at
+the next ambient card (`AmbientViewModel.later()`), and since ambient mode always shows the most worthwhile card, the
+same one is chosen again until it is answered. Reported from using 1.1.
+
+**Decision (2026-10-10).** Later sends the card to the back, and a card put off three times is left to study
+sessions. No per-card setting (which would need a new synced field and an iCloud schema change).
+
+**What changes**
+- **Later sends the card to the back:** it counts as shown, so every other card in scope has a turn before it can
+  come back, as with a card that was answered.
+- **Put off three times, it is skipped:** ambient mode no longer asks it. The three need not be in a row.
+- **It comes back after a study session:** answering the card in a session clears its count, so ambient mode can ask
+  it again. A card is not dropped from ambient mode for good.
+- The counts are kept on this device with the other ambient settings, not synced, and never in the card.
+- If every card in scope has been skipped, ambient mode shows nothing, as when there are no cards, rather than
+  bringing a skipped card back.
+
+**Not doing:** an "Include in ambient mode" switch per card; changing which card is most worthwhile.
+
+**Tests**
+- After Later, every other card is shown before the same card again.
+- A card put off three times is not shown again; one put off twice still is.
+- Answering it in a session clears the count, and ambient mode can show it again.
+- With only skipped cards in scope, no card is shown.
+
+**Done when:** a card put off with Later three times stops appearing in ambient mode on the Mac, and comes back after
+it has been answered in a study session.
