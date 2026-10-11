@@ -104,7 +104,7 @@ Use the **Free Spaced Repetition Scheduler (FSRS)**. It is the current open stan
 
 If a card has no written explanation, the reveal shows the answer alone, and the card editor nudges the author to write an explanation (a non-blocking hint, since the explanation is what the user sees when they don't know). An optional on-demand "Explain this" LLM button for cards without an explanation is a Stage 3 stretch.
 
-The user can **override** the LLM's verdict with one tap ("I actually knew this" / "I got this wrong"). Overrides are stored, and they also help tune the thresholds and prompt later. **Ambient reviews are lighter evidence** (decided): a correct ambient answer is capped at Good (never Easy), a wrong one counts in full, and ambient reviews do not count towards the "deck learnt" evidence rule in §4.3 (only session reviews do).
+The user can **override** a generous verdict with one tap ("I got this wrong"); since 1.2 a low grade cannot be raised. Overrides are stored, and they also help tune the thresholds and prompt later. **Ambient reviews are lighter evidence** (decided): a correct ambient answer is capped at Good (never Easy), a wrong one counts in full, and ambient reviews do not count towards the "deck learnt" evidence rule in §4.3 (only session reviews do).
 
 ### 4.3 "Has the deck been learnt?" — outcome-based mastery
 A deck is **suggested as learnt** when *all* of these hold (thresholds are settings with sensible defaults):

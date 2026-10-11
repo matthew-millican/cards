@@ -28,7 +28,7 @@ struct AmbientViewModelTests {
         try #require(question.options.first { $0.id == question.correctOptionID })
     }
 
-    @Test("Later hides the card and lets it come back next time; dismissing gives the other cards a turn first")
+    @Test("Later hides the card and sends it to the back, so the other cards have a turn first")
     func later() async throws {
         let (deck, _) = try await deckWithCard(prompt: "First")
         var second = harness.mcCard(deckID: deck.id, prompt: "Second")
@@ -41,11 +41,42 @@ struct AmbientViewModelTests {
         model.later()
         #expect(model.phase == .idle)
         await model.showNextCard()
-        #expect(shownQuestion(model)?.prompt == "First")
-
-        model.dismiss()
-        await model.showNextCard()
         #expect(shownQuestion(model)?.prompt == "Second")
+    }
+
+    @Test("a card put off three times is no longer asked; one put off twice still is")
+    func skippedAfterThreePutOffs() async throws {
+        let (_, card) = try await deckWithCard(prompt: "Long one")
+        let model = harness.ambient()
+
+        for _ in 1...2 {
+            await model.showNextCard()
+            #expect(shownQuestion(model)?.card.id == card.id)
+            model.later()
+        }
+        await model.showNextCard()
+        #expect(shownQuestion(model)?.card.id == card.id, "put off twice, it is still asked")
+        model.later()
+
+        await model.showNextCard()
+        #expect(model.phase == .idle, "with only a skipped card in scope, nothing is shown")
+        #expect(harness.ambientSettings.isSkipped(card.id))
+    }
+
+    @Test("answering a skipped card in a study session lets ambient mode ask it again")
+    func sessionClearsPutOffs() async throws {
+        let (_, card) = try await deckWithCard()
+        for _ in 1...AmbientSettings.putOffsBeforeSkipping { harness.ambientSettings.recordPutOff(card.id) }
+        #expect(harness.ambientSettings.isSkipped(card.id))
+
+        let session = StudySessionViewModel(environment: harness.environment())
+        await session.start()
+        guard case .asking(let question) = session.phase else {
+            Issue.record("no card in the session")
+            return
+        }
+        try await session.choose(correctOption(question))
+        #expect(!harness.ambientSettings.isSkipped(card.id))
     }
 
     @Test("a multiple-choice card is shown, and written cards never are")

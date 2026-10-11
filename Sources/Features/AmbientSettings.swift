@@ -25,6 +25,34 @@ public struct AmbientSettings: @unchecked Sendable {
         nonmutating set { defaults.set(newValue, forKey: "ambient.plannedTimes") }
     }
 
+    /// A card put off with Later this many times is left to study sessions, until it is answered in one.
+    public static let putOffsBeforeSkipping = 3
+
+    /// Whether ambient mode has stopped asking the card because it was put off too often.
+    public func isSkipped(_ cardID: UUID) -> Bool {
+        putOffCounts[cardID.uuidString, default: 0] >= Self.putOffsBeforeSkipping
+    }
+
+    public func recordPutOff(_ cardID: UUID) {
+        var counts = putOffCounts
+        counts[cardID.uuidString, default: 0] += 1
+        putOffCounts = counts
+    }
+
+    /// The card was answered in a study session, so ambient mode may ask it again.
+    public func clearPutOffs(_ cardID: UUID) {
+        guard putOffCounts[cardID.uuidString] != nil else { return }
+        var counts = putOffCounts
+        counts[cardID.uuidString] = nil
+        putOffCounts = counts
+    }
+
+    /// How many times each card has been put off with Later, by card id.
+    private var putOffCounts: [String: Int] {
+        get { defaults.dictionary(forKey: "ambient.putOffs") as? [String: Int] ?? [:] }
+        nonmutating set { defaults.set(newValue, forKey: "ambient.putOffs") }
+    }
+
     /// Only the latest day's count is kept, so nothing builds up over time.
     public func shownCount(on date: Date) -> Int {
         defaults.string(forKey: "ambient.shownDay") == Self.dayName(date)

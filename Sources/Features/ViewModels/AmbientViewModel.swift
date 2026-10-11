@@ -147,14 +147,14 @@ public final class AmbientViewModel: ViewModel {
         }
     }
 
-    /// The multiple-choice cards ambient mode can ask, with their decks' titles. Also brings the cards' schedules and
-    /// exam dates up to date.
+    /// The multiple-choice cards ambient mode can ask, with their decks' titles, leaving out those put off too often.
+    /// Also brings the cards' schedules and exam dates up to date.
     func ambientCards() async throws -> [(card: Card, deckTitle: String)] {
         var candidates: [(card: Card, deckTitle: String)] = []
         for deck in try await decks.decks() where deck.status == .active && config.scope.includes(deck) {
             examDates[deck.id] = deck.examDate
             candidates += try await cards.cards(deckID: deck.id)
-                .filter { $0.content.kind == .multipleChoice }
+                .filter { $0.content.kind == .multipleChoice && !settings.isSkipped($0.id) }
                 .map { (card: $0, deckTitle: deck.title) }
         }
         states = try await reviews.memoryStates()
@@ -180,9 +180,10 @@ public final class AmbientViewModel: ViewModel {
         openedNotificationID = nil
     }
 
-    /// Hides the card without an answer, and lets it come back next time instead of after every other card.
+    /// Hides the card without an answer. It goes to the back, as if it had been answered, and once it has been put
+    /// off too often ambient mode leaves it to study sessions.
     public func later() {
-        if case .asking(let question) = phase { alreadyShown.remove(question.card.id) }
+        if case .asking(let question) = phase { settings.recordPutOff(question.card.id) }
         phase = .idle
     }
 

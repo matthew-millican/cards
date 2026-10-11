@@ -102,6 +102,7 @@ public final class StudySessionViewModel: ErrorReporting {
     private let grader: any AnswerGrader
     private let clock: any AppClock
     private let settings: StudySettings
+    private let ambientSettings: AmbientSettings
     private let fsrs = FSRS()
 
     private var queue: [Card] = []
@@ -119,6 +120,7 @@ public final class StudySessionViewModel: ErrorReporting {
 
     public init(environment: AppEnvironment) {
         settings = environment.studySettings
+        ambientSettings = environment.ambientSettings
         sessionSize = environment.studySettings.sessionSize
         newCardLimit = environment.studySettings.newCardLimit
         decks = environment.decks
@@ -204,10 +206,10 @@ public final class StudySessionViewModel: ErrorReporting {
         await saveWritten(question, answer, rating: Rating(score: grade.score), overridden: false)
     }
 
-    /// Replaces the grader's verdict with the user's own: they knew it, or got it wrong.
-    public func override(knewIt: Bool) async {
+    /// Replaces a generous grade with the user's own verdict: they got it wrong.
+    public func markWrong() async {
         guard case .reviewing(let question, let answer) = phase, answer.grade != nil else { return }
-        await saveWritten(question, answer, rating: knewIt ? .good : .again, overridden: true)
+        await saveWritten(question, answer, rating: .again, overridden: true)
     }
 
     /// Judges the answer themself, when grading was not possible.
@@ -302,6 +304,8 @@ public final class StudySessionViewModel: ErrorReporting {
             guard await attempt({ try await reviews.record(event, state: newState) }) else { return false }
             states[card.id] = newState
         }
+        // Answered in a session, a card ambient mode left out because it kept being put off can be asked there again.
+        ambientSettings.clearPutOffs(card.id)
         answered += 1
         switch outcome {
         case .correct: results.correct += 1

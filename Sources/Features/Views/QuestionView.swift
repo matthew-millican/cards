@@ -161,7 +161,8 @@ struct ChoiceQuestionView: View {
         ScaledVStack(alignment: .leading, spacing: 12) {
             ResultLabel(outcome: outcome)
             AnswerKey(question: question)
-            ContinueButton { model.next() }
+            // Apart from the explanation above it, so the explanation reads on its own.
+            ContinueButton { model.next() }.scaledPadding(.top, 12)
         }
     }
 }
@@ -191,7 +192,5 @@ struct ContinueButton: View {
             .keyboardShortcut(.defaultAction)
             .buttonStyle(.prominent)
             .accessibilityIdentifier("continueButton")
-            // Apart from the explanation above it, so the explanation reads on its own.
-            .scaledPadding(.top, 12)
     }
 }

@@ -71,16 +71,14 @@ struct ReviewView: View {
                 title: "You covered", points: grade.matchedPoints, systemImage: "checkmark.circle", color: .success)
             PointList(title: "You missed", points: grade.missingPoints, systemImage: "xmark.circle", color: .warning)
             AnswerKey(question: question)
+            // The space above is the row's, so the buttons in it stay level.
             FittingStack {
                 ContinueButton { Task { await model.accept() } }
                 if rating >= .good {
-                    Button("I got this wrong") { Task { await model.override(knewIt: false) } }
-                        .accessibilityIdentifier("overrideButton")
-                } else {
-                    Button("I actually knew this") { Task { await model.override(knewIt: true) } }
+                    Button("I got this wrong") { Task { await model.markWrong() } }
                         .accessibilityIdentifier("overrideButton")
                 }
-            }
+            }.scaledPadding(.top, 12)
         }
     }
 
@@ -114,7 +112,7 @@ struct RevealedWrittenView: View {
         QuestionFrame(model: model, question: question, isAnswered: true) {
             ResultLabel(outcome: .dontKnow)
             AnswerKey(question: question)
-            ContinueButton { model.next() }
+            ContinueButton { model.next() }.scaledPadding(.top, 12)
         }
     }
 }

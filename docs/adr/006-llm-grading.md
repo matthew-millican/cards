@@ -9,7 +9,7 @@
 - **Structured output:** `output_config.format` with a JSON schema returns `score`, `feedback`, `matched_points` and `missing_points`. The schema cannot limit the score to 0...1, so the grader checks it, and any reply that is cut short, refused or malformed is an `unusableResponse`.
 - **Prompt injection:** the question, reference answer, notes, outcomes and the student's answer travel as fields of one JSON object, so the answer cannot close a delimiter or pose as an instruction. The system prompt also says to treat them as material to grade. The prompt carries a version number stored with every grade.
 - **Failures:** rate limits, server errors and timeouts are retried twice with a short wait. Everything else fails at once with a readable message, and the study flow lets the user try again or judge their own answer, so a session is never blocked.
-- **User in control:** the user can accept the grade or replace it (I actually knew this / I got this wrong). A review is saved only when they choose.
+- **User in control:** the user can accept the grade or, when it is Good or better, mark the answer wrong (I got this wrong); a low grade cannot be raised (since 1.2). A review is saved only when they choose.
 - **Key:** kept in the Keychain on this device only (never synced), checked against Anthropic (a free request) before it is saved, and never logged. Nothing about an answer is logged either.
 
 **Spend control, in two layers**

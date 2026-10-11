@@ -120,27 +120,11 @@ struct WrittenAnswerSessionTests {
         #expect(model.totalCards == 2)
     }
 
-    @Test("'I actually knew this' overrides a poor grade with good and marks it overridden")
-    func overrideKnewIt() async throws {
-        let (harness, model, deck) = try await askingWrittenCard()
-        let low = Grade(
-            score: 0.3, feedback: "No.", matchedPoints: [], missingPoints: ["x"], model: "m", promptVersion: 1)
-        await harness.grader.respond(with: .success(low))
-        await model.submitAnswer("terse")
-        await model.override(knewIt: true)
-
-        let event = try await lastEvent(harness, deck)
-        #expect(event.rating == .good)
-        #expect(event.outcome == .correct)
-        #expect(event.freeText?.overridden == true)
-        #expect(event.freeText?.grade == low)
-    }
-
     @Test("'I got this wrong' overrides a good grade with again")
     func overrideWrong() async throws {
         let (harness, model, deck) = try await askingWrittenCard()
         await model.submitAnswer("lucky")
-        await model.override(knewIt: false)
+        await model.markWrong()
         let event = try await lastEvent(harness, deck)
         #expect(event.rating == .again)
         #expect(event.outcome == .incorrect)
@@ -183,13 +167,13 @@ struct WrittenAnswerSessionTests {
         #expect(event.freeText == FreeTextAnswer(text: "my answer", grade: nil, overridden: false))
     }
 
-    @Test("accepting and overriding are refused when there is no grade, and self-grading when there is one")
+    @Test("accepting and marking wrong are refused when there is no grade, and self-grading when there is one")
     func wrongControlsIgnored() async throws {
         let (harness, model, deck) = try await askingWrittenCard()
         await harness.grader.respond(with: rateLimited)
         await model.submitAnswer("answer")
         await model.accept()
-        await model.override(knewIt: true)
+        await model.markWrong()
         #expect(try await harness.store.events(deckID: deck.id).isEmpty)
 
         await harness.grader.respond(with: .success(FakeGrader.defaultGrade))

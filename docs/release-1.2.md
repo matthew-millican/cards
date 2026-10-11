@@ -10,7 +10,7 @@ Each item has a status: *planned*, *built* (with the date) or *dropped* (with th
 
 ## 1. Remove "I actually knew this"
 
-**Status:** planned
+**Status:** built (2026-10-11).
 
 **Problem.** After a written answer is graded by AI, a grade below Good offers **I actually knew this**, which records
 the card as Good whatever the grade said. The owner does not want it (decided 2026-10-10).
@@ -38,7 +38,7 @@ on a good grade.
 
 ## 2. The buttons beside Continue line up with it on the Mac
 
-**Status:** planned
+**Status:** built (2026-10-11). Not yet checked by eye on the Mac.
 
 **Problem.** On the Mac, after a written answer is graded, **I got this wrong** (and, until item 1, **I actually knew
 this**) sits beside **Continue** but not level with it. Reported from using 1.1.
@@ -61,7 +61,7 @@ there is now above Continue.
 
 ## 3. Ambient mode stops asking a card you keep putting off
 
-**Status:** planned. Mac only (the iPad and iPhone have no Later).
+**Status:** built (2026-10-11). Mac only (the iPad and iPhone have no Later).
 
 **Problem.** A card that takes too long to answer in passing, better suited to a study session, kept coming back in
 ambient mode, and was put off with **Later** each time. That is by design today: Later lets the card come back at
@@ -96,7 +96,7 @@ it has been answered in a study session.
 
 ## 4. Tapping an ambient notification crashes Cadence on the iPhone
 
-**Status:** planned. iOS only.
+**Status:** built (2026-10-11). iOS only. To confirm on a real iPhone: the simulator never showed the crash.
 
 **Problem.** Tapping an ambient notification on the iPhone still crashes Cadence in 1.1 (build 3), with the new
 design of 1.1 item 4. Reported from TestFlight on 2026-10-10 with a crash log: an iPhone 16 Pro on iOS 26.6.2,
@@ -126,5 +126,4 @@ thread because the delegate's methods are `nonisolated async`, so their completi
 **Done when:** tapping an ambient notification on the iPhone opens its card, from a closed app too, with no crash in
 TestFlight's crash reports for the build with the fix.
 
-**To decide.** Whether this goes out on its own, as 1.1.1, rather than wait for the rest of 1.2: ambient mode on the
-iPhone is unusable until it does.
+**Decided (2026-10-11):** it goes out with the rest of 1.2, not on its own as 1.1.1.
