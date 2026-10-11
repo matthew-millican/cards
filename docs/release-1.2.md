@@ -91,3 +91,40 @@ sessions. No per-card setting (which would need a new synced field and an iCloud
 
 **Done when:** a card put off with Later three times stops appearing in ambient mode on the Mac, and comes back after
 it has been answered in a study session.
+
+---
+
+## 4. Tapping an ambient notification crashes Cadence on the iPhone
+
+**Status:** planned. iOS only.
+
+**Problem.** Tapping an ambient notification on the iPhone still crashes Cadence in 1.1 (build 3), with the new
+design of 1.1 item 4. Reported from TestFlight on 2026-10-10 with a crash log: an iPhone 16 Pro on iOS 26.6.2,
+the app launched by the tap and stopped 0.16 seconds later. The crash in 1.0 when a notification was tapped was very
+likely the same.
+
+**Cause (from the crash log).** The crash is in UIKit, not in Cadence's own code: an assertion that UIKit work runs
+on the main thread fails. Thread 2, a background thread of Swift's task pool, runs the Objective-C wrapper of
+`AmbientNotificationDelegate.userNotificationCenter(_:didReceive:)` as it hands back to iOS (the completion handler
+of the system's callback). iOS then updates the app's snapshot and state restoration
+(`_updateSnapshotAndStateRestorationWithAction`), which must happen on the main thread. It runs on the background
+thread because the delegate's methods are `nonisolated async`, so their completion runs wherever the task ended.
+
+**What changes**
+- The delegate conforms to `UNUserNotificationCenterDelegate` on the main actor (`@MainActor
+  UNUserNotificationCenterDelegate`, an isolated conformance), and its methods are no longer `nonisolated`. The
+  system's callbacks, and their completion, then run on the main thread. This was checked to compile for iOS;
+  making the methods main-actor isolated without it does not compile, as the notification types are not `Sendable`.
+- The same applies to `willPresent`, which shows notifications while the app is open.
+- The tap is handed on as now: it waits until the library is open, then opens the card.
+
+**Tests**
+- No unit test can show the thread the system calls back on. Manual, on a real iPhone (the simulator did not show
+  the crash): tap a notification with Cadence closed, in the background and open; and a second time on the same
+  notification.
+
+**Done when:** tapping an ambient notification on the iPhone opens its card, from a closed app too, with no crash in
+TestFlight's crash reports for the build with the fix.
+
+**To decide.** Whether this goes out on its own, as 1.1.1, rather than wait for the rest of 1.2: ambient mode on the
+iPhone is unusable until it does.
