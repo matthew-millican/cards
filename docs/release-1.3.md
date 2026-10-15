@@ -124,7 +124,7 @@ with it off.
 
 ## 4. A way back from "What to study" on the iPhone
 
-**Status:** planned. iOS (the Mac's sidebar is always there to leave by).
+**Status:** built (2026-10-15). Checked in the iPhone simulator. iOS shows Cancel as ✕ in the bar's round button, which cut the word off.
 
 **Problem.** On the iPhone, **Choose What to Study…** opens the "What to study" screen with no way back: no back
 button, no Cancel. The only way out is to start a session. Reported from TestFlight with a screenshot (1.2).
@@ -136,7 +136,8 @@ starts, so the button is hidden there too, where there is nothing to lose.
 **What changes**
 - "What to study" has a **Cancel** button in the navigation bar (the cancel position), which closes it and goes back
   to where it was opened from (Today, or the deck), as Done does at the end of a session.
-- The back button stays hidden only once the session has started; End Session remains the way out of a session.
+- The back button stays hidden: going back would leave the app in study mode with nothing on screen. Cancel is the
+  way out before a session starts, End Session once it has.
 - On the iPad the same Cancel shows; on the Mac nothing changes.
 
 **Tests:** none for the view itself; checked by hand on the iPhone: open Choose What to Study… from Today and

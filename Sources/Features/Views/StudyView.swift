@@ -50,8 +50,19 @@ public struct StudyView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .navigationTitle(model.isPractice ? "Practice" : "Study")
             #if os(iOS)
-                // A session ends with End Session; going back would leave it running out of sight.
+                // A session ends with End Session; going back would leave it running out of sight. Before it starts,
+                // Cancel leaves "What to study" without starting one.
                 .navigationBarBackButtonHidden()
+                .toolbar {
+                    if model.phase == .setup {
+                        ToolbarItem(placement: .cancellationAction) {
+                            // An icon, as iOS shows Cancel in the bar's round button, which cuts off longer text.
+                            Button("Cancel", systemImage: "xmark", action: onDone)
+                                .labelStyle(.iconOnly)
+                                .accessibilityIdentifier("cancelStudyButton")
+                        }
+                    }
+                }
             #endif
             .task { if startsAtOnce { await model.start() } }
             .errorAlert($model.errorMessage)
