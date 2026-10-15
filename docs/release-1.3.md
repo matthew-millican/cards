@@ -119,3 +119,28 @@ mostly plain prose.
 
 **Done when:** a typing slip in a written answer is corrected on a device with autocorrect on, and left alone on one
 with it off.
+
+---
+
+## 4. A way back from "What to study" on the iPhone
+
+**Status:** planned. iOS (the Mac's sidebar is always there to leave by).
+
+**Problem.** On the iPhone, **Choose What to Study…** opens the "What to study" screen with no way back: no back
+button, no Cancel. The only way out is to start a session. Reported from TestFlight with a screenshot (1.2).
+
+**Cause.** `StudyView` hides the back button on iOS (`navigationBarBackButtonHidden`) so that a session under way is
+not left running out of sight; it is ended with End Session. The same view shows "What to study" before the session
+starts, so the button is hidden there too, where there is nothing to lose.
+
+**What changes**
+- "What to study" has a **Cancel** button in the navigation bar (the cancel position), which closes it and goes back
+  to where it was opened from (Today, or the deck), as Done does at the end of a session.
+- The back button stays hidden only once the session has started; End Session remains the way out of a session.
+- On the iPad the same Cancel shows; on the Mac nothing changes.
+
+**Tests:** none for the view itself; checked by hand on the iPhone: open Choose What to Study… from Today and
+Cancel, then start a session and see that it still has no back button.
+
+**Done when:** "What to study" can be left without starting a session on the iPhone, and a session under way still
+ends only with End Session.
