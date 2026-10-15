@@ -37,3 +37,51 @@ empty (`AmbientQuestionView` shows nothing for `.idle`).
   until it is answered and Done is tapped.
 
 **Done when:** a tapped notification's card stays on screen on the iPhone until it is answered and closed.
+
+---
+
+## 2. The first ambient card on the iPhone: "Next card in 0 seconds"
+
+**Status:** planned. iOS only.
+
+**Problem.** Turning ambient mode on, on the iPhone, says "Next card in 0 seconds", and it keeps saying so. Reported
+from TestFlight with a screenshot on 2026-10-15.
+
+**Cause (from the code).** The notifications are planned from the last card shown today
+(`AmbientViewModel.planNotifications`, `AmbientSchedule.upcoming`). With none shown yet today there is no last card,
+so the first is planned for **now**, and the status shows that time. Worse, it is added to iOS as a notification at
+a time that has passed by the time iOS has it, which iOS may never deliver; the first card can then be missing. On
+the Mac the first card comes one interval after ambient mode is turned on (`setRunning` sets `lastShown` to now).
+
+**What changes**
+- As on the Mac, the first card comes **one interval after ambient mode is turned on**. The time it was turned on is
+  kept on the device; notifications are planned from the later of that and the last card shown today.
+- Planning again when the app is opened does not push the first card back: it plans from the time ambient mode was
+  turned on, not from the time the app was opened.
+- The status never shows a time that has passed: it says when the next planned notification is due.
+
+**Tests**
+- Turned on with nothing shown today, the first card is one interval later, and the status says so.
+- Planning again a few minutes later keeps the same first time.
+- With cards shown today, the next is an interval after the last, as now.
+
+**Done when:** turning ambient mode on, on the iPhone, says "Next card in 30 minutes" (with a 30-minute interval) and
+a notification arrives then.
+
+---
+
+## 3. "What to study" leaves with the app's Back button, not ✕
+
+**Status:** planned. iOS.
+
+**Problem.** 1.3 item 4 gave "What to study" a ✕ to leave it. Everywhere else in the app the way back is the round
+**Back** button with a chevron (‹), so the ✕ looks out of place. Reported from TestFlight with a screenshot (1.3).
+
+**What changes**
+- The ✕ becomes the same chevron as the Back button elsewhere (`chevron.left`, in the same place), read by VoiceOver
+  as "Back". It does what it does now: leaves "What to study" without starting a session.
+- Once a session has started there is still no Back button; End Session is the way out.
+
+**Tests:** none; checked by hand on the iPhone, beside a deck page's Back button.
+
+**Done when:** "What to study" has the same Back button as the rest of the app.
