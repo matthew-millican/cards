@@ -1,0 +1,65 @@
+# Cadence 1.3 — fixes and improvements
+
+The release after 1.2. A set of small, independent changes, each built, tested and reviewed on its own, in the order
+listed. The same rules apply as in `implementation-guideline.md`: plain code, behind protocols where it touches the
+outside world, `make check` green, and docs and ADRs kept up to date.
+
+Each item has a status: *planned*, *built* (with the date) or *dropped* (with the reason).
+
+---
+
+## 1. Choose which cards ambient mode asks
+
+**Status:** planned
+
+**Problem.** Some multiple-choice cards need working through. Asked in passing, in ambient mode, there is no time to,
+so the answer comes from remembering which option was right last time rather than from the material. Such cards
+belong in study sessions only. Reported from using 1.2.
+
+**Decisions (2026-10-15)**
+- Each multiple-choice card has a **Show in ambient mode** setting, on by default, that **syncs with the card**: turned
+  off on the Mac, the iPhone's notifications stop asking it too, and it survives export and backups.
+- **Later no longer skips a card by itself** (1.2 item 3). It only sends the card to the back. After three Laters
+  the card **suggests** turning it off instead, so the user decides and no card disappears unexplained.
+
+**What changes**
+- **On the ambient card:** a **Don't Show in Ambient Mode** button beside Later, on the Mac's card and on the card a
+  tapped notification opens on the iPad and iPhone. It turns the setting off, hides the card, and is not a review.
+- **After three Laters:** the card shows a line, "You've put this off a few times. Leave it to study sessions?", with
+  the same button. Answering the card, in any mode, resets the count (kept on the device, as now).
+- **In the card editor:** a **Show in ambient mode** switch for multiple-choice cards, so a card can be turned back on
+  (and off by hand). Written cards are never asked in ambient mode, so they do not show it.
+- **In the deck's card list:** a small mark on cards left out of ambient mode, so they can be found.
+- **Ambient mode** (the Mac's cards and the planned notifications) leaves out cards with the setting off. If every
+  card in scope is off, it shows nothing, as when there are no cards.
+- **The 1.2 auto-skip goes:** `AmbientSettings.isSkipped` and the filtering on it are removed; the put-off count stays,
+  for the suggestion.
+
+**The data**
+- `Card` gains `showsInAmbient: Bool`, true by default.
+- **A new database version (V7)** adds the field to the card record with a default of true, so existing cards keep
+  being asked. Migrating from V6 is lightweight; the V6 schema is frozen as V4 and V5 are.
+- **iCloud:** the new field (`CD_showsInAmbient`) is added to `docs/cloudkit-schema.ckdb`, and to the Development and
+  Production schemas in the CloudKit Console **before** the build is released (the 1.0 sync failure came from missing
+  fields). The schema test covers it.
+- **Backups and export:** the field is written, and read when present; files without it (older versions) mean true.
+  The backup format version stays 1, since older versions ignore a field they do not know.
+- **Older versions on another device:** a device still on 1.2 ignores the setting, and keeps asking such cards, until
+  it is updated. Noted in the release notes.
+
+**Possible later:** the card generator marking involved multi-step questions as not for ambient mode when it writes
+them. Not in 1.3.
+
+**Tests**
+- A card with the setting off is never shown on the Mac, nor planned as a notification; turning it back on brings it
+  back.
+- Don't Show in Ambient Mode turns the setting off, saves the card, hides it, and records no review.
+- Three Laters show the suggestion; answering the card clears the count; Later alone never hides a card for good.
+- The editor's switch appears for multiple-choice cards only and saves the setting.
+- Migration from V6 keeps every card, with the setting on; a backup without the field restores with it on, and a
+  backup with it off restores it off.
+- The CloudKit schema test includes the new field.
+
+**Done when:** a card turned off from the ambient card, on any device, is no longer asked in ambient mode on the
+Mac, iPad or iPhone, can be turned back on in the card editor, and three Laters suggest turning a card off rather than
+hiding it.
