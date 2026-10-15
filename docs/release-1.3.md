@@ -144,3 +144,30 @@ Cancel, then start a session and see that it still has no back button.
 
 **Done when:** "What to study" can be left without starting a session on the iPhone, and a session under way still
 ends only with End Session.
+
+---
+
+## 5. Settings follows the text size on the iPhone and iPad
+
+**Status:** planned. iOS (the Mac's Settings window follows it).
+
+**Problem.** On the iPhone, moving the **Text size** slider in Settings resizes text throughout the app, but not in
+Settings itself: at 115% its text stays at the standard size, the sample sentence included. Reported from TestFlight
+with a screenshot (1.2).
+
+**Cause (to confirm first).** The text size reaches the app's screens as the iOS text size (`dynamicTypeSize`) and a
+scale for Cadence's own fonts (`textScale`), both set once around the app (`styled(by:)`). Settings on iOS is a sheet
+holding a `TabView`, with each tab a `Form`. Either the sheet or the tabs do not pass the size on, or they pass it on
+only when Settings is next opened. First step: in the simulator, move the slider, then close and reopen Settings, to
+see which; and check the app's other sheets (New Card, New Deck) do follow it.
+
+**What changes**
+- Settings applies the text size inside the sheet, around the tabs, as the app's main screen does, so every tab
+  resizes as the slider moves. If the other sheets turn out the same, the fix goes where all sheets are styled
+  (`themedSheet`) rather than in Settings alone.
+- The slider's sample sentence shows the size chosen, as it does on the Mac.
+
+**Tests:** none; layout. Checked by hand on the iPhone and iPad: move the slider and see Settings' text, and the
+other sheets', change with it, at the smallest and largest sizes.
+
+**Done when:** Settings on the iPhone and iPad resizes with the slider, as the rest of the app does.
