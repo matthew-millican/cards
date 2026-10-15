@@ -165,3 +165,43 @@ avoid them all and still lean on a name, label or example only the document expl
 
 **Done when:** cards made from a textbook no longer refer to its examples, figures or labels without saying what they
 are, and Suggest a Rewrite fixes one that does.
+
+---
+
+## 6. Cards made by AI write their maths as LaTeX again
+
+**Status:** planned
+
+**Problem.** Cards made from documents have stopped putting their maths between `$…$`, so it shows as raw text:
+"The chain rule writes P(w_1:n) as a product of P(w_k|w_{k-1})…", with underscores and braces on show. Reported
+from using 1.3 (a written card, in the reference answer).
+
+**Likely cause (to confirm).** The generator's instruction is one line, "Write mathematics as LaTeX between $ signs",
+which since 1.1 (release 1.1 item 2, prompt version 2) is followed by a long list of LaTeX commands the app cannot
+draw. The list may read as "LaTeX is risky here", and "mathematics" may not be taken to cover notation in a sentence,
+such as P(w_k|w_{k-1}). First step: make cards from the same pages with prompt versions 1 and 2, and see whether
+version 2 is where it stopped.
+
+**What changes**
+- **A firmer instruction** in `GenerationPrompt` (version goes up), in every text field (question, options, reference
+  answer, grading notes, explanation): every formula, variable, probability, subscript or symbol is LaTeX between
+  `$…$`, even a short one inside a sentence, such as $P(w_k \mid w_{k-1})$; plain-text notation such as P(w_1:n)
+  shows as raw characters. With one example of each.
+- **The list of commands to avoid** becomes one short line after it, so it reads as a detail rather than a warning
+  (the app draws those commands anyway since 1.1).
+- **The same instruction** in `RewritePrompt`, so Suggest a Rewrite turns raw notation into LaTeX.
+- **A warning in the card editor and in the review of suggested cards:** text outside `$…$` that looks like maths
+  (`_{`, `^{`, a backslash command such as `\frac`, or a letter followed by `_` and a digit) is listed under "LaTeX
+  problems", as "Looks like maths outside $…$", so it is caught before the card is saved.
+
+**Not changing:** cards already made, unless the user asks for a rewrite.
+
+**Tests**
+- The maths-outside-`$` warning finds `P(w_k|w_{k-1})`, `x^{2}` and `\frac{a}{b}` outside `$…$`, and not the same
+  inside it, nor ordinary text with an underscore in a word (`file_name`) or a price (`$5`).
+- The prompts carry the instruction and their versions went up.
+- Manual, costing a few cents of API credit: make cards from the same textbook pages before and after, and check the
+  maths is drawn.
+
+**Done when:** cards made from a maths-heavy document draw their notation, and a card with raw notation is flagged
+in the editor.
