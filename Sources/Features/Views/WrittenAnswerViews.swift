@@ -10,7 +10,7 @@ struct WrittenQuestionView: View {
     var body: some View {
         QuestionFrame(model: model, question: question) {
             MathTextEditor(
-                title: "Your answer", text: $text, prompt: "Type your answer", minHeight: 110, formatsText: false)
+                title: "Your answer", text: $text, prompt: "Type your answer", minHeight: 110, isCardText: false)
             FittingStack {
                 Button("Submit Answer") { Task { await model.submitAnswer(text) } }
                     .keyboardShortcut(.return, modifiers: .command)

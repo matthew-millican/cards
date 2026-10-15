@@ -6,8 +6,9 @@ struct MathTextEditor: View {
     @Binding var text: String
     let prompt: String
     var minHeight: CGFloat = 70
-    /// Whether ⌘B and ⌘I format the text: for card text, not for an answer given.
-    var formatsText = true
+    /// Card text, written with LaTeX: ⌘B and ⌘I format it, and autocorrect is off. False for an answer to a card,
+    /// which is mostly prose: there the device's own autocorrect setting applies.
+    var isCardText = true
 
     @State private var selection: TextSelection?
 
@@ -24,10 +25,10 @@ struct MathTextEditor: View {
         ScaledVStack(alignment: .leading, spacing: 6) {
             Text(title).scaledFont(.subheadline).foregroundStyle(.secondaryText)
             TextEditor(text: $text, selection: $selection)
-                .formatsMarkdown(isOn: formatsText, text: $text, selection: $selection)
+                .formatsMarkdown(isOn: isCardText, text: $text, selection: $selection)
                 .scaledFont(.body)
                 // Autocorrect would "fix" LaTeX such as \frac as it is typed.
-                .autocorrectionDisabled()
+                .autocorrectionDisabled(isCardText)
                 .frame(minHeight: minHeight)
                 .scrollContentBackground(.hidden)
                 .overlay(alignment: .topLeading) {

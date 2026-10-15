@@ -96,7 +96,7 @@ in turn, with a confirmation for every one. Reported from using 1.2.
 
 ## 3. Autocorrect when typing a written answer
 
-**Status:** planned
+**Status:** built (2026-10-15). To check by hand with Auto-Correction on and off.
 
 **Problem.** Typing an answer to a written card has autocorrect turned off, whatever the user has chosen for their
 device, so typing slips stay in the answer. Reported from using 1.2.
