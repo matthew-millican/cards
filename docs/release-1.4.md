@@ -85,3 +85,38 @@ a notification arrives then.
 **Tests:** none; checked by hand on the iPhone, beside a deck page's Back button.
 
 **Done when:** "What to study" has the same Back button as the rest of the app.
+
+---
+
+## 4. Choose exactly how many cards to make from a document
+
+**Status:** planned
+
+**Problem.** A dense one-page tutorial, with several questions' worth in it, gave a single card even on
+**Thorough**. Reported from using 1.3.
+
+**Cause.** The number of cards asked for comes from the pages chosen (`GenerationAmount.cards(forPages:)`): Key ideas
+½ a card per page, Standard 1, Thorough 2. One page on Thorough asks for about 2. The generator's instructions
+(`GenerationPrompt`) say to write about that many, "fewer if the pages hold less worth learning. Never pad", so it
+wrote one. The rates suit ordinary lecture slides; for a dense page the page count says little.
+
+**What changes**
+- **A fourth choice, "Exactly…",** beside Key ideas, Standard and Thorough, with a number field and stepper for how
+  many cards, from 1 to 50. It starts at what the chosen pages would give on Standard. The choice and number are
+  remembered, as the other choices are.
+- **The instructions for it** ask for exactly that many cards, one idea each, and fewer only if the pages do not hold
+  that many separate things worth asking. `GenerationPrompt.version` goes up.
+- **When fewer come back,** the screen says so: "Made 4 of the 6 cards asked for: the pages did not hold more."
+- **Across chunks** (a long PDF is sent in parts of at most 20 pages), the number is shared out by each part's pages,
+  every part asking for at least one, and the shares adding up to the number chosen.
+- **The cost estimate** shown before making cards follows the number.
+- The other three choices behave as now.
+
+**Tests**
+- The shares across chunks add up to the number and follow the pages; no part asks for none.
+- The request for "Exactly" carries the number, and the prompt for it asks for exactly that many.
+- The cost estimate grows with the number.
+- The note appears when fewer cards come back than asked for, and not otherwise.
+- The number is kept between 1 and 50, and remembered.
+
+**Done when:** a one-page tutorial set to "Exactly 6" gives six cards, or fewer with a note saying why.
