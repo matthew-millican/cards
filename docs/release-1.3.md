@@ -63,3 +63,31 @@ them. Not in 1.3.
 **Done when:** a card turned off from the ambient card, on any device, is no longer asked in ambient mode on the
 Mac, iPad or iPhone, can be turned back on in the card editor, and three Laters suggest turning a card off rather than
 hiding it.
+
+---
+
+## 2. Delete everything in Recently Deleted at once
+
+**Status:** planned
+
+**Problem.** Recently Deleted empties itself after 30 days, but emptying it sooner means **Delete Now** on each deck
+in turn, with a confirmation for every one. Reported from using 1.2.
+
+**What changes**
+- A **Delete All** button in Recently Deleted (beside Done, in the sheet's actions), shown only when the list is not
+  empty.
+- It asks once, naming how many: "Permanently delete 4 decks and their cards? This cannot be undone." (one deck reads
+  "1 deck"), with **Delete All** as the destructive choice and Cancel.
+- It deletes every deck in the list with its cards, sources and review history, the same as Delete Now does for one
+  (`DeckRepository.purge`), then shows the list empty.
+- If one deck cannot be deleted, the rest still are, the list reloads to show what is left, and the error says so.
+- With sync on, the deletions reach the other devices as Delete Now's do.
+
+**Not changing:** Restore and Delete Now on each deck; the 30 days before a deck is deleted by itself.
+
+**Tests**
+- Delete All removes every deck in the list, with its cards and history, and leaves decks not in the list alone.
+- A failure part-way still deletes the others, reports the error, and the list shows what is left.
+- The button is hidden when the list is empty.
+
+**Done when:** Recently Deleted can be emptied with one button and one confirmation.
