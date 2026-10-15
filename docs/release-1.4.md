@@ -120,3 +120,48 @@ wrote one. The rates suit ordinary lecture slides; for a dense page the page cou
 - The number is kept between 1 and 50, and remembered.
 
 **Done when:** a one-page tutorial set to "Exactly 6" gives six cards, or fewer with a note saying why.
+
+---
+
+## 5. Cards made from a document stand on their own
+
+**Status:** planned
+
+**Problem.** Cards made from a textbook can depend on a worked example in it without saying what the example was:
+"Why does model B (P(red)=0.8) have perplexity 1.89 on the test set, though the branching factor is still 3?" Months
+later, "model B" means nothing. Reported from using 1.3 (Speech and Language Processing, p. 86).
+
+**Cause.** The generator's instructions (`GenerationPrompt`) say a card "should stand on its own: never write
+'according to the text', 'in the lecture' or 'as shown above'". That bans phrases, not the dependence: a card can
+avoid them all and still lean on a name, label or example only the document explains.
+
+**What changes in the generator's instructions** (`GenerationPrompt.version` goes up)
+- **The test, stated:** someone who knows the subject but has never seen this document must be able to understand and
+  answer every question.
+- **Names from the document are defined or left out:** labels such as "model B", "Experiment 2", "Table 3", "the
+  corpus", "the example above" are explained in the question itself or not used; any values the question relies on
+  are written into it.
+- **The idea before the example:** ask about the principle; use a worked example only when it is what should be
+  learnt, and then set it up briefly in the question.
+- **One bad and one good example** in the instructions, the card above and its rewrite: "A language model over three
+  colours gives red probability 0.8. On a test set that is mostly red, why is its perplexity about 1.9 although the
+  branching factor is 3?"
+- **A last check before replying:** read each question as someone who has not read the document, and rewrite or
+  drop any that fail.
+- **References to the document belong in the explanation,** which is read after answering, where "the textbook's
+  example" can help; the card's source is already shown with it.
+
+**What changes in Suggest a Rewrite** (`RewritePrompt.version` goes up)
+- The same test is part of what it checks, so it can repair a card that leans on its source, adding the setup the
+  question needs. It is given the card's source, where there is one, to name in the explanation if useful.
+
+**Not changing:** cards already made, unless the user asks for a rewrite.
+
+**Tests**
+- The prompts state the test, the rule on names and the example pair, and their versions went up.
+- Manual, costing a few cents of the user's API credit: make cards from the same textbook pages before and after the
+  change, and compare a dozen questions by hand for ones that need the document to be understood. Then ask Suggest a
+  Rewrite to fix the card above.
+
+**Done when:** cards made from a textbook no longer refer to its examples, figures or labels without saying what they
+are, and Suggest a Rewrite fixes one that does.
