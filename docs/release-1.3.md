@@ -68,7 +68,7 @@ hiding it.
 
 ## 2. Delete everything in Recently Deleted at once
 
-**Status:** planned
+**Status:** built (2026-10-15).
 
 **Problem.** Recently Deleted empties itself after 30 days, but emptying it sooner means **Delete Now** on each deck
 in turn, with a confirmation for every one. Reported from using 1.2.

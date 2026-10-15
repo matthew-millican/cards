@@ -40,4 +40,11 @@ public final class RecentlyDeletedViewModel: ViewModel {
     public func deletePermanently(_ deck: Deck) async {
         if await mutate({ try await decks.purge(id: deck.id) }) { await load() }
     }
+
+    /// Permanently deletes every deck here, with their cards. A deck that cannot be deleted is reported, and does not
+    /// stop the others. Cannot be undone.
+    public func deleteAll() async {
+        for row in rows { await mutate { try await decks.purge(id: row.deck.id) } }
+        await load()
+    }
 }

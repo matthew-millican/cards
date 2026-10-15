@@ -4,6 +4,7 @@ public import SwiftUI
 public struct RecentlyDeletedView: View {
     @State private var model: RecentlyDeletedViewModel
     @State private var pendingPermanentDelete: Deck?
+    @State private var isConfirmingDeleteAll = false
     private let changes: ChangeTracker
 
     public init(environment: AppEnvironment, changes: ChangeTracker) {
@@ -54,9 +55,23 @@ public struct RecentlyDeletedView: View {
             } message: { _ in
                 Text("The deck and all its cards will be removed. This cannot be undone.")
             }
+            .confirmationDialog(
+                "Permanently delete \(model.rows.count.counted("deck")) and their cards?",
+                isPresented: $isConfirmingDeleteAll, titleVisibility: .visible
+            ) {
+                Button("Delete All", role: .destructive) { Task { await model.deleteAll() } }
+            } message: {
+                Text("This cannot be undone.")
+            }
             .errorAlert($model.errorMessage)
         }
-        .sheetActions { SheetDoneButton() }
+        .sheetActions {
+            if !model.rows.isEmpty {
+                Button("Delete All", role: .destructive) { isConfirmingDeleteAll = true }
+                    .accessibilityIdentifier("deleteAllButton")
+            }
+            SheetDoneButton()
+        }
         #if os(macOS)
             .sheetSized(minWidth: 480)
         #endif
