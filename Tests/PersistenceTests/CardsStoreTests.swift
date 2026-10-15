@@ -33,6 +33,21 @@ extension SwiftDataSuite {
                 createdAt: now)
         }
 
+        @Test("a card left out of ambient mode is saved so, and can be put back")
+        func showsInAmbient() async throws {
+            let store = try makeStore()
+            let deck = makeDeck()
+            try await store.save(deck)
+            var card = mcCard(deckID: deck.id)
+            card.showsInAmbient = false
+            try await store.save(card)
+            #expect(try await store.card(id: card.id)?.showsInAmbient == false)
+
+            card.showsInAmbient = true
+            try await store.save(card)
+            #expect(try await store.card(id: card.id)?.showsInAmbient == true)
+        }
+
         @Test("a card's source is saved with it, can be cleared, and goes when the card is deleted")
         func cardSource() async throws {
             let store = try makeStore()

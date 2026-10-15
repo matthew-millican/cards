@@ -265,6 +265,9 @@ private struct CardRow: View {
                     if card.suspended {
                         Label("Suspended", systemImage: "pause.circle.fill").foregroundStyle(.warning)
                     }
+                    if card.content.kind == .multipleChoice && !card.showsInAmbient {
+                        Label("Not in ambient mode", systemImage: "bell.slash").foregroundStyle(.secondaryText)
+                    }
                     if let details { Text(details).lineLimit(1).foregroundStyle(.secondaryText) }
                 }
                 .scaledFont(.callout)

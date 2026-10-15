@@ -13,6 +13,8 @@ public final class CardEditorViewModel: ViewModel {
     public var referenceAnswer = ""
     public var gradingNotes = ""
     public var selectedOutcomeIDs: Set<UUID> = []
+    /// Whether ambient mode may ask the card. Only multiple-choice cards are asked there.
+    public var showsInAmbient = true
 
     public private(set) var showIssues = false
     public private(set) var isSaving = false
@@ -79,6 +81,7 @@ public final class CardEditorViewModel: ViewModel {
         }
         explanation = card?.explanation ?? ""
         selectedOutcomeIDs = Set(card?.outcomeIDs ?? [])
+        showsInAmbient = card?.showsInAmbient ?? true
         baseline = currentCard
     }
 
@@ -101,6 +104,7 @@ public final class CardEditorViewModel: ViewModel {
             explanation: explanation,
             outcomeIDs: outcomeIDs,
             suspended: suspended,
+            showsInAmbient: showsInAmbient,
             source: source,
             createdAt: createdAt,
             updatedAt: createdAt)

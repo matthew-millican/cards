@@ -59,6 +59,9 @@ public struct Card: Sendable, Equatable, Codable, Identifiable {
     public var outcomeIDs: [UUID]
     /// Suspended cards are never scheduled.
     public var suspended: Bool
+    /// Whether ambient mode may ask it. Only multiple-choice cards are asked there; the user can leave out those
+    /// that need working through.
+    public var showsInAmbient: Bool
     /// The document the card was made from, if it was made from one.
     public var source: CardSource?
     public var createdAt: Date
@@ -71,6 +74,7 @@ public struct Card: Sendable, Equatable, Codable, Identifiable {
         explanation: String? = nil,
         outcomeIDs: [UUID] = [],
         suspended: Bool = false,
+        showsInAmbient: Bool = true,
         source: CardSource? = nil,
         createdAt: Date,
         updatedAt: Date? = nil
@@ -81,9 +85,31 @@ public struct Card: Sendable, Equatable, Codable, Identifiable {
         self.explanation = explanation
         self.outcomeIDs = outcomeIDs
         self.suspended = suspended
+        self.showsInAmbient = showsInAmbient
         self.source = source
         self.createdAt = createdAt
         self.updatedAt = updatedAt ?? createdAt
+    }
+}
+
+extension Card {
+    private enum CodingKeys: String, CodingKey {
+        case id, deckID, content, explanation, outcomeIDs, suspended, showsInAmbient, source, createdAt, updatedAt
+    }
+
+    /// Backups made before `showsInAmbient` was added have no such value: those cards are asked, as they were.
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        deckID = try values.decode(UUID.self, forKey: .deckID)
+        content = try values.decode(CardContent.self, forKey: .content)
+        explanation = try values.decodeIfPresent(String.self, forKey: .explanation)
+        outcomeIDs = try values.decode([UUID].self, forKey: .outcomeIDs)
+        suspended = try values.decode(Bool.self, forKey: .suspended)
+        showsInAmbient = try values.decodeIfPresent(Bool.self, forKey: .showsInAmbient) ?? true
+        source = try values.decodeIfPresent(CardSource.self, forKey: .source)
+        createdAt = try values.decode(Date.self, forKey: .createdAt)
+        updatedAt = try values.decode(Date.self, forKey: .updatedAt)
     }
 }
 

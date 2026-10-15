@@ -25,12 +25,12 @@ public struct AmbientSettings: @unchecked Sendable {
         nonmutating set { defaults.set(newValue, forKey: "ambient.plannedTimes") }
     }
 
-    /// A card put off with Later this many times is left to study sessions, until it is answered in one.
-    public static let putOffsBeforeSkipping = 3
+    /// A card put off with Later this many times suggests leaving it out of ambient mode.
+    public static let putOffsBeforeSuggesting = 3
 
-    /// Whether ambient mode has stopped asking the card because it was put off too often.
-    public func isSkipped(_ cardID: UUID) -> Bool {
-        putOffCounts[cardID.uuidString, default: 0] >= Self.putOffsBeforeSkipping
+    /// Whether the card has been put off often enough to suggest leaving it out of ambient mode.
+    public func suggestsLeavingOut(_ cardID: UUID) -> Bool {
+        putOffCounts[cardID.uuidString, default: 0] >= Self.putOffsBeforeSuggesting
     }
 
     public func recordPutOff(_ cardID: UUID) {
@@ -39,7 +39,7 @@ public struct AmbientSettings: @unchecked Sendable {
         putOffCounts = counts
     }
 
-    /// The card was answered in a study session, so ambient mode may ask it again.
+    /// The card was answered, so the count starts again.
     public func clearPutOffs(_ cardID: UUID) {
         guard putOffCounts[cardID.uuidString] != nil else { return }
         var counts = putOffCounts

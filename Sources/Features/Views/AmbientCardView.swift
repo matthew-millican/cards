@@ -32,7 +32,12 @@ public struct AmbientCardView: View {
                 FittingStack {
                     DontKnowButton { Task { await model.dontKnow() } }
                     Button("Later") { model.later() }
-                        .help("Hide this card, and ask it again next time")
+                        .help("Hide this card until the other cards have had a turn")
+                    LeaveOutOfAmbientButton(model: model)
+                }
+                if model.suggestsLeavingOut {
+                    Text("You've put this off a few times. Leave it to study sessions?")
+                        .scaledFont(.callout).foregroundStyle(.secondaryText)
                 }
                 if let message = model.errorMessage { Text(message).foregroundStyle(.danger) }
                 // The panel never takes the keyboard by itself, so the keys work only after a click.

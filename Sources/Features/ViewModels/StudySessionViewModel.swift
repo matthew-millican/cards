@@ -304,7 +304,7 @@ public final class StudySessionViewModel: ErrorReporting {
             guard await attempt({ try await reviews.record(event, state: newState) }) else { return false }
             states[card.id] = newState
         }
-        // Answered in a session, a card ambient mode left out because it kept being put off can be asked there again.
+        // Answered, a card is no longer one being put off in ambient mode.
         ambientSettings.clearPutOffs(card.id)
         answered += 1
         switch outcome {

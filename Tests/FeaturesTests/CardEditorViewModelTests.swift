@@ -60,6 +60,22 @@ struct CardEditorViewModelTests {
         #expect(saved.outcomeIDs == [deck.outcomes[1].id])
     }
 
+    @Test("the ambient setting loads with the card, and turning it off saves it and counts as an edit")
+    func ambientSetting() async throws {
+        let (harness, deck) = try await setUp()
+        var card = harness.mcCard(deckID: deck.id)
+        try await harness.store.save(card)
+        #expect(editor(harness, deck, card: card).showsInAmbient)
+
+        let model = editor(harness, deck, card: card)
+        model.showsInAmbient = false
+        #expect(model.isDirty)
+        #expect(await model.save())
+        card = try #require(try await harness.store.card(id: card.id))
+        #expect(!card.showsInAmbient)
+        #expect(!editor(harness, deck, card: card).showsInAmbient)
+    }
+
     @Test("a free-text card needs a reference answer and saves grading notes")
     func savesFreeText() async throws {
         let (harness, deck) = try await setUp()

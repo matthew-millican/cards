@@ -12,6 +12,7 @@ DEFINE SCHEMA
         CD_outcomeIDs       BYTES QUERYABLE SORTABLE,
         CD_prompt           STRING QUERYABLE SEARCHABLE SORTABLE,
         CD_scheduleResetAt  TIMESTAMP QUERYABLE SORTABLE,
+        CD_showsInAmbient   INT64 QUERYABLE SORTABLE,
         CD_suspended        INT64 QUERYABLE SORTABLE,
         CD_updatedAt        TIMESTAMP QUERYABLE SORTABLE,
         "___createTime"     TIMESTAMP,

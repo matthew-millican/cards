@@ -10,7 +10,7 @@ Each item has a status: *planned*, *built* (with the date) or *dropped* (with th
 
 ## 1. Choose which cards ambient mode asks
 
-**Status:** planned
+**Status:** built (2026-10-15). Before releasing: add `CD_showsInAmbient` (INT64, queryable, sortable) to `CD_CardRecord` in the CloudKit Console, in Development and then deployed to Production.
 
 **Problem.** Some multiple-choice cards need working through. Asked in passing, in ambient mode, there is no time to,
 so the answer comes from remembering which option was right last time rather than from the material. Such cards

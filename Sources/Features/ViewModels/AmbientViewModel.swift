@@ -147,14 +147,14 @@ public final class AmbientViewModel: ViewModel {
         }
     }
 
-    /// The multiple-choice cards ambient mode can ask, with their decks' titles, leaving out those put off too often.
+    /// The multiple-choice cards ambient mode can ask, with their decks' titles, leaving out those the user left out.
     /// Also brings the cards' schedules and exam dates up to date.
     func ambientCards() async throws -> [(card: Card, deckTitle: String)] {
         var candidates: [(card: Card, deckTitle: String)] = []
         for deck in try await decks.decks() where deck.status == .active && config.scope.includes(deck) {
             examDates[deck.id] = deck.examDate
             candidates += try await cards.cards(deckID: deck.id)
-                .filter { $0.content.kind == .multipleChoice && !settings.isSkipped($0.id) }
+                .filter { $0.content.kind == .multipleChoice && $0.showsInAmbient }
                 .map { (card: $0, deckTitle: deck.title) }
         }
         states = try await reviews.memoryStates()
@@ -180,11 +180,31 @@ public final class AmbientViewModel: ViewModel {
         openedNotificationID = nil
     }
 
-    /// Hides the card without an answer. It goes to the back, as if it had been answered, and once it has been put
-    /// off too often ambient mode leaves it to study sessions.
+    /// Hides the card without an answer. It goes to the back, as if it had been answered; put off often, it suggests
+    /// leaving it out of ambient mode (`suggestsLeavingOut`).
     public func later() {
         if case .asking(let question) = phase { settings.recordPutOff(question.card.id) }
         phase = .idle
+    }
+
+    /// The card on screen has been put off often enough to suggest leaving it out of ambient mode.
+    public var suggestsLeavingOut: Bool {
+        guard case .asking(let question) = phase else { return false }
+        return settings.suggestsLeavingOut(question.card.id)
+    }
+
+    /// Leaves the card on screen out of ambient mode on every device, and hides it. Not a review. It can be put back
+    /// in the card editor.
+    public func leaveOutOfAmbient() async {
+        guard case .asking(let question) = phase else { return }
+        var card = question.card
+        card.showsInAmbient = false
+        card.updatedAt = clock.now
+        guard await mutate({ try await cards.save(card) }) else { return }
+        settings.clearPutOffs(card.id)
+        // On the iPad and iPhone, takes its notification away and plans the others without it.
+        await finishNotification()
+        dismiss()
     }
 
     /// Shows the answer straight away, then saves the review. If saving fails the question is shown again.
@@ -202,6 +222,9 @@ public final class AmbientViewModel: ViewModel {
         phase = revealed
         let saved = await mutate { try await reviews.record(event, state: state) }
         if !saved, phase == revealed { phase = .asking(question) }
-        if saved { await finishNotification() }
+        if saved {
+            settings.clearPutOffs(question.card.id)
+            await finishNotification()
+        }
     }
 }

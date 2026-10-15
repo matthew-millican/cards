@@ -64,6 +64,8 @@ final class CardRecord: SyncedRecord {
     /// When the card's schedule was last started over: the time of its latest review then. Reviews up to it no
     /// longer count towards its schedule, so rebuilding the schedule after a sync leaves them out too.
     var scheduleResetAt: Date?
+    /// Added in version 7. True for every card that was there before, so they keep being asked.
+    var showsInAmbient = true
 
     init(id: UUID) { self.id = id }
 
@@ -71,8 +73,8 @@ final class CardRecord: SyncedRecord {
     func card(source: CardSource?) throws -> Card {
         Card(
             id: id, deckID: deckID, content: try JSON.decoder.decode(CardContent.self, from: contentData),
-            explanation: explanation, outcomeIDs: outcomeIDs, suspended: suspended, source: source,
-            createdAt: createdAt, updatedAt: updatedAt)
+            explanation: explanation, outcomeIDs: outcomeIDs, suspended: suspended, showsInAmbient: showsInAmbient,
+            source: source, createdAt: createdAt, updatedAt: updatedAt)
     }
 
     func update(from card: Card) throws {
@@ -83,6 +85,7 @@ final class CardRecord: SyncedRecord {
         explanation = card.explanation
         outcomeIDs = card.outcomeIDs
         suspended = card.suspended
+        showsInAmbient = card.showsInAmbient
         createdAt = card.createdAt
         updatedAt = card.updatedAt
     }

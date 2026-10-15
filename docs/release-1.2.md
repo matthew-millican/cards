@@ -61,7 +61,7 @@ there is now above Continue.
 
 ## 3. Ambient mode stops asking a card you keep putting off
 
-**Status:** built (2026-10-11). Mac only (the iPad and iPhone have no Later).
+**Status:** built (2026-10-11). Mac only. The skipping is replaced in 1.3 (item 1): Later only sends a card to the back, and three Laters suggest leaving it out of ambient mode.
 
 **Problem.** A card that takes too long to answer in passing, better suited to a study session, kept coming back in
 ambient mode, and was put off with **Later** each time. That is by design today: Later lets the card come back at

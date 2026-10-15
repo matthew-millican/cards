@@ -43,7 +43,12 @@ public struct CardEditorView: View {
                 MathTextEditor(title: "Question", text: $model.prompt, prompt: "Write the question")
                 FormattingHelp()
             }
-            if model.kind == .multipleChoice { optionsSection } else { freeTextSection }
+            if model.kind == .multipleChoice {
+                optionsSection
+                ambientSection
+            } else {
+                freeTextSection
+            }
             ScaledSection {
                 MathTextEditor(
                     title: "Explanation (optional)", text: $model.explanation, prompt: "Shown after you answer",
@@ -116,6 +121,15 @@ public struct CardEditorView: View {
             Text("Answer options")
         } footer: {
             Text("Tap the circle to mark the one correct answer.")
+        }
+    }
+
+    private var ambientSection: some View {
+        ScaledSection {
+            Toggle("Show in ambient mode", isOn: $model.showsInAmbient)
+                .accessibilityIdentifier("showsInAmbientToggle")
+        } footer: {
+            Text("Turn off for a card that needs working through: it is then asked only in study sessions.")
         }
     }
 

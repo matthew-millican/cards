@@ -98,4 +98,19 @@ struct CardTests {
         #expect(free().content.kind == .freeText)
         #expect(free(prompt: "P").content.prompt == "P")
     }
+
+    @Test("a card from a backup made before the ambient setting is shown in ambient mode; one left out stays out")
+    func ambientSettingInBackups() throws {
+        var card = Card(
+            deckID: UUID(), content: .freeText(prompt: "Q", referenceAnswer: "A", gradingNotes: nil),
+            createdAt: Date(timeIntervalSince1970: 0))
+        card.showsInAmbient = false
+        let encoded = try JSONEncoder().encode(card)
+        #expect(try JSONDecoder().decode(Card.self, from: encoded) == card)
+
+        var older = try #require(try JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        older["showsInAmbient"] = nil
+        let olderData = try JSONSerialization.data(withJSONObject: older)
+        #expect(try JSONDecoder().decode(Card.self, from: olderData).showsInAmbient)
+    }
 }
