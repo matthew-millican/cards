@@ -150,7 +150,7 @@ ends only with End Session.
 
 ## 5. Settings follows the text size on the iPhone and iPad
 
-**Status:** planned. iOS (the Mac's Settings window follows it).
+**Status:** built (2026-10-15). Cause found in the simulator: every sheet on iOS took the device's own text size, not the app's (Cadence's own spacing still grew, the text did not). Fixed for all sheets in `themedSheet`; Settings and New Deck checked at 130–150%, live as the slider moves.
 
 **Problem.** On the iPhone, moving the **Text size** slider in Settings resizes text throughout the app, but not in
 Settings itself: at 115% its text stays at the standard size, the sample sentence included. Reported from TestFlight

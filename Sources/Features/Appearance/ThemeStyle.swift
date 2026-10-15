@@ -25,6 +25,7 @@ extension View {
 
 private struct ThemedSheet: ViewModifier {
     @Environment(\.palette) private var palette
+    @Environment(\.textSize) private var textSize
 
     func body(content: Content) -> some View {
         content
@@ -32,8 +33,10 @@ private struct ThemedSheet: ViewModifier {
             .presentationBackground(palette.background.color)
             .preferredColorScheme(palette.isDark ? .dark : .light)
             #if os(iOS)
-                // A sheet does not take the button style the app's window sets (see `Styling`).
+                // A sheet does not take the button style the app's window sets (see `Styling`), nor its text size:
+                // iOS gives a sheet the device's own.
                 .buttonStyle(AccentTextButtonStyle())
+                .dynamicTypeSize(textSize.dynamicTypeSize)
             #endif
     }
 }

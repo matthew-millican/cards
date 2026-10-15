@@ -7,6 +7,8 @@ extension EnvironmentValues {
     @Entry var textScale: CGFloat = 1
     /// How much to scale gaps and padding: they grow with the text, but more gently, so layouts do not balloon.
     @Entry var spacingScale: CGFloat = 1
+    /// The user's text size, for a sheet to set again (see `themedSheet`).
+    @Entry var textSize = TextSize.standard
 }
 
 /// The user's choices about how the app looks, remembered between launches. Kept on this device.
@@ -118,6 +120,7 @@ private struct TextSizing: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .environment(\.textSize, textSize)
             .environment(\.textScale, textSize.scale)
             .environment(\.spacingScale, 1 + (textSize.scale - 1) * TextSizing.spacingGrowth)
             .dynamicTypeSize(textSize.dynamicTypeSize)

@@ -58,8 +58,8 @@ public struct StudyView: View {
                         ToolbarItem(placement: .cancellationAction) {
                             // An icon, as iOS shows Cancel in the bar's round button, which cuts off longer text.
                             Button("Cancel", systemImage: "xmark", action: onDone)
-                                .labelStyle(.iconOnly)
-                                .accessibilityIdentifier("cancelStudyButton")
+                            .labelStyle(.iconOnly)
+                            .accessibilityIdentifier("cancelStudyButton")
                         }
                     }
                 }
