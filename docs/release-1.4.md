@@ -205,3 +205,38 @@ version 2 is where it stopped.
 
 **Done when:** cards made from a maths-heavy document draw their notation, and a card with raw notation is flagged
 in the editor.
+
+---
+
+## 7. When no cards come back, say so and offer to try again
+
+**Status:** planned
+
+**Problem.** Making cards from a PDF can end with none: "0 suggestions ready to review", shown in green with a tick
+as if all went well, and "1 suggestion was not a valid card, so was left out." The only way on is Close, and making
+cards from the same pages again means starting over. Reported from using 1.3, with a screenshot (9 pages, Key ideas,
+guidance "I need a couple of cards regarding back-off.").
+
+**What changes**
+- **No cards is shown as a problem:** in red, with a cross, "No cards were made", in the Results section and beside the
+  buttons, in place of the green "0 suggestions ready to review".
+- **Why, where it is known:** when suggestions were left out, the line says what was wrong with them, from the card's
+  own checks: "1 suggestion was left out: it had no correct option." With several, the reasons are listed once each.
+  When the model returned none at all, it says so: "The AI found nothing to make cards from in these pages."
+- **Try again, with changes:** a **Change and Try Again** button returns to the choices with the same pages, kinds,
+  amount and guidance filled in, to be changed or kept, then Work Out the Cost and Make Cards as before. It costs
+  another request, as the estimate shows. Close stays.
+- **Also when some cards came back:** the same button, named **Make More**, so another set can be made from the same
+  pages (for example with different guidance). Cards already made are kept in the draft, and new ones are added to
+  them.
+
+**Not changing:** how cards are checked, and what counts as a valid card.
+
+**Tests**
+- A run that ends with no cards is reported as a problem, with the reasons of any left out, or the note that none
+  came back.
+- Change and Try Again keeps the pages and choices, and returns to choosing; a second run adds to the draft.
+- The reason line lists each kind of problem once.
+
+**Done when:** a run that makes no cards says so in red, says why where it can, and can be tried again with changed
+choices without starting over.
