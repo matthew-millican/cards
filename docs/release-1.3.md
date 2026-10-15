@@ -91,3 +91,31 @@ in turn, with a confirmation for every one. Reported from using 1.2.
 - The button is hidden when the list is empty.
 
 **Done when:** Recently Deleted can be emptied with one button and one confirmation.
+
+---
+
+## 3. Autocorrect when typing a written answer
+
+**Status:** planned
+
+**Problem.** Typing an answer to a written card has autocorrect turned off, whatever the user has chosen for their
+device, so typing slips stay in the answer. Reported from using 1.2.
+
+**Cause.** Every card-text field turns autocorrect off (`MathTextEditor`), because it would "fix" LaTeX such as
+`\frac` while a card is written. The answer field uses the same editor, so it is off there too, although answers are
+mostly plain prose.
+
+**What changes**
+- The answer field ("Your answer") leaves autocorrect to the system, so it follows the user's own setting: on the
+  iPhone and iPad, Settings → General → Keyboard → Auto-Correction; on the Mac, the system's Keyboard setting to
+  correct spelling automatically (and Edit → Spelling and Grammar while typing). On when it is on, off when it is off.
+- The same for the spelling suggestions the keyboard offers.
+- **The card editor's fields keep autocorrect off,** as now: questions, options, explanations and reference answers
+  are where LaTeX is written.
+- An answer with LaTeX in it can be corrected wrongly; the user can undo a correction as anywhere else, or turn
+  autocorrect off on their device. The grader judges meaning, so a stray correction rarely matters.
+
+**Tests:** none; the system decides. Checked by hand on the iPhone with Auto-Correction on and off, and on the Mac.
+
+**Done when:** a typing slip in a written answer is corrected on a device with autocorrect on, and left alone on one
+with it off.
