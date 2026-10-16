@@ -42,7 +42,7 @@ empty (`AmbientQuestionView` shows nothing for `.idle`).
 
 ## 2. The first ambient card on the iPhone: "Next card in 0 seconds"
 
-**Status:** planned. iOS only.
+**Status:** built (2026-10-16). iOS only. Also: the first notification is never planned sooner than a minute ahead, so a card that is due at once is still delivered.
 
 **Problem.** Turning ambient mode on, on the iPhone, says "Next card in 0 seconds", and it keeps saying so. Reported
 from TestFlight with a screenshot on 2026-10-15.

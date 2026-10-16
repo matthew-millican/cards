@@ -6,14 +6,20 @@ import Scheduling
 extension AmbientViewModel {
     /// How many notifications are planned ahead: iOS keeps at most 64 waiting.
     static let plannedAhead = 60
+    /// How far ahead the first notification is at the soonest: one set for the moment it is planned may never be
+    /// delivered, as that moment has passed by the time iOS has it.
+    static let leadTime: TimeInterval = 60
 
     /// Plans the next cards as notifications, by the same rules as on the Mac, replacing those still to come; or,
-    /// turned off, removes them. Notifications that have gone out today count towards the daily cap.
+    /// turned off, removes them. Notifications that have gone out today count towards the daily cap. The next card
+    /// comes an interval after the last that went out, or after ambient mode was turned on, so planning again when the
+    /// app is opened does not move it.
     func planNotifications(isOn: Bool) async {
         guard let notifier else { return }
         guard isOn else {
             await notifier.schedule([])
             settings.plannedTimes = []
+            settings.turnedOnAt = nil
             nextCard = nil
             return
         }
@@ -23,9 +29,13 @@ extension AmbientViewModel {
             return
         }
         let now = clock.now
-        let passedToday = settings.plannedTimes.filter { $0 <= now && Calendar.current.isDate($0, inSameDayAs: now) }
+        if settings.turnedOnAt == nil { settings.turnedOnAt = now }
+        let passed = settings.plannedTimes.filter { $0 <= now }
+        let passedToday = passed.filter { Calendar.current.isDate($0, inSameDayAs: now) }
+        let lastShown = (passed + [settings.turnedOnAt].compactMap { $0 }).max()
+        let soonest = now.addingTimeInterval(Self.leadTime)
         let times = AmbientSchedule.upcoming(
-            Self.plannedAhead, now: now, lastShown: passedToday.max(), shownToday: passedToday.count, config: config)
+            Self.plannedAhead, now: soonest, lastShown: lastShown, shownToday: passedToday.count, config: config)
         await attempt {
             let candidates = try await ambientCards()
             let deckTitles = Dictionary(candidates.map { ($0.card.deckID, $0.deckTitle) }) { first, _ in first }
@@ -43,7 +53,7 @@ extension AmbientViewModel {
             settings.plannedTimes = passedToday + notifications.map(\.time)
             await notifier.schedule(notifications)
             nextCard = AmbientSchedule.nextCard(
-                now: now, lastShown: passedToday.max(), shownToday: passedToday.count, config: config)
+                now: soonest, lastShown: lastShown, shownToday: passedToday.count, config: config)
         }
     }
 

@@ -65,6 +65,48 @@ struct AmbientNotificationTests {
         #expect(ambient.nextCard == nil)
     }
 
+    /// Ambient settings that allow a card at any hour, so the interval alone decides.
+    private func allDay() {
+        var config = AmbientConfig()
+        config.activeFromHour = 0
+        config.activeUntilHour = 24
+        harness.ambientSettings.config = config
+    }
+
+    @Test("turned on with nothing shown today, the first card comes one interval later, and planning again keeps it")
+    func firstCardAfterOneInterval() async throws {
+        _ = try await deckWithCards()
+        allDay()
+        let notifier = FakeNotifier()
+        let ambient = harness.ambient(notifier: notifier)
+        let interval = TimeInterval(harness.ambientSettings.config.intervalMinutes * 60)
+        let turnedOn = harness.clock.now
+
+        await ambient.planNotifications(isOn: true)
+        #expect(await notifier.scheduled.first?.time == turnedOn.addingTimeInterval(interval))
+        #expect(ambient.nextCard?.time == turnedOn.addingTimeInterval(interval))
+
+        harness.clock.advance(seconds: 300)
+        await ambient.planNotifications(isOn: true)
+        #expect(await notifier.scheduled.first?.time == turnedOn.addingTimeInterval(interval), "opening the app")
+
+        await ambient.planNotifications(isOn: false)
+        #expect(harness.ambientSettings.turnedOnAt == nil)
+    }
+
+    @Test("no notification is planned for a time already past, which iOS may never deliver")
+    func neverInThePast() async throws {
+        _ = try await deckWithCards()
+        allDay()
+        let now = harness.clock.now
+        harness.ambientSettings.turnedOnAt = now.addingTimeInterval(-86_400)
+        let notifier = FakeNotifier()
+
+        await harness.ambient(notifier: notifier).planNotifications(isOn: true)
+        let first = try #require(await notifier.scheduled.first?.time)
+        #expect(first >= now.addingTimeInterval(AmbientViewModel.leadTime))
+    }
+
     @Test("without permission for notifications, nothing is planned and it says so")
     func noPermission() async throws {
         _ = try await deckWithCards()

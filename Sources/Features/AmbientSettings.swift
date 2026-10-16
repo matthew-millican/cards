@@ -25,6 +25,13 @@ public struct AmbientSettings: @unchecked Sendable {
         nonmutating set { defaults.set(newValue, forKey: "ambient.plannedTimes") }
     }
 
+    /// When ambient mode was turned on, on the iPad and iPhone: the first card comes one interval after it, as on the
+    /// Mac. Nil while it is off.
+    public var turnedOnAt: Date? {
+        get { defaults.object(forKey: "ambient.turnedOnAt") as? Date }
+        nonmutating set { defaults.set(newValue, forKey: "ambient.turnedOnAt") }
+    }
+
     /// A card put off with Later this many times suggests leaving it out of ambient mode.
     public static let putOffsBeforeSuggesting = 3
 
