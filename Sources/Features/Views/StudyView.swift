@@ -51,14 +51,17 @@ public struct StudyView: View {
             .navigationTitle(model.isPractice ? "Practice" : "Study")
             #if os(iOS)
                 // A session ends with End Session; going back would leave it running out of sight. Before it starts,
-                // Cancel leaves "What to study" without starting one.
+                // Back leaves "What to study" without starting one.
                 .navigationBarBackButtonHidden()
                 .toolbar {
                     if model.phase == .setup {
-                        ToolbarItem(placement: .cancellationAction) {
-                            // An icon, as iOS shows Cancel in the bar's round button, which cuts off longer text.
-                            Button("Cancel", systemImage: "xmark", action: onDone)
+                        ToolbarItem(placement: .navigation) {
+                            // The same chevron as the Back button elsewhere in the app.
+                            Button("Back", systemImage: "chevron.left", action: onDone)
                             .labelStyle(.iconOnly)
+                            // In the text colour, as the system's own Back button is, not the accent colour.
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.primaryText)
                             .accessibilityIdentifier("cancelStudyButton")
                         }
                     }

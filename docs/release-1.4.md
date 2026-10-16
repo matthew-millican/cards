@@ -72,7 +72,7 @@ a notification arrives then.
 
 ## 3. "What to study" leaves with the app's Back button, not ✕
 
-**Status:** planned. iOS.
+**Status:** built (2026-10-16). Checked in the iPhone simulator beside Today's Back button: same chevron, same colour.
 
 **Problem.** 1.3 item 4 gave "What to study" a ✕ to leave it. Everywhere else in the app the way back is the round
 **Back** button with a chevron (‹), so the ✕ looks out of place. Reported from TestFlight with a screenshot (1.3).
