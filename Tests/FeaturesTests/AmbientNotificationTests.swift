@@ -174,6 +174,24 @@ struct AmbientNotificationTests {
         #expect(events.map(\.rating) == [.good, .hard, .again])
     }
 
+    @Test("the app becoming active, which plans the notifications again, leaves a tapped card open")
+    func cardSurvivesReplanning() async throws {
+        let (_, card) = try await deckWithCards()
+        let notifier = FakeNotifier()
+        let ambient = harness.ambient(notifier: notifier)
+        let tap = try await tappedNotification(ambient, notifier)
+
+        await ambient.open(tap)
+        ambient.setRunning(true)
+        guard case .asking = ambient.phase else {
+            Issue.record("the card was cleared: \(ambient.phase)")
+            return
+        }
+        await ambient.dontKnow()
+        #expect(try await harness.store.events(deckID: card.deckID).count == 1)
+        #expect(await notifier.removed == [tap.notificationID])
+    }
+
     @Test("tapping again while a card is open is not a second review")
     func secondTap() async throws {
         let (_, card) = try await deckWithCards()

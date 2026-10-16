@@ -10,7 +10,7 @@ Each item has a status: *planned*, *built* (with the date) or *dropped* (with th
 
 ## 1. A tapped notification's card goes blank on the iPhone
 
-**Status:** planned. iOS only.
+**Status:** built (2026-10-16). iOS only. To confirm on a real iPhone.
 
 **Problem.** Tapping an ambient notification opens its card, which shows for a moment and then goes blank: the sheet
 stays up with nothing in it. Reported from TestFlight with a screenshot on 2026-10-15 (build 1.2 or 1.3). The crash

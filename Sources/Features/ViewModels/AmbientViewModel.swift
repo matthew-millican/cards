@@ -78,17 +78,19 @@ public final class AmbientViewModel: ViewModel {
 
     // MARK: Schedule
 
-    /// Starts showing cards on schedule, or stops and hides any card on screen. Starting again restarts the interval.
+    /// Starts showing cards on schedule, or stops. Starting again restarts the interval. On the Mac it hides any card
+    /// on screen; on the iPad and iPhone, the only card on screen is one a notification opened, which stays to be
+    /// answered: this is called whenever the app becomes active, which tapping the notification makes it.
     public func setRunning(_ running: Bool) {
         schedule?.cancel()
         schedule = nil
-        phase = .idle
         nextCard = nil
         isRunning = running
         if notifier != nil {
             schedule = Task { await planNotifications(isOn: running) }
             return
         }
+        phase = .idle
         guard running else { return }
         lastShown = clock.now
         startSchedule()

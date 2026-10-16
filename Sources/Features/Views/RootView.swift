@@ -167,7 +167,14 @@ public struct RootView: View {
         .sheet(item: $sheet, onDismiss: sheetDismissed, content: { sheetContent($0).themedSheet() })
         #if os(iOS)
             // A tapped ambient notification opens its card over whatever is on screen.
-            .onChange(of: ambient.phase) { if case .asking = ambient.phase { sheet = .ambientQuestion } }
+            .onChange(of: ambient.phase) {
+                switch ambient.phase {
+                case .asking: sheet = .ambientQuestion
+                // Never left up empty.
+                case .idle: if sheet?.id == Sheet.ambientQuestion.id { sheet = nil }
+                case .revealed: break
+                }
+            }
             .onChange(of: ambient.cardIsGone) { if ambient.cardIsGone { showDeckList() } }
             .alert("That card is no longer there", isPresented: cardIsGone) { Button("OK") {} }
         #endif
