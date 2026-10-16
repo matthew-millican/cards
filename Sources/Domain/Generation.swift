@@ -81,12 +81,12 @@ public struct SuggestedCard: Sendable, Equatable, Codable, Identifiable {
 /// The cards suggested for some pages.
 public struct GenerationResult: Sendable, Equatable {
     public var cards: [SuggestedCard]
-    /// Suggestions that were not valid cards, so were left out.
-    public var unusable: Int
+    /// Why each suggestion that was not a valid card was left out, one per card, such as "it had no correct option".
+    public var leftOut: [String]
 
-    public init(cards: [SuggestedCard], unusable: Int) {
+    public init(cards: [SuggestedCard], leftOut: [String] = []) {
         self.cards = cards
-        self.unusable = unusable
+        self.leftOut = leftOut
     }
 }
 

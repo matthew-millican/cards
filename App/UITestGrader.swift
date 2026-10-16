@@ -36,7 +36,7 @@ struct UITestGenerator: CardGenerator {
                 content: content, explanation: "From the stand-in generator.", pages: page...page,
                 outcomeIndices: request.learningOutcomes.isEmpty ? [] : [0])
         }
-        return GenerationResult(cards: cards, unusable: 0)
+        return GenerationResult(cards: cards)
     }
 }
 

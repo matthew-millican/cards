@@ -27,6 +27,9 @@ public final class CardGenerationViewModel: ErrorReporting {
     public var errorMessage: String?
     /// True once Stop is pressed: the pages being read are finished and kept, then generation ends.
     public private(set) var isStopping = false
+    /// How many cards the latest run made, and why each suggestion it left out was not a valid card.
+    public private(set) var madeInRun = 0
+    public private(set) var leftOutInRun: [String] = []
 
     // The user's choices. Changing any of them means the estimate no longer applies.
     public var firstPage: Int { didSet { choicesChanged() } }
@@ -111,6 +114,22 @@ public final class CardGenerationViewModel: ErrorReporting {
         isStopping = true
     }
 
+    /// Goes back to the choices, as they were, to change them and make cards again. Cards already made are kept.
+    public func chooseAgain() {
+        phase = .choosing
+    }
+
+    /// Why the latest run's left-out suggestions were not valid cards, each reason once: "1 suggestion was left out: it
+    /// had no correct option." Nil when none were left out.
+    public var leftOutText: String? {
+        guard !leftOutInRun.isEmpty else { return nil }
+        var reasons: [String] = []
+        for reason in leftOutInRun where !reasons.contains(reason) { reasons.append(reason) }
+        let count = leftOutInRun.count
+        let verb = count == 1 ? "was" : "were"
+        return "\(count.counted("suggestion")) \(verb) left out: \(reasons.joined(separator: "; "))."
+    }
+
     /// Tries the pages that failed last time again.
     public func retryFailedPages() async {
         let failed = draft.failedPages
@@ -121,13 +140,17 @@ public final class CardGenerationViewModel: ErrorReporting {
     private func generate(chunks: [ClosedRange<Int>]) async {
         errorMessage = nil
         isStopping = false
+        madeInRun = 0
+        leftOutInRun = []
         for (index, chunk) in chunks.enumerated() {
             guard !isStopping else { return end(leaving: Array(chunks[index...])) }
             phase = .generating(pages: chunk, finished: index, total: chunks.count)
             do {
                 let result = try await generator.generate(await request(for: chunk))
                 draft.suggestions += result.cards.map(suggestion)
-                draft.unusable += result.unusable
+                draft.unusable += result.leftOut.count
+                madeInRun += result.cards.count
+                leftOutInRun += result.leftOut
                 saveDraft()
             } catch {
                 errorMessage = Self.message(for: error)

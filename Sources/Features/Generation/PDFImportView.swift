@@ -185,16 +185,24 @@ struct PDFImportView: View {
 
     @ViewBuilder
     private var finishedRows: some View {
-        Label(suggestionCount, systemImage: "checkmark.circle.fill").foregroundStyle(.success)
-        if model.draft.unusable > 0 {
-            Text(model.draft.unusableText())
-                .foregroundStyle(.secondaryText)
+        if model.madeInRun == 0 {
+            Label("No cards were made", systemImage: "xmark.circle.fill").foregroundStyle(.danger)
+        } else {
+            Label(suggestionCount, systemImage: "checkmark.circle.fill").foregroundStyle(.success)
+        }
+        if let leftOut = model.leftOutText {
+            Text(leftOut).foregroundStyle(.secondaryText)
+        } else if model.madeInRun == 0 && model.draft.failedPages.isEmpty {
+            Text("The AI found nothing to make cards from in these pages.").foregroundStyle(.secondaryText)
         }
         if !model.draft.failedPages.isEmpty {
             Label(PageRanges.notRead(model.draft.failedPages), systemImage: "xmark.circle")
                 .foregroundStyle(.warning)
             Button("Try Those Pages Again") { Task { await model.retryFailedPages() } }
         }
+        // Back to the choices as they were, to change the pages, amount or guidance and go again.
+        Button(model.madeInRun == 0 ? "Change and Try Again" : "Make More") { model.chooseAgain() }
+            .accessibilityIdentifier("chooseAgainButton")
     }
 
     private var suggestionCount: String {
@@ -229,7 +237,11 @@ struct PDFImportView: View {
                 .foregroundStyle(.secondaryText)
             }
         case .finished:
-            Text(suggestionCount).foregroundStyle(.secondaryText)
+            if model.madeInRun == 0 {
+                Text("No cards were made").foregroundStyle(.danger)
+            } else {
+                Text(suggestionCount).foregroundStyle(.secondaryText)
+            }
         }
     }
 

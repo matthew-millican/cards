@@ -73,12 +73,14 @@ struct AnthropicCardGeneratorTests {
         #expect(kinds(.both) == ["multiple_choice", "written"])
     }
 
-    @Test("valid cards come back with the whole document's page numbers and real outcomes; invalid ones are counted")
+    @Test(
+        "valid cards come back with the whole document's pages and real outcomes; invalid ones are left out, saying why"
+    )
     func parsesCards() async throws {
         let result = try await generator(ScriptedHTTPClient([Fixtures.streamedReply(reply)])).generate(request())
 
         #expect(result.cards.count == 2)
-        #expect(result.unusable == 1)
+        #expect(result.leftOut == ["it had no correct option"])
         let choice = result.cards[0]
         guard case .multipleChoice(let prompt, let options, let correctID) = choice.content else {
             Issue.record("not multiple choice")

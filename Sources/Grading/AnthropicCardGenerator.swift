@@ -33,8 +33,15 @@ public struct AnthropicCardGenerator: CardGenerator {
     public func generate(_ request: GenerationRequest) async throws -> GenerationResult {
         let reply = try await client.complete(try messageRequest(for: request))
         let fields = try client.fields(GeneratedCards.self, in: reply)
-        let cards = fields.cards.compactMap { suggestion(from: $0, for: request) }
-        return GenerationResult(cards: cards, unusable: fields.cards.count - cards.count)
+        var cards: [SuggestedCard] = []
+        var leftOut: [String] = []
+        for card in fields.cards {
+            switch suggestion(from: card, for: request) {
+            case .success(let suggestion): cards.append(suggestion)
+            case .failure(let reason): leftOut.append(reason.text)
+            }
+        }
+        return GenerationResult(cards: cards, leftOut: leftOut)
     }
 
     private func messageRequest(for request: GenerationRequest) throws -> AnthropicClient.Request {
@@ -44,14 +51,16 @@ public struct AnthropicCardGenerator: CardGenerator {
             maxTokens: Self.maxReplyTokens, isStreamed: true)
     }
 
-    /// The card as a suggestion, or nil if it is not a valid card. Page numbers become the whole document's, and
+    /// The card as a suggestion, or why it is not a valid card. Page numbers become the whole document's, and
     /// outcome positions that do not exist are dropped.
-    private func suggestion(from card: GeneratedCard, for request: GenerationRequest) -> SuggestedCard? {
+    private func suggestion(
+        from card: GeneratedCard, for request: GenerationRequest
+    ) -> Result<SuggestedCard, LeftOut> {
         let content: CardContent
         switch card.cardType {
         case "multiple_choice":
             let options = card.options.map { ChoiceOption(text: $0.trimmed) }
-            guard options.indices.contains(card.correctIndex) else { return nil }
+            guard options.indices.contains(card.correctIndex) else { return .failure(.issue(.noCorrectOption)) }
             content = .multipleChoice(
                 prompt: card.question.trimmed, options: options, correctOptionID: options[card.correctIndex].id)
         case "written":
@@ -59,17 +68,41 @@ public struct AnthropicCardGenerator: CardGenerator {
                 prompt: card.question.trimmed, referenceAnswer: card.referenceAnswer.trimmed,
                 gradingNotes: card.gradingNotes.trimmedOrNil)
         default:
-            return nil
+            return .failure(.unknownKind)
         }
-        guard Card(deckID: UUID(), content: content, createdAt: .now).validationIssues().isEmpty else { return nil }
+        if let issue = Card(deckID: UUID(), content: content, createdAt: .now).validationIssues().first {
+            return .failure(.issue(issue))
+        }
 
         let lastPage = request.pages.count
         let first = min(max(card.firstPage, 1), lastPage)
         let last = min(max(card.lastPage, first), lastPage)
         let offset = request.pages.lowerBound - 1
-        return SuggestedCard(
-            content: content, explanation: card.explanation.trimmedOrNil, pages: (first + offset)...(last + offset),
-            outcomeIndices: card.outcomeIndices.filter(request.learningOutcomes.indices.contains))
+        return .success(
+            SuggestedCard(
+                content: content, explanation: card.explanation.trimmedOrNil, pages: (first + offset)...(last + offset),
+                outcomeIndices: card.outcomeIndices.filter(request.learningOutcomes.indices.contains)))
+    }
+}
+
+/// Why a suggestion was not a valid card, as it is told to the user: "1 suggestion was left out: it had no correct
+/// option."
+private enum LeftOut: Error {
+    case unknownKind
+    case issue(ValidationIssue)
+
+    var text: String {
+        switch self {
+        case .unknownKind: "it was neither a multiple-choice nor a written card"
+        case .issue(.promptEmpty): "it had no question"
+        case .issue(.tooFewOptions): "it had too few options"
+        case .issue(.tooManyOptions): "it had too many options"
+        case .issue(.optionEmpty): "an option was blank"
+        case .issue(.duplicateOptions): "two options were the same"
+        case .issue(.noCorrectOption): "it had no correct option"
+        case .issue(.referenceAnswerEmpty): "it had no reference answer"
+        case .issue: "it was not a valid card"
+        }
     }
 }
 

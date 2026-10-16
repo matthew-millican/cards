@@ -56,12 +56,17 @@ actor FakeGenerator: CardGenerator {
     /// Runs `action` while the `call`-th generation (counting from 1) is under way, such as pressing Stop.
     func run(_ action: @escaping @MainActor @Sendable () -> Void, duringCall call: Int) { self.action = (call, action) }
 
+    /// Every generation from now on gives `result`, in place of one card per chunk.
+    func respond(with result: GenerationResult) { scripted = result }
+    private var scripted: GenerationResult?
+
     func estimate(_ request: GenerationRequest) async throws -> GenerationEstimate { Self.chunkEstimate }
 
     func generate(_ request: GenerationRequest) async throws -> GenerationResult {
         requests.append(request)
         if requests.count == failingCall { throw AppError.grading(.offline) }
         if let action, action.call == requests.count { await action.run() }
+        if let scripted { return scripted }
         let options = [ChoiceOption(text: "Yes"), ChoiceOption(text: "No")]
         let card = SuggestedCard(
             content: .multipleChoice(
@@ -69,7 +74,7 @@ actor FakeGenerator: CardGenerator {
                 correctOptionID: options[0].id),
             explanation: "Because.", pages: request.pages.lowerBound...request.pages.lowerBound,
             outcomeIndices: request.learningOutcomes.isEmpty ? [] : [0])
-        return GenerationResult(cards: [card], unusable: 1)
+        return GenerationResult(cards: [card], leftOut: ["it had no correct option"])
     }
 }
 

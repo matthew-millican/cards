@@ -210,7 +210,7 @@ in the editor.
 
 ## 7. When no cards come back, say so and offer to try again
 
-**Status:** planned
+**Status:** built (2026-10-16). Make More checked in the iPhone simulator; the red "no cards" state is covered by tests (the demo generator always returns cards).
 
 **Problem.** Making cards from a PDF can end with none: "0 suggestions ready to review", shown in green with a tick
 as if all went well, and "1 suggestion was not a valid card, so was left out." The only way on is Close, and making
