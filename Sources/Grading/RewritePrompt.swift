@@ -4,7 +4,7 @@ import Foundation
 /// What the model is told when asked to improve a card, and the shape of its reply.
 enum RewritePrompt {
     /// Bump when the instructions change, so each suggestion records which wording produced it.
-    static let version = 1
+    static let version = 2
 
     static let system = """
         You improve a flash card that a learner keeps getting wrong, or keeps answering "I don't know". Work out \
@@ -12,11 +12,13 @@ enum RewritePrompt {
 
         The user message is a JSON object with these fields: card_type ("multiple_choice" or "written"), question, \
         options and correct_option_index (multiple choice only), reference_answer and grading_notes (written only), \
-        explanation (may be null), learning_outcomes (what the deck is meant to teach), and evidence (how the card \
-        has gone).
+        explanation (may be null), learning_outcomes (what the deck is meant to teach), source (the document and \
+        pages the card was made from; may be null), and evidence (how the card has gone).
 
         Likely problems: ambiguous or misleading wording, a wrong option that is arguably correct or too tempting, \
-        missing context, a missing or unhelpful explanation, or a card that asks for too much at once.
+        missing context, a card that relies on the document it was made from (a name, label, example or value that \
+        only the document explains, such as "model B" or "Table 3"), a missing or unhelpful explanation, or a card \
+        that asks for too much at once.
 
         Rules:
         - Keep the same learning goal and about the same difficulty, unless the card is wrong. Do not make the card \
@@ -27,7 +29,13 @@ enum RewritePrompt {
         grading_notes says what may be accepted; use an empty string if there is nothing to add.
         - Write an explanation that teaches why the answer is right. Make it especially clear when many answers were \
         "I don't know".
-        - Write any mathematics as LaTeX between $ signs.
+        - The card must stand on its own: someone who knows the subject but has never seen the source document \
+        must be able to understand and answer it. Explain in the question any name, label or example from the \
+        source, or ask about the idea without it, and write in any values the question relies on. Mention the source \
+        in the explanation if it helps, never in the question.
+        - Write all mathematics as LaTeX between $ signs: every formula, variable, probability, subscript and \
+        symbol, even a short one inside a sentence, in every field. Write $P(w_k \\mid w_{k-1})$, never \
+        P(w_k|w_{k-1}).
         - rationale is one to three sentences, addressed to the learner, saying what you changed and why.
         - changes_meaning is true only if what the card asks, or its correct answer, is different. Clearer wording, \
         better options and a better explanation are not changes of meaning.
@@ -41,6 +49,7 @@ enum RewritePrompt {
             "explanation": request.card.explanation as Any? ?? NSNull(),
             "learning_outcomes": request.learningOutcomes,
             "evidence": request.evidence,
+            "source": request.card.source.map(Self.source) as Any? ?? NSNull(),
         ]
         switch request.card.content {
         case .multipleChoice(let prompt, let options, let correctOptionID):
@@ -56,6 +65,14 @@ enum RewritePrompt {
         }
         let data = try JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys])
         return String(data: data, encoding: .utf8) ?? ""
+    }
+
+    /// Where the card came from, in words: "Lecture 3, pages 2 to 3".
+    private static func source(_ source: CardSource) -> String {
+        let pages = source.pages
+        return pages.count == 1
+            ? "\(source.document), page \(pages.lowerBound)"
+            : "\(source.document), pages \(pages.lowerBound) to \(pages.upperBound)"
     }
 
     /// The reply format, enforced by the API. It differs by kind, because only some fields apply to each.

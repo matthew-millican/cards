@@ -126,7 +126,7 @@ wrote one. The rates suit ordinary lecture slides; for a dense page the page cou
 
 ## 5. Cards made from a document stand on their own
 
-**Status:** planned
+**Status:** built (2026-10-16): the generator's and Suggest a Rewrite's instructions (versions 3 and 2). Not yet tried against the API: the manual check before and after is to do, with the user's key.
 
 **Problem.** Cards made from a textbook can depend on a worked example in it without saying what the example was:
 "Why does model B (P(red)=0.8) have perplexity 1.89 on the test set, though the branching factor is still 3?" Months

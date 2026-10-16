@@ -88,6 +88,7 @@ struct AnthropicCardImproverTests {
         #expect(card["options"] as? [String] == ["Two", "Four", "Five"])
         #expect(card["correct_option_index"] as? Int == 1)
         #expect(card["evidence"] as? [String] == ["Answered wrongly in 5 of 6 reviews"])
+        #expect(card["source"] is NSNull, "a card typed in has no source")
 
         let format = try #require((body["output_config"] as? [String: Any])?["format"] as? [String: Any])
         let schema = try #require(format["schema"] as? [String: Any])
@@ -95,6 +96,20 @@ struct AnthropicCardImproverTests {
         #expect(
             required.contains("options") && required.contains("correct_index") && !required.contains("reference_answer")
         )
+    }
+
+    @Test("a card made from a document is sent with its source, and the instructions ask for a card that stands alone")
+    func sourceAndStandingAlone() async throws {
+        var request = choiceRequest()
+        request.card.source = CardSource(document: "Speech and Language Processing", pages: 86...87)
+        let http = ScriptedHTTPClient([Fixtures.reply(choiceReply)])
+        _ = try await improver(http).suggestRewrite(for: request)
+
+        let card = try jsonObject(Data(try messageText(try jsonObject(await http.requests.first?.httpBody)).utf8))
+        #expect(card["source"] as? String == "Speech and Language Processing, pages 86 to 87")
+        #expect(RewritePrompt.system.contains("has never seen the source document"))
+        #expect(RewritePrompt.system.contains("P(w_k|w_{k-1})"))
+        #expect(RewritePrompt.version == 2)
     }
 
     @Test("a suggestion that is not a valid card is unusable")

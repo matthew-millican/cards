@@ -78,6 +78,17 @@ struct AnthropicCardGeneratorTests {
         #expect(GenerationPrompt.system.contains("write exactly cards_wanted cards"))
     }
 
+    @Test("the instructions ask for cards that stand alone, with every piece of notation in LaTeX")
+    func instructions() {
+        let system = GenerationPrompt.system
+        #expect(system.contains("has never seen this document"))
+        #expect(system.contains("\"model B\""))
+        #expect(system.contains("A language model over three"))
+        #expect(system.contains("never P(w_k|w_{k-1})"))
+        #expect(!system.contains("rather than \\dots"), "the list of commands to avoid has gone")
+        #expect(GenerationPrompt.version == 3)
+    }
+
     @Test("the reply format offers only the kinds of card asked for")
     func schemaKinds() {
         func kinds(_ choice: GenerationKinds) -> [String]? {
