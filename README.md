@@ -58,3 +58,7 @@ is one Swift package in modules (Domain, Persistence, Scheduling, Grading, Featu
 
 - [implementation-guideline.md](implementation-guideline.md): the staged plan, scope and decisions
 - [docs/adr](docs/adr): architecture decision records
+
+## Licence
+
+MIT: see [LICENSE](LICENSE).
