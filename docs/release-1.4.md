@@ -240,3 +240,33 @@ guidance "I need a couple of cards regarding back-off.").
 
 **Done when:** a run that makes no cards says so in red, says why where it can, and can be tried again with changed
 choices without starting over.
+
+---
+
+## 8. New cards from every deck, not only the oldest
+
+**Status:** planned
+
+**Problem.** With four decks of about 30 new cards each, sessions of all decks gave almost only the first deck's
+cards, with the odd one from the others. Reported from using 1.3.
+
+**Cause.** A session takes due cards first, then new cards up to the new-card limit (10 by default), **oldest first
+across all decks** (`StudyQueue.build`). The first deck's cards were made first, so they fill every new-card place
+until that deck has none left; meanwhile they come back as reviews, and the other decks wait.
+
+**What changes**
+- **New cards are taken from each deck in turn:** one from each deck in scope, then a second from each, and so on,
+  oldest first within a deck (cards in a deck often build on each other). With four decks and a limit of 10, that is
+  two or three from each.
+- The decks take turns in the order they were made, so the result is the same each time for the same cards.
+- **Unchanged:** due cards still come first, those most likely to be forgotten leading, whichever deck they are from;
+  the new-card limit and session size; decks with an exam still get the extra new cards they need to stay on pace;
+  a session of one deck is as before.
+- The "ready" counts on Today and each deck do not change: they count new cards, not which ones.
+
+**Tests**
+- Four decks of new cards and a limit of 10 give two or three from each, oldest first within each deck.
+- A deck with fewer new cards than its turns gives what it has, and the others fill the places.
+- One deck alone gives its oldest cards first, as before; due cards still come before new ones.
+
+**Done when:** a session of several decks with new cards starts cards from each of them, not only the oldest deck.
