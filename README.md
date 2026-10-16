@@ -50,6 +50,9 @@ file. (The project and its targets are still named Cards, the app's working name
 
 ## How it is built
 
+Cadence was built with Claude: written with Claude Code, from a staged plan and design decisions worked out together,
+with every change reviewed, tested and tried on real devices along the way.
+
 SwiftUI on macOS 15 and iOS 18, SwiftData with CloudKit, Swift 6 with strict concurrency, and Swift Testing. The code
 is one Swift package in modules (Domain, Persistence, Scheduling, Grading, Features), with thin app targets.
 
