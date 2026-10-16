@@ -171,7 +171,7 @@ are, and Suggest a Rewrite fixes one that does.
 
 ## 6. Cards made by AI write their maths as LaTeX again
 
-**Status:** planned
+**Status:** built (2026-10-16). The instructions are in the same change as item 5 (prompt versions 3 and 2); the warning lists each word outside `$…$` that looks like maths. Whether version 2 was the cause is still to confirm with a run against the API.
 
 **Problem.** Cards made from documents have stopped putting their maths between `$…$`, so it shows as raw text:
 "The chain rule writes P(w_1:n) as a product of P(w_k|w_{k-1})…", with underscores and braces on show. Reported
@@ -188,8 +188,8 @@ version 2 is where it stopped.
   answer, grading notes, explanation): every formula, variable, probability, subscript or symbol is LaTeX between
   `$…$`, even a short one inside a sentence, such as $P(w_k \mid w_{k-1})$; plain-text notation such as P(w_1:n)
   shows as raw characters. With one example of each.
-- **The list of commands to avoid** becomes one short line after it, so it reads as a detail rather than a warning
-  (the app draws those commands anyway since 1.1).
+- **The list of commands to avoid** is dropped, so LaTeX no longer reads as risky: the app draws those commands
+  anyway since 1.1.
 - **The same instruction** in `RewritePrompt`, so Suggest a Rewrite turns raw notation into LaTeX.
 - **A warning in the card editor and in the review of suggested cards:** text outside `$…$` that looks like maths
   (`_{`, `^{`, a backslash command such as `\frac`, or a letter followed by `_` and a digit) is listed under "LaTeX
