@@ -101,8 +101,13 @@ struct PDFImportView: View {
             labelled("Kinds of card") {
                 SegmentedChoice(selection: $model.kinds, options: GenerationKinds.allCases, title: \.title)
             }
-            labelled("How many") {
-                SegmentedChoice(selection: $model.amount, options: GenerationAmount.allCases, title: \.title)
+            // A menu, not segments: four would be cut off at larger text sizes.
+            MenuPicker(
+                title: "How many", selection: $model.amount,
+                options: GenerationAmount.allCases.map { PickerOption(value: $0, title: $0.title) })
+            if model.amount == .exactly {
+                Stepper(
+                    model.exactCount.counted("card"), value: $model.exactCount, in: CardGenerationViewModel.exactCounts)
             }
             if !model.deck.outcomes.isEmpty {
                 Toggle("Aim the cards at this deck's learning outcomes", isOn: $model.aimsAtOutcomes)
@@ -116,8 +121,8 @@ struct PDFImportView: View {
         } header: {
             Text("What to make")
         } footer: {
-            let cards = model.amount.cards(forPages: model.pages.count)
-            Text("About \(cards.counted("card")). Every one is yours to review first.")
+            let cards = model.cardsWanted.counted("card")
+            Text("\(model.amount == .exactly ? cards : "About \(cards)"). Every one is yours to review first.")
         }
     }
 
@@ -143,9 +148,9 @@ struct PDFImportView: View {
                 ProgressView(value: Double(finished), total: Double(total)) {
                     Text("Reading pages \(pages.lowerBound)–\(pages.upperBound)…")
                 }
-                Text(suggestionCount).foregroundStyle(.secondaryText)
+                Text(model.suggestionCount).foregroundStyle(.secondaryText)
             case .finished:
-                finishedRows
+                GenerationResultRows(model: model)
             }
         } header: {
             Text(resultsTitle)
@@ -183,33 +188,6 @@ struct PDFImportView: View {
         }
     }
 
-    @ViewBuilder
-    private var finishedRows: some View {
-        if model.madeInRun == 0 {
-            Label("No cards were made", systemImage: "xmark.circle.fill").foregroundStyle(.danger)
-        } else {
-            Label(suggestionCount, systemImage: "checkmark.circle.fill").foregroundStyle(.success)
-        }
-        if let leftOut = model.leftOutText {
-            Text(leftOut).foregroundStyle(.secondaryText)
-        } else if model.madeInRun == 0 && model.draft.failedPages.isEmpty {
-            Text("The AI found nothing to make cards from in these pages.").foregroundStyle(.secondaryText)
-        }
-        if !model.draft.failedPages.isEmpty {
-            Label(PageRanges.notRead(model.draft.failedPages), systemImage: "xmark.circle")
-                .foregroundStyle(.warning)
-            Button("Try Those Pages Again") { Task { await model.retryFailedPages() } }
-        }
-        // Back to the choices as they were, to change the pages, amount or guidance and go again.
-        Button(model.madeInRun == 0 ? "Change and Try Again" : "Make More") { model.chooseAgain() }
-            .accessibilityIdentifier("chooseAgainButton")
-    }
-
-    private var suggestionCount: String {
-        let count = model.draft.suggestions.count
-        return "\(count.counted("suggestion")) ready to review"
-    }
-
     // MARK: Actions
 
     /// What is happening, beside the buttons, so it shows however far the sheet is scrolled.
@@ -240,7 +218,7 @@ struct PDFImportView: View {
             if model.madeInRun == 0 {
                 Text("No cards were made").foregroundStyle(.danger)
             } else {
-                Text(suggestionCount).foregroundStyle(.secondaryText)
+                Text(model.suggestionCount).foregroundStyle(.secondaryText)
             }
         }
     }
@@ -301,6 +279,7 @@ extension GenerationAmount {
         case .keyIdeas: "Key ideas"
         case .standard: "Standard"
         case .thorough: "Thorough"
+        case .exactly: "Exactly"
         }
     }
 }
@@ -317,5 +296,35 @@ enum PageRanges {
         let parts = ranges.map { $0.count == 1 ? "\($0.lowerBound)" : "\($0.lowerBound)–\($0.upperBound)" }
         let pages = parts.count == 1 && ranges[0].count == 1 ? "Page" : "Pages"
         return "\(pages) " + ListFormatter.localizedString(byJoining: parts)
+    }
+}
+
+/// What came of making cards: how many, why any were left out, pages that could not be read, and the way to go again.
+private struct GenerationResultRows: View {
+    let model: CardGenerationViewModel
+
+    var body: some View {
+        if model.madeInRun == 0 {
+            Label("No cards were made", systemImage: "xmark.circle.fill").foregroundStyle(.danger)
+        } else {
+            Label(model.suggestionCount, systemImage: "checkmark.circle.fill").foregroundStyle(.success)
+            if model.amount == .exactly && model.madeInRun < model.exactCount {
+                Text("Made \(model.madeInRun) of the \(model.exactCount) cards asked for: the pages did not hold more.")
+                    .foregroundStyle(.secondaryText)
+            }
+        }
+        if let leftOut = model.leftOutText {
+            Text(leftOut).foregroundStyle(.secondaryText)
+        } else if model.madeInRun == 0 && model.draft.failedPages.isEmpty {
+            Text("The AI found nothing to make cards from in these pages.").foregroundStyle(.secondaryText)
+        }
+        if !model.draft.failedPages.isEmpty {
+            Label(PageRanges.notRead(model.draft.failedPages), systemImage: "xmark.circle")
+                .foregroundStyle(.warning)
+            Button("Try Those Pages Again") { Task { await model.retryFailedPages() } }
+        }
+        // Back to the choices as they were, to change the pages, amount or guidance and go again.
+        Button(model.madeInRun == 0 ? "Change and Try Again" : "Make More") { model.chooseAgain() }
+            .accessibilityIdentifier("chooseAgainButton")
     }
 }

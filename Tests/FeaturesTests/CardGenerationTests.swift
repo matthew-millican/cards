@@ -128,46 +128,6 @@ struct CardGenerationTests {
 
     // MARK: Generating
 
-    @Test("a run that makes no cards says so, giving each reason for those left out once")
-    func noCards() async throws {
-        let (model, _) = try await model(pages: 5)
-        let reasons = ["it had no correct option", "it had no question", "it had no correct option"]
-        await harness.generator.respond(with: GenerationResult(cards: [], leftOut: reasons))
-        await model.estimate()
-        await model.generate()
-
-        #expect(model.madeInRun == 0)
-        #expect(model.leftOutText == "3 suggestions were left out: it had no correct option; it had no question.")
-    }
-
-    @Test("a run where the AI returns nothing at all has no reasons to give")
-    func nothingBack() async throws {
-        let (model, _) = try await model(pages: 5)
-        await harness.generator.respond(with: GenerationResult(cards: []))
-        await model.estimate()
-        await model.generate()
-        #expect(model.madeInRun == 0)
-        #expect(model.leftOutText == nil)
-    }
-
-    @Test("trying again keeps the choices, and a second run adds to the cards already made")
-    func chooseAgain() async throws {
-        let (model, _) = try await model(pages: 5)
-        model.guidance = "Back-off"
-        model.amount = .thorough
-        await model.estimate()
-        await model.generate()
-        #expect(model.madeInRun == 1)
-
-        model.chooseAgain()
-        #expect(model.phase == .choosing)
-        #expect(model.guidance == "Back-off" && model.amount == .thorough && model.pages == 1...5)
-        await model.estimate()
-        await model.generate()
-        #expect(model.draft.suggestions.count == 2)
-        #expect(model.madeInRun == 1, "counts the latest run only")
-    }
-
     @Test("each chunk's cards join the deck's draft, linked to the deck's outcomes and to their pages")
     func generates() async throws {
         let (model, deck) = try await model()

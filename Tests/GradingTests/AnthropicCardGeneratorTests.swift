@@ -22,7 +22,7 @@ struct AnthropicCardGeneratorTests {
     private func request(kinds: GenerationKinds = .both, outcomes: [String] = ["Find a mean"]) -> GenerationRequest {
         GenerationRequest(
             document: Data("%PDF-1.7 pages".utf8), documentTitle: "Lecture 3", pages: 21...40, kinds: kinds,
-            amount: .standard, learningOutcomes: outcomes, guidance: "Focus on definitions")
+            cardsWanted: 20, learningOutcomes: outcomes, guidance: "Focus on definitions")
     }
 
     private let reply = """
@@ -57,7 +57,25 @@ struct AnthropicCardGeneratorTests {
         let choices = try jsonObject(Data((content[1]["text"] as? String ?? "").utf8))
         #expect(choices["page_count"] as? Int == 20)
         #expect(choices["cards_wanted"] as? Int == 20)
+        #expect(choices["exact"] as? Bool == false)
         #expect(choices["guidance"] as? String == "Focus on definitions")
+    }
+
+    @Test(
+        "a number the user chose is sent as exact, the instructions ask for exactly that many, and the cost follows it")
+    func exactNumber() async throws {
+        var exact = request()
+        exact.cardsWanted = 6
+        exact.isExact = true
+        let http = ScriptedHTTPClient([Fixtures.streamedReply(reply)])
+        _ = try await generator(http).generate(exact)
+        let sent = try #require(await http.requests.first)
+        let message = try #require((try jsonObject(sent.httpBody)["messages"] as? [[String: Any]])?.first)
+        let content = try #require(message["content"] as? [[String: Any]])
+        let choices = try jsonObject(Data((content[1]["text"] as? String ?? "").utf8))
+        #expect(choices["cards_wanted"] as? Int == 6)
+        #expect(choices["exact"] as? Bool == true)
+        #expect(GenerationPrompt.system.contains("write exactly cards_wanted cards"))
     }
 
     @Test("the reply format offers only the kinds of card asked for")

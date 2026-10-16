@@ -90,7 +90,7 @@ a notification arrives then.
 
 ## 4. Choose exactly how many cards to make from a document
 
-**Status:** planned
+**Status:** built (2026-10-16). Checked in the iPhone simulator. `GenerationPrompt.version` is now 3, for all of 1.4's changes to it (items 4 to 6).
 
 **Problem.** A dense one-page tutorial, with several questions' worth in it, gave a single card even on
 **Thorough**. Reported from using 1.3.
@@ -101,9 +101,10 @@ a notification arrives then.
 wrote one. The rates suit ordinary lecture slides; for a dense page the page count says little.
 
 **What changes**
-- **A fourth choice, "Exactly…",** beside Key ideas, Standard and Thorough, with a number field and stepper for how
-  many cards, from 1 to 50. It starts at what the chosen pages would give on Standard. The choice and number are
-  remembered, as the other choices are.
+- **A fourth choice, "Exactly",** beside Key ideas, Standard and Thorough, with a stepper for how many cards, from 1
+  to 50. It starts at what the chosen pages would give on Standard. "How many" becomes a menu rather than segments,
+  since four segments are cut off at larger text sizes. Like the other choices on this screen, it is not remembered
+  between uses.
 - **The instructions for it** ask for exactly that many cards, one idea each, and fewer only if the pages do not hold
   that many separate things worth asking. `GenerationPrompt.version` goes up.
 - **When fewer come back,** the screen says so: "Made 4 of the 6 cards asked for: the pages did not hold more."
@@ -117,7 +118,7 @@ wrote one. The rates suit ordinary lecture slides; for a dense page the page cou
 - The request for "Exactly" carries the number, and the prompt for it asks for exactly that many.
 - The cost estimate grows with the number.
 - The note appears when fewer cards come back than asked for, and not otherwise.
-- The number is kept between 1 and 50, and remembered.
+- The number is kept between 1 and 50.
 
 **Done when:** a one-page tutorial set to "Exactly 6" gives six cards, or fewer with a note saying why.
 

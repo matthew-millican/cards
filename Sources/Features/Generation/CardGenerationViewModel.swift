@@ -35,7 +35,25 @@ public final class CardGenerationViewModel: ErrorReporting {
     public var firstPage: Int { didSet { choicesChanged() } }
     public var lastPage: Int { didSet { choicesChanged() } }
     public var kinds = GenerationKinds.both { didSet { choicesChanged() } }
-    public var amount = GenerationAmount.standard { didSet { choicesChanged() } }
+    public var amount = GenerationAmount.standard {
+        didSet {
+            // "Exactly" starts at what Standard would give for the pages chosen.
+            if amount == .exactly && oldValue != .exactly {
+                exactCount = GenerationAmount.exactly.cards(forPages: pages.count)
+            }
+            choicesChanged()
+        }
+    }
+    /// The number of cards chosen with "Exactly".
+    public var exactCount = 1 {
+        didSet {
+            if !Self.exactCounts.contains(exactCount) {
+                exactCount = min(max(exactCount, Self.exactCounts.lowerBound), Self.exactCounts.upperBound)
+            }
+            choicesChanged()
+        }
+    }
+    public static let exactCounts = 1...50
     /// Whether to aim the cards at the deck's learning outcomes. Only offered when the deck has some.
     public var aimsAtOutcomes: Bool { didSet { choicesChanged() } }
     public var guidance = "" { didSet { choicesChanged() } }
@@ -44,8 +62,10 @@ public final class CardGenerationViewModel: ErrorReporting {
     private let drafts: SuggestionDrafts
     private let settings: GradingSettings
     private let clock: any AppClock
-    /// The chunks the estimate was worked out for, which generating then sends.
+    /// The chunks the estimate was worked out for, which generating then sends, and with "Exactly", each chunk's
+    /// share of the cards.
     private var estimatedChunks: [ClosedRange<Int>] = []
+    private var exactShares: [ClosedRange<Int>: Int] = [:]
 
     public init(pdf: PDFImport, deck: Deck, environment: AppEnvironment) throws {
         self.pdf = pdf
@@ -63,6 +83,12 @@ public final class CardGenerationViewModel: ErrorReporting {
     }
 
     public var pages: ClosedRange<Int> { min(firstPage, lastPage)...max(firstPage, lastPage) }
+
+    /// The suggestions waiting in the deck's draft, in words: "3 suggestions ready to review".
+    public var suggestionCount: String { "\(draft.suggestions.count.counted("suggestion")) ready to review" }
+
+    /// How many cards the chosen pages and amount ask for, in all.
+    public var cardsWanted: Int { amount == .exactly ? exactCount : amount.cards(forPages: pages.count) }
 
     /// The page a typed number names, or nil if it is not a page of the PDF: 0, 601 in a 600-page file, or text.
     public func page(typed text: String) -> Int? {
@@ -96,6 +122,8 @@ public final class CardGenerationViewModel: ErrorReporting {
         var estimates: [GenerationEstimate] = []
         let succeeded = await attempt {
             estimatedChunks = try await pdf.chunks(of: pages)
+            exactShares = Dictionary(
+                uniqueKeysWithValues: zip(estimatedChunks, GenerationAmount.share(exactCount, across: estimatedChunks)))
             for chunk in estimatedChunks {
                 estimates.append(try await generator.estimate(await request(for: chunk)))
             }
@@ -168,9 +196,12 @@ public final class CardGenerationViewModel: ErrorReporting {
     }
 
     private func request(for chunk: ClosedRange<Int>) async -> GenerationRequest {
-        GenerationRequest(
-            document: await pdf.data(for: chunk), documentTitle: pdf.title, pages: chunk, kinds: kinds, amount: amount,
-            learningOutcomes: aimsAtOutcomes ? deck.outcomes.map(\.text) : [], guidance: guidance.trimmedOrNil)
+        let isExact = amount == .exactly
+        return GenerationRequest(
+            document: await pdf.data(for: chunk), documentTitle: pdf.title, pages: chunk, kinds: kinds,
+            cardsWanted: isExact ? exactShares[chunk, default: 1] : amount.cards(forPages: chunk.count),
+            isExact: isExact, learningOutcomes: aimsAtOutcomes ? deck.outcomes.map(\.text) : [],
+            guidance: guidance.trimmedOrNil)
     }
 
     /// The suggestion as a card of this deck, linked to the outcomes it was aimed at and to its pages.

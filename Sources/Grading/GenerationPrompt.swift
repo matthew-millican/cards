@@ -4,14 +4,14 @@ import Foundation
 /// What the model is told when asked to make cards from some pages of a document, and the shape of its reply.
 enum GenerationPrompt {
     /// Bump when the instructions change, so the change can be traced in the cards it produced.
-    static let version = 2
+    static let version = 3
 
     static let system = """
         You write flash cards that help a university student learn the material in a document. The document is \
         attached; it is an excerpt of some pages from a longer document. The user message is a JSON object with \
         these fields: document_title, page_count (pages in the excerpt), card_types (which kinds of card to write), \
-        cards_wanted (roughly how many to write), learning_outcomes (what the deck is meant to teach; may be empty) \
-        and guidance (anything else the student asked for; may be null).
+        cards_wanted (how many to write), exact (whether the student chose that number), learning_outcomes (what \
+        the deck is meant to teach; may be empty) and guidance (anything else the student asked for; may be null).
 
         Choosing what to ask:
         - Test understanding of the ideas that matter: definitions, results, methods, reasons, relationships and \
@@ -21,7 +21,9 @@ enum GenerationPrompt {
         or "as shown above".
         - When learning_outcomes are given, aim the cards at them and list in outcome_indices the outcomes each card \
         evidences, counting from 0. Leave outcome_indices empty when there are none or none apply.
-        - Write about cards_wanted cards, fewer if the pages hold less worth learning. Never pad.
+        - Write about cards_wanted cards, fewer if the pages hold less worth learning. Never pad. When exact is true, \
+        the student chose the number: write exactly cards_wanted cards, one idea each, and fewer only if the pages do \
+        not hold that many separate things worth asking.
 
         Writing each card:
         - multiple_choice: a clear question and two to six options with exactly one correct answer, given by \
@@ -51,17 +53,13 @@ enum GenerationPrompt {
             "document_title": request.documentTitle,
             "page_count": request.pages.count,
             "card_types": cardTypes(request.kinds),
-            "cards_wanted": cardsWanted(request),
+            "cards_wanted": request.cardsWanted,
+            "exact": request.isExact,
             "learning_outcomes": request.learningOutcomes,
             "guidance": request.guidance as Any? ?? NSNull(),
         ]
         let data = try JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys])
         return [.pdf(request.document), .text(String(data: data, encoding: .utf8) ?? "")]
-    }
-
-    /// Roughly how many cards to ask for.
-    static func cardsWanted(_ request: GenerationRequest) -> Int {
-        request.amount.cards(forPages: request.pages.count)
     }
 
     /// The reply format, enforced by the API. Fields that do not apply to a card's kind are left empty, since the

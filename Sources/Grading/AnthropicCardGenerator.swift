@@ -24,7 +24,7 @@ public struct AnthropicCardGenerator: CardGenerator {
     public func estimate(_ request: GenerationRequest) async throws -> GenerationEstimate {
         let messageRequest = try self.messageRequest(for: request)
         let inputTokens = try await client.countInputTokens(messageRequest)
-        let outputTokens = GenerationPrompt.cardsWanted(request) * Self.tokensPerCard
+        let outputTokens = request.cardsWanted * Self.tokensPerCard
         return GenerationEstimate(
             inputTokens: inputTokens, outputTokens: outputTokens,
             cost: messageRequest.model.cost(inputTokens: inputTokens, outputTokens: outputTokens))
