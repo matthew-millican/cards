@@ -245,7 +245,7 @@ choices without starting over.
 
 ## 8. New cards from every deck, not only the oldest
 
-**Status:** planned
+**Status:** built (2026-10-16). The decks take turns in the order of their oldest new cards, which is the order they were filled.
 
 **Problem.** With four decks of about 30 new cards each, sessions of all decks gave almost only the first deck's
 cards, with the odd one from the others. Reported from using 1.3.

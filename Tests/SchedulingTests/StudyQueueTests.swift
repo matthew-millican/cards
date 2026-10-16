@@ -134,4 +134,42 @@ struct StudyQueueTests {
         #expect(ready.total == 3)
         #expect(build([due, later, suspended] + new, states, newLimit: 2).count == ready.total)
     }
+
+    // MARK: New cards from several decks
+
+    /// `count` new cards in a deck of their own, named "<deck>1", "<deck>2"…, oldest first, the deck made `daysAgo`.
+    private func deck(_ name: String, cards count: Int, daysAgo: Double) -> [Card] {
+        let id = UUID()
+        let options = [ChoiceOption(text: "A"), ChoiceOption(text: "B")]
+        return (1...count).map { number in
+            Card(
+                deckID: id,
+                content: .multipleChoice(prompt: "\(name)\(number)", options: options, correctOptionID: options[0].id),
+                createdAt: now.addingTimeInterval(-daysAgo * 86_400 + Double(number)))
+        }
+    }
+
+    @Test("new cards come from each deck in turn, oldest first within a deck")
+    func newCardsFromEveryDeck() {
+        let cards =
+            deck("A", cards: 30, daysAgo: 4) + deck("B", cards: 30, daysAgo: 3) + deck("C", cards: 30, daysAgo: 2)
+            + deck("D", cards: 30, daysAgo: 1)
+        #expect(
+            build(cards.shuffled(), [:], newLimit: 10) == ["A1", "B1", "C1", "D1", "A2", "B2", "C2", "D2", "A3", "B3"])
+    }
+
+    @Test("a deck with fewer new cards gives what it has, and the others fill the places")
+    func shortDeck() {
+        let cards = deck("A", cards: 1, daysAgo: 2) + deck("B", cards: 5, daysAgo: 1)
+        #expect(build(cards, [:], newLimit: 4) == ["A1", "B1", "B2", "B3"])
+    }
+
+    @Test("one deck alone gives its oldest new cards first, after the due cards")
+    func oneDeckAsBefore() {
+        let old = card("old", createdDaysAgo: 5)
+        let newer = card("newer", createdDaysAgo: 1)
+        let due = card("due", createdDaysAgo: 9)
+        let states: States = [due.id: state(reviewedDaysAgo: 10, dueInDays: -1)]
+        #expect(build([newer, due, old], states) == ["due", "old", "newer"])
+    }
 }

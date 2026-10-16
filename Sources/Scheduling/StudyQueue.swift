@@ -16,7 +16,8 @@ public enum StudyQueue {
     }
 
     /// Due cards first, the ones most likely to be forgotten leading, then never-studied cards up to
-    /// `newCardLimit`, oldest first. Suspended cards are never included. At most `limit` cards are returned.
+    /// `newCardLimit`, taken from each deck in turn (see `newCardsInTurn`). Suspended cards are never included. At
+    /// most `limit` cards are returned.
     /// A card is due from the start of the day it falls due, so studying a little earlier than yesterday does
     /// not make cards wait an extra day.
     public static func build(
@@ -34,9 +35,27 @@ public enum StudyQueue {
             }
             .map(\.card)
 
-        let new = studyable.filter { states[$0.id] == nil }.sorted { $0.createdAt < $1.createdAt }
+        let new = newCardsInTurn(studyable.filter { states[$0.id] == nil })
 
         return Array((due + new.prefix(newCardLimit)).prefix(limit))
+    }
+
+    /// New cards one from each deck in turn, then a second from each, and so on, so that several decks all get
+    /// started rather than the oldest alone. Within a deck the oldest come first, as cards in a deck often build on
+    /// each other; the decks take turns in the order of their oldest new cards.
+    static func newCardsInTurn(_ cards: [Card]) -> [Card] {
+        func isOlder(_ first: Card, _ second: Card) -> Bool {
+            first.createdAt == second.createdAt
+                ? first.id.uuidString < second.id.uuidString : first.createdAt < second.createdAt
+        }
+        let decks = Dictionary(grouping: cards, by: \.deckID).values
+            .map { $0.sorted(by: isOlder) }
+            .sorted { isOlder($0[0], $1[0]) }
+        var inTurn: [Card] = []
+        for turn in 0..<(decks.map(\.count).max() ?? 0) {
+            for deck in decks where turn < deck.count { inTurn.append(deck[turn]) }
+        }
+        return inTurn
     }
 
     /// How many cards `build` would choose, before the session's size limit.
