@@ -11,6 +11,17 @@ public struct CardEditorView: View {
                 deck: deck, card: card, cards: environment.cards, changes: changes, clock: environment.clock))
     }
 
+    /// Makes a multiple-choice card written, from a study session; `onSaved` is called once it has been.
+    init(
+        writtenVersionOf card: Card, deck: Deck, environment: AppEnvironment, changes: ChangeTracker,
+        onSaved: @escaping @MainActor () -> Void
+    ) {
+        _model = State(
+            initialValue: CardEditorViewModel(
+                writtenVersionOf: card, deck: deck, cards: environment.cards, reviews: environment.reviews,
+                changes: changes, clock: environment.clock, onSaved: onSaved))
+    }
+
     /// Edits a suggested card that is not in the deck yet; saving hands it back through `onSave`.
     init(
         suggestion card: Card, deck: Deck, environment: AppEnvironment, changes: ChangeTracker,
@@ -31,13 +42,26 @@ public struct CardEditorView: View {
             if !model.visibleIssues.isEmpty {
                 ScaledSection { IssueList(messages: model.visibleIssues.map(\.message)) }
             }
-            ScaledSection {
-                SegmentedChoice(
-                    selection: $model.kind, options: CardKind.allCases,
-                    title: { $0 == .multipleChoice ? "Multiple choice" : "Free text" }
-                )
-                .accessibilityLabel("Card type")
-                .accessibilityIdentifier("cardKindPicker")
+            if model.isMakingWritten {
+                ScaledSection {
+                    Label(
+                        """
+                        The correct option is now the reference answer. Reword the question so it makes sense \
+                        without options. Saving starts this card's schedule over.
+                        """,
+                        systemImage: "pencil.line"
+                    )
+                    .foregroundStyle(.secondaryText)
+                }
+            } else {
+                ScaledSection {
+                    SegmentedChoice(
+                        selection: $model.kind, options: CardKind.allCases,
+                        title: { $0 == .multipleChoice ? "Multiple choice" : "Free text" }
+                    )
+                    .accessibilityLabel("Card type")
+                    .accessibilityIdentifier("cardKindPicker")
+                }
             }
             ScaledSection {
                 MathTextEditor(title: "Question", text: $model.prompt, prompt: "Write the question")
@@ -68,7 +92,8 @@ public struct CardEditorView: View {
             .toolbar { FormatBar() }
         #endif
         .editorChrome(
-            title: model.isNew ? "New Card" : "Edit Card", isDirty: model.isDirty, isSaving: model.isSaving,
+            title: model.isMakingWritten ? "Make It Written" : model.isNew ? "New Card" : "Edit Card",
+            isDirty: model.isDirty, isSaving: model.isSaving,
             errorMessage: $model.errorMessage, save: model.save
         )
         #if os(macOS)

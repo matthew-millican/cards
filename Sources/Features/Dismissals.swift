@@ -14,6 +14,8 @@ public struct Dismissals: @unchecked Sendable {
     public static func learntKey(_ deckID: UUID) -> String { "learntSuggestion.dismissed.\(deckID)" }
     public static func cardKey(_ cardID: UUID) -> String { "cardHealth.dismissed.\(cardID)" }
     public static let welcomeKey = "welcome.dismissed"
+    /// "Not Now" to making a multiple-choice card written.
+    public static func writtenVersionKey(_ cardID: UUID) -> String { "writtenVersion.dismissed.\(cardID)" }
 
     public func dismissedAt(_ key: String) -> Date? {
         defaults.object(forKey: key) as? Date

@@ -149,6 +149,8 @@ struct ChoiceQuestionView: View {
     let question: Question
     /// What the user answered; nil while the question is still open.
     let answer: (chosen: UUID?, outcome: ReviewOutcome)?
+    /// Opens the card to be made written, when the user takes up the offer.
+    let onMakeWritten: (Card) -> Void
 
     var body: some View {
         QuestionFrame(model: model, question: question, isAnswered: answer != nil) {
@@ -161,9 +163,27 @@ struct ChoiceQuestionView: View {
         ScaledVStack(alignment: .leading, spacing: 12) {
             ResultLabel(outcome: outcome)
             AnswerKey(question: question)
+            if model.offersWrittenVersion { writtenVersionOffer }
             // Apart from the explanation above it, so the explanation reads on its own.
             ContinueButton { model.next() }.scaledPadding(.top, 12)
         }
+    }
+}
+
+extension ChoiceQuestionView {
+    /// After a card has been answered correctly several times running: recalling the answer is the better test.
+    fileprivate var writtenVersionOffer: some View {
+        ScaledVStack(alignment: .leading, spacing: 8) {
+            Label("You know this one well. Try writing the answer instead?", systemImage: "pencil.line")
+                .foregroundStyle(.secondaryText)
+            FittingStack {
+                Button("Make It Written…") { onMakeWritten(question.card) }
+                    .accessibilityIdentifier("makeWrittenButton")
+                Button("Not Now") { model.declineWrittenVersion() }
+                    .accessibilityIdentifier("notNowWrittenButton")
+            }
+        }
+        .scaledPadding(.top, 12)
     }
 }
 

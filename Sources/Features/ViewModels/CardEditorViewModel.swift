@@ -22,6 +22,8 @@ public final class CardEditorViewModel: ViewModel {
 
     public let deck: Deck
     public let isNew: Bool
+    /// A multiple-choice card being made written: the kind is fixed, and saving starts the card's schedule over.
+    public let isMakingWritten: Bool
     let changes: ChangeTracker
     private let cardID: UUID
     private let createdAt: Date
@@ -43,6 +45,20 @@ public final class CardEditorViewModel: ViewModel {
         self.init(deck: deck, card: card, changes: changes, clock: clock) { try await cards.save($0) }
     }
 
+    /// Makes a multiple-choice card written: the correct option becomes the reference answer, and the question,
+    /// explanation, outcomes and source are kept. Saving converts the card and starts its schedule over, keeping its
+    /// history, since recalling an answer is a harder test than recognising it.
+    public convenience init(
+        writtenVersionOf card: Card, deck: Deck, cards: any CardRepository, reviews: any ReviewRepository,
+        changes: ChangeTracker, clock: any AppClock, onSaved: @escaping @MainActor () -> Void
+    ) {
+        self.init(deck: deck, card: card, changes: changes, clock: clock, makingWritten: true) { written in
+            try await cards.save(written)
+            try await reviews.resetSchedule(cardID: written.id)
+            onSaved()
+        }
+    }
+
     /// Edits a suggested card that is not in the deck yet. Saving hands the card to `onSave`, cleaned and checked
     /// as the deck would, instead of adding it.
     public convenience init(
@@ -53,11 +69,12 @@ public final class CardEditorViewModel: ViewModel {
     }
 
     private init(
-        deck: Deck, card: Card?, changes: ChangeTracker, clock: any AppClock,
+        deck: Deck, card: Card?, changes: ChangeTracker, clock: any AppClock, makingWritten: Bool = false,
         store: @escaping @MainActor (Card) async throws -> Void
     ) {
         self.deck = deck
         self.isNew = card == nil
+        isMakingWritten = makingWritten
         self.cardID = card?.id ?? UUID()
         self.createdAt = card?.createdAt ?? clock.now
         self.suspended = card?.suspended ?? false
@@ -82,6 +99,11 @@ public final class CardEditorViewModel: ViewModel {
         explanation = card?.explanation ?? ""
         selectedOutcomeIDs = Set(card?.outcomeIDs ?? [])
         showsInAmbient = card?.showsInAmbient ?? true
+        if makingWritten, let correct = options.first(where: { $0.id == correctOptionID }) {
+            kind = .freeText
+            referenceAnswer = correct.text
+        }
+        // Taken after any change above, which the user did not make: closing straight away asks nothing.
         baseline = currentCard
     }
 

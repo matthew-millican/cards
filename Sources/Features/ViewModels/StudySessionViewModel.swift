@@ -92,6 +92,12 @@ public final class StudySessionViewModel: ErrorReporting {
     }
     public var errorMessage: String?
 
+    /// The multiple-choice card just answered correctly has been answered correctly often enough to offer making it
+    /// written, where the answer is recalled rather than recognised (see `isReadyToBeWritten`).
+    public private(set) var offersWrittenVersion = false
+    /// How many correct session answers in a row make a multiple-choice card ready to be written.
+    static let correctAnswersBeforeWritten = 3
+
     /// How many answers have been given, and how many cards this session will need, retries included.
     public private(set) var answered = 0
     public private(set) var totalCards = 0
@@ -102,6 +108,7 @@ public final class StudySessionViewModel: ErrorReporting {
     private let grader: any AnswerGrader
     private let clock: any AppClock
     private let settings: StudySettings
+    private let dismissals: Dismissals
     private let ambientSettings: AmbientSettings
     private let fsrs = FSRS()
 
@@ -120,6 +127,7 @@ public final class StudySessionViewModel: ErrorReporting {
 
     public init(environment: AppEnvironment) {
         settings = environment.studySettings
+        dismissals = environment.dismissals
         ambientSettings = environment.ambientSettings
         sessionSize = environment.studySettings.sessionSize
         newCardLimit = environment.studySettings.newCardLimit
@@ -181,6 +189,24 @@ public final class StudySessionViewModel: ErrorReporting {
         await reveal(question, chosen: nil, outcome: .dontKnow)
     }
 
+    /// The user would rather keep the card multiple choice for now: it is offered again after as many more correct
+    /// answers.
+    public func declineWrittenVersion() {
+        guard case .revealed(let question, _, _) = phase else { return }
+        dismissals.dismiss(Dismissals.writtenVersionKey(question.card.id), at: clock.now)
+        offersWrittenVersion = false
+    }
+
+    /// The card on screen has been made written, so the offer has been taken up.
+    public func writtenVersionMade() {
+        offersWrittenVersion = false
+    }
+
+    /// The deck the card on screen belongs to, for editing it.
+    public func deck(of card: Card) -> Deck? {
+        scopedDecks.first { $0.id == card.deckID }
+    }
+
     public func next() {
         guard case .revealed = phase else { return }
         showNextCard()
@@ -236,6 +262,7 @@ public final class StudySessionViewModel: ErrorReporting {
     }
 
     private func showNextCard() {
+        offersWrittenVersion = false
         guard !queue.isEmpty else { return finish() }
         phase = .asking(Question(card: queue.removeFirst()))
         shownAt = clock.now
@@ -256,6 +283,21 @@ public final class StudySessionViewModel: ErrorReporting {
         phase = revealed
         let saved = await save(question, outcome: outcome, rating: nil, seconds: seconds, chosen: chosen)
         if !saved, phase == revealed { phase = .asking(question) }
+        if saved, outcome == .correct, !isPractice, await isReadyToBeWritten(question.card), phase == revealed {
+            offersWrittenVersion = true
+        }
+    }
+
+    /// Whether the card's last few session answers were all correct, counting only those since the user last said
+    /// Not Now to making it written. An error reading the history means no offer, as nothing is lost by waiting.
+    private func isReadyToBeWritten(_ card: Card) async -> Bool {
+        guard case .multipleChoice = card.content,
+            let events = try? await reviews.events(deckID: card.deckID)
+        else { return false }
+        let since = dismissals.dismissedAt(Dismissals.writtenVersionKey(card.id)) ?? .distantPast
+        let recent = events.filter { $0.cardID == card.id && $0.mode == .session && $0.reviewedAt > since }
+            .suffix(Self.correctAnswersBeforeWritten)
+        return recent.count == Self.correctAnswersBeforeWritten && recent.allSatisfy { $0.outcome == .correct }
     }
 
     private func grade(_ question: Question, answer: String) async {

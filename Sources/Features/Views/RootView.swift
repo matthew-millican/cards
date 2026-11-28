@@ -130,7 +130,10 @@ public struct RootView: View {
         } detail: {
             if modes.mode == .session {
                 NavigationStack {
-                    StudyView(environment: environment, scope: session.scope, isPractice: session.isPractice) {
+                    StudyView(
+                        environment: environment, changes: changes, scope: session.scope,
+                        isPractice: session.isPractice
+                    ) {
                         modes.endSession()
                     }
                 }

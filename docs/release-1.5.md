@@ -10,7 +10,7 @@ Each item has a status: *planned*, *built* (with the date) or *dropped* (with th
 
 ## 1. Offer to turn a well-known multiple-choice card into a written one
 
-**Status:** planned
+**Status:** built (2026-11-28). Checked in the iPhone simulator (offer, editor, saving); built and tested for the Mac, not yet looked at there. In the editor the card type picker is replaced by a note while making a card written, so it cannot be switched back half-way.
 
 **Idea.** Once a multiple-choice card is easy, picking the right option says little: it may be recognised rather than
 recalled. Writing the answer is the harder, better test. Proposed by the owner (2026-11-28).

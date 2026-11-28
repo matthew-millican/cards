@@ -4,6 +4,10 @@ public import SwiftUI
 /// Session mode: choose what to study, answer one card at a time, then see the results.
 public struct StudyView: View {
     @State private var model: StudySessionViewModel
+    /// A card the user chose to make written, open in the editor.
+    @State private var makingWritten: Card?
+    private let environment: AppEnvironment
+    private let changes: ChangeTracker
     /// True when the scope was chosen before the session opened, so it starts without asking.
     private let startsAtOnce: Bool
     private let onDone: () -> Void
@@ -15,7 +19,8 @@ public struct StudyView: View {
             StudySetupView(model: model)
         case .asking(let question):
             switch question.kind {
-            case .multipleChoice: ChoiceQuestionView(model: model, question: question, answer: nil)
+            case .multipleChoice:
+                ChoiceQuestionView(model: model, question: question, answer: nil) { makingWritten = $0 }
             case .freeText: WrittenQuestionView(model: model, question: question).id(question.card.id)
             }
         case .grading(let question, _):
@@ -24,7 +29,8 @@ public struct StudyView: View {
             ReviewView(model: model, question: question, answer: answer)
         case .revealed(let question, let chosen, let outcome):
             switch question.kind {
-            case .multipleChoice: ChoiceQuestionView(model: model, question: question, answer: (chosen, outcome))
+            case .multipleChoice:
+                ChoiceQuestionView(model: model, question: question, answer: (chosen, outcome)) { makingWritten = $0 }
             case .freeText: RevealedWrittenView(model: model, question: question)
             }
         case .finished:
@@ -35,8 +41,11 @@ public struct StudyView: View {
     /// Pass a `scope` to start studying it at once, or nil to let the user choose. Practice goes through every card
     /// in the scope and saves nothing.
     public init(
-        environment: AppEnvironment, scope: StudyScope?, isPractice: Bool = false, onDone: @escaping () -> Void
+        environment: AppEnvironment, changes: ChangeTracker, scope: StudyScope?, isPractice: Bool = false,
+        onDone: @escaping () -> Void
     ) {
+        self.environment = environment
+        self.changes = changes
         let model = StudySessionViewModel(environment: environment)
         if let scope { model.scope = scope }
         model.isPractice = isPractice
@@ -68,6 +77,14 @@ public struct StudyView: View {
                 }
             #endif
             .task { if startsAtOnce { await model.start() } }
+            .sheet(item: $makingWritten) { card in
+                if let deck = model.deck(of: card) {
+                    CardEditorView(writtenVersionOf: card, deck: deck, environment: environment, changes: changes) {
+                        model.writtenVersionMade()
+                    }
+                    .themedSheet()
+                }
+            }
             .errorAlert($model.errorMessage)
     }
 }
