@@ -22,10 +22,9 @@ recalled. Writing the answer is the harder, better test. Proposed by the owner (
 
 **When it is offered**
 - After a **correct answer in a study session** (not practice, not ambient mode), on the result screen, when the
-  card is well known: its **last 3 session reviews were all correct and rated Good or Easy**, and its **stability is
-  at least 21 days** (the scheduler's estimate of how long it is remembered; the same 21 days as a "durable" card in
-  §4.3 of the guideline).
-- At most once per card: **Not Now** hides the offer for that card until it has been reviewed well 3 more times.
+  card's **last 3 session reviews were all correct**, however quickly they were answered and whatever the schedule
+  (decided 2026-11-28: correct three times is enough).
+- At most once per card: **Not Now** hides the offer for that card until it has been answered correctly 3 more times.
   This is kept on the device with the other dismissals, not synced.
 
 **What it looks like**
@@ -51,13 +50,13 @@ recalled. Writing the answer is the harder, better test. Proposed by the owner (
 multiple choice; offering it in ambient mode.
 
 **Tests**
-- The offer appears only when the last 3 session reviews were correct and Good or Easy and stability is at least 21
-  days; not after a wrong answer, in practice, or in ambient mode.
-- Not Now hides it for that card until 3 more good reviews.
+- The offer appears when the last 3 session reviews were correct, a slow (Hard) one included; not after 2, nor when a
+  wrong answer or "I don't know" is among the last 3, nor in practice or ambient mode.
+- Not Now hides it for that card until 3 more correct answers.
 - The editor opens as a written card with the question, the correct option as the reference answer, and the
   explanation, outcomes and source kept.
 - Saving makes the card written and starts its schedule over, keeping its history; cancelling changes nothing.
 - Manual: answer a well-known card in a session, convert it, and see it come back as a new written card.
 
-**Done when:** a multiple-choice card answered well several times over offers to become written, and accepting it
+**Done when:** a multiple-choice card answered correctly three times running offers to become written, and accepting it
 leaves one written card with its history, asked afresh.
