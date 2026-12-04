@@ -419,7 +419,8 @@ An audit of the running app in every theme and text size found contrast failures
 **After 1.0:** an urgent patch, 1.0.1 (choosing pages in a long PDF), is described in `docs/release-1.0.1.md`; fixes and
 improvements are specified in `docs/release-1.1.md`, then `docs/release-1.2.md`,
 `docs/release-1.3.md`,
-`docs/release-1.4.md` and `docs/release-1.5.md`.
+`docs/release-1.4.md`,
+`docs/release-1.5.md` and `docs/release-1.6.md`.
 
 **Still open**
 1. **Thresholds** for "deck learnt" (§4.3) and "problem card" (§4.4) ship with sensible defaults and are editable in Settings. Revisit after real use.
