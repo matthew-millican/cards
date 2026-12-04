@@ -64,9 +64,13 @@ stored and synced, a much larger change, left for later.
 - **Grading** a written answer sends the card's text as now; the grader reads the chart's description.
 
 **The AI**
-- The card generator's instructions describe the format and say: use a chart only when a trend or shape is what the
-  card is about; one chart a card at most; mark it `illustrative` unless the numbers come from the document; never
-  put a chart in options. `GenerationPrompt.version` goes up.
+- **Making cards from a PDF:** the reply format, which the API enforces, gains an optional `chart` for the question
+  and one for the explanation, each with the chart's fields as above. The app writes a chart it receives into the
+  card's text as a chart block, so the AI never writes chart JSON inside a string, where a stray quote would break
+  it, and the structure is guaranteed. A chart that breaks the limits is left out, and the card kept without it.
+- The generator's instructions say when to use one: only when a trend or shape is what the card is about; one chart
+  a card at most; marked `illustrative` unless the numbers come from the document; never in options.
+  `GenerationPrompt.version` goes up.
 - Suggest a Rewrite is told the same, so it keeps a card's chart, or adds one where it helps.
 
 **Docs:** ADR-004 (card text rendering) is extended, or a new ADR records the chart format and why not images.
@@ -77,6 +81,8 @@ stored and synced, a much larger change, left for later.
 - The editor lists a chart's problem under formatting problems, and none for a valid one.
 - Card text with a chart and maths together splits into the right parts.
 - Notification text and the card list show "[chart]" and "[chart: title]".
+- A chart in the generator's reply becomes a chart block in the question or explanation; one over the limits is
+  dropped and the card kept.
 - The generator's and rewriter's instructions describe the format, and their versions went up.
 - Manual, on the Mac and the iPhone: a line, bar and scatter chart in a question and an explanation, at the standard
   and largest text sizes, in a light and a dark theme, with VoiceOver; and cards made from a document with a trend in
