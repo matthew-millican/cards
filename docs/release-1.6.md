@@ -180,3 +180,16 @@ Not built until it is needed.
 
 **Done when:** the Curriculum Checker checks a revision guide against chosen decks on every device, the report shows what is
 covered, partly covered, missing and needs work with the cards behind each, and the latest check can be reopened.
+
+---
+
+## 3. Your answer, after grading
+
+**Status:** built (2026-12-04). Checked in the iPhone simulator with the stand-in grader; the Mac built, not looked at.
+
+Once a written answer is graded, the screen showed the grade, the feedback, the reference answer and the explanation,
+but not what the user wrote, so there was nothing to compare against. A "Your answer" disclosure now sits below the
+explanation, closed so it does not push Continue further down, and opens to show the answer as written (Markdown and
+maths rendered). When grading fails, it starts open, as judging the answer yourself means reading it again.
+
+**Done when:** a graded or ungraded written answer can be read again on its review screen, on every device.

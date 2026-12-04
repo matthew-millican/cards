@@ -51,13 +51,13 @@ struct ReviewView: View {
     var body: some View {
         QuestionFrame(model: model, question: question) {
             switch answer {
-            case .graded(_, let grade): graded(grade)
-            case .ungraded(_, let problem): ungraded(problem)
+            case .graded(let text, let grade): graded(grade, text: text)
+            case .ungraded(let text, let problem): ungraded(problem, text: text)
             }
         }
     }
 
-    private func graded(_ grade: Grade) -> some View {
+    private func graded(_ grade: Grade, text: String) -> some View {
         let rating = Rating(score: grade.score)
         return ScaledVStack(alignment: .leading, spacing: 20) {
             ScaledHStack(spacing: 10) {
@@ -71,6 +71,7 @@ struct ReviewView: View {
                 title: "You covered", points: grade.matchedPoints, systemImage: "checkmark.circle", color: .success)
             PointList(title: "You missed", points: grade.missingPoints, systemImage: "xmark.circle", color: .warning)
             AnswerKey(question: question)
+            YourAnswer(text: text)
             // The space above is the row's, so the buttons in it stay level.
             FittingStack {
                 ContinueButton { Task { await model.accept() } }
@@ -82,12 +83,14 @@ struct ReviewView: View {
         }
     }
 
-    private func ungraded(_ problem: String) -> some View {
+    private func ungraded(_ problem: String, text: String) -> some View {
         ScaledVStack(alignment: .leading, spacing: 20) {
             Label(problem, systemImage: "exclamationmark.triangle.fill")
                 .foregroundStyle(.warning)
                 .accessibilityIdentifier("gradingProblem")
             AnswerKey(question: question)
+            // Open, as judging the answer means reading it again.
+            YourAnswer(text: text, isExpanded: true)
             Text("How did you do?").scaledFont(.headline)
             FittingStack {
                 Button("I got it") { Task { await model.selfGrade(.good) } }
@@ -114,6 +117,23 @@ struct RevealedWrittenView: View {
             AnswerKey(question: question)
             ContinueButton { model.next() }.scaledPadding(.top, 12)
         }
+    }
+}
+
+/// What the user wrote, folded away until asked for.
+private struct YourAnswer: View {
+    let text: String
+    @State var isExpanded = false
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $isExpanded) {
+            RichText(text, size: 16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .scaledPadding(.top, 4)
+        } label: {
+            Text("Your answer").scaledFont(.headline).foregroundStyle(.secondaryText)
+        }
+        .accessibilityIdentifier("yourAnswer")
     }
 }
 
