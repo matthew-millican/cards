@@ -10,6 +10,7 @@ public enum StartScreen: Equatable, Sendable {
     case deck(titled: String)
     case settings
     case needsAttention
+    case curriculumChecker
     case newDeck
     case welcome
     /// A new deck made from this PDF, as if it had been chosen with New Deck from a PDF.
@@ -29,6 +30,7 @@ public struct RootView: View {
         case editDeck(Deck)
         case recentlyDeleted
         case needsAttention
+        case curriculumChecker
         case settings
         case welcome
         /// The card of a tapped ambient notification, on the iPad and iPhone.
@@ -40,6 +42,7 @@ public struct RootView: View {
             case .editDeck(let deck): "edit-\(deck.id)"
             case .recentlyDeleted: "recentlyDeleted"
             case .needsAttention: "needsAttention"
+            case .curriculumChecker: "curriculumChecker"
             case .settings: "settings"
             case .welcome: "welcome"
             case .ambientQuestion: "ambientQuestion"
@@ -112,6 +115,7 @@ public struct RootView: View {
                 onShowDeleted: { sheet = .recentlyDeleted },
                 onShowAttention: { sheet = .needsAttention },
                 onNewDeckFromPDF: { isChoosingPDFForNewDeck = true },
+                onCheckCurriculum: { sheet = .curriculumChecker },
                 onShowSettings: showSettings
             )
             // Its own file picker: the window's one is for importing a library.
@@ -232,6 +236,7 @@ public struct RootView: View {
         case .studying: study(.allDecks)
         case .settings: showSettings()
         case .needsAttention: sheet = .needsAttention
+        case .curriculumChecker: sheet = .curriculumChecker
         case .newDeck: sheet = .newDeck
         case .welcome: sheet = .welcome
         case .newDeckFromPDF(let data, let title): Task { await newDeck { try PDFImport(data: data, title: title) } }
@@ -280,7 +285,9 @@ public struct RootView: View {
         dismissals.dismiss(Dismissals.welcomeKey, at: environment.clock.now)
         sheet = thenCreateDeck ? .newDeck : nil
     }
+}
 
+extension RootView {
     @ViewBuilder
     private func sheetContent(_ sheet: Sheet) -> some View {
         switch sheet {
@@ -292,6 +299,8 @@ public struct RootView: View {
             RecentlyDeletedView(environment: environment, changes: changes)
         case .needsAttention:
             NeedsAttentionView(environment: environment, changes: changes)
+        case .curriculumChecker:
+            CurriculumCheckerView(environment: environment, changes: changes)
         case .settings:
             // The iPad has no Settings window, so there the settings are a sheet.
             NavigationStack {

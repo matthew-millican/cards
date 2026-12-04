@@ -56,3 +56,29 @@ struct UITestImprover: CardImprover {
             promptVersion: 0)
     }
 }
+
+/// Stands in for the real curriculum checker when the app is launched by UI tests or with demo data: one topic of
+/// each kind, from the first cards sent, after a short pause so the progress can be seen.
+struct UITestCurriculumChecker: CurriculumChecker {
+    func estimate(_ request: CurriculumCheckRequest) async throws -> GenerationEstimate {
+        GenerationEstimate(inputTokens: 20_000, outputTokens: 6_000, cost: 0.15)
+    }
+
+    func check(_ request: CurriculumCheckRequest) async throws -> CurriculumReply {
+        try await Task.sleep(for: .milliseconds(500))
+        let numbers = request.decks.flatMap(\.cards).map(\.number)
+        return CurriculumReply(
+            summary: "The decks cover most of the guide's statistics, but nothing yet on hypothesis testing.",
+            topics: [
+                CurriculumReply.Topic(
+                    title: "Means and averages", section: "Descriptive statistics", coverage: .covered,
+                    cardNumbers: Array(numbers.prefix(4)), note: "The cards work out means of short lists."),
+                CurriculumReply.Topic(
+                    title: "Probability of two dice", section: "Probability", coverage: .partial,
+                    cardNumbers: Array(numbers.dropFirst(4).prefix(2)), note: "Nothing yet on independent events."),
+                CurriculumReply.Topic(
+                    title: "Hypothesis testing", section: "Inference", coverage: .missing, cardNumbers: [],
+                    note: "A card could ask what a p-value of 0.03 means."),
+            ])
+    }
+}

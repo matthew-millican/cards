@@ -56,7 +56,8 @@ struct CardsApp: App {
     }
 
     /// Debug builds only: `-OpenDecks`, `-StartStudying`, `-OpenDeck <title>`, `-OpenSettings`, `-OpenNeedsAttention`,
-    /// `-OpenNewDeck` or `-OpenWelcome` start on that screen, and `-OpenSamplePDF` makes a new deck from a sample PDF.
+    /// `-OpenCurriculumChecker`, `-OpenNewDeck` or `-OpenWelcome` start on that screen, and `-OpenSamplePDF` makes a
+    /// new deck from a sample PDF.
     private var startScreen: StartScreen? {
         #if DEBUG
             let arguments = ProcessInfo.processInfo.arguments
@@ -67,6 +68,7 @@ struct CardsApp: App {
             if arguments.contains("-StartStudying") { return .studying }
             if arguments.contains("-OpenSettings") { return .settings }
             if arguments.contains("-OpenNeedsAttention") { return .needsAttention }
+            if arguments.contains("-OpenCurriculumChecker") { return .curriculumChecker }
             if arguments.contains("-OpenNewDeck") { return .newDeck }
             if arguments.contains("-OpenWelcome") { return .welcome }
             if arguments.contains("-OpenSamplePDF") {
@@ -219,11 +221,18 @@ private enum Startup {
 
     /// Suggested cards waiting for review. A throwaway library keeps its drafts in a throwaway folder too.
     private static func drafts(throwaway: Bool) -> SuggestionDrafts {
-        let folder =
-            throwaway
-            ? FileManager.default.temporaryDirectory.appending(path: "Drafts-\(UUID().uuidString)")
-            : support.appending(path: "Drafts")
-        return SuggestionDrafts(directory: folder)
+        SuggestionDrafts(directory: folder("Drafts", throwaway: throwaway))
+    }
+
+    /// The latest curriculum check. A throwaway library keeps it in a throwaway folder too.
+    private static func curriculumChecks(throwaway: Bool) -> CurriculumChecks {
+        CurriculumChecks(directory: folder("Curriculum", throwaway: throwaway))
+    }
+
+    private static func folder(_ name: String, throwaway: Bool) -> URL {
+        throwaway
+            ? FileManager.default.temporaryDirectory.appending(path: "\(name)-\(UUID().uuidString)")
+            : support.appending(path: name)
     }
 
     /// UI tests and demo data launch with a throwaway database, no Keychain and a stand-in grader.
@@ -279,12 +288,16 @@ private enum Startup {
                 throwaway ? UITestImprover() : AnthropicCardImprover(keys: keys, settings: settings)
             let generator: any CardGenerator =
                 throwaway ? UITestGenerator() : AnthropicCardGenerator(keys: keys, settings: settings)
+            let curriculumChecker: any CurriculumChecker =
+                throwaway ? UITestCurriculumChecker() : AnthropicCurriculumChecker(keys: keys, settings: settings)
             return .ready(
                 AppParts(
                     environment: AppEnvironment(
                         decks: store, cards: store, reviews: store, grader: grader, improver: improver,
-                        generator: generator, apiKeys: keys, preferences: preferences,
-                        drafts: drafts(throwaway: throwaway), snapshots: throwaway ? nil : snapshots(of: store),
+                        generator: generator, curriculumChecker: curriculumChecker, apiKeys: keys,
+                        preferences: preferences, drafts: drafts(throwaway: throwaway),
+                        curriculumChecks: curriculumChecks(throwaway: throwaway),
+                        snapshots: throwaway ? nil : snapshots(of: store),
                         ambientNotifier: ambientNotifier),
                     preferences: preferences, sync: sync, account: CloudKitAccount(containerID: iCloudContainer),
                     container: container))

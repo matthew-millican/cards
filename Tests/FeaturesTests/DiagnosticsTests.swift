@@ -57,8 +57,9 @@ struct DiagnosticsTests {
     func failure() async {
         let environment = AppEnvironment(
             decks: FailingDeckRepository(), cards: harness.store, reviews: harness.store, grader: harness.grader,
-            improver: harness.improver, generator: harness.generator, apiKeys: harness.keys,
-            preferences: harness.preferences, drafts: harness.drafts)
+            improver: harness.improver, generator: harness.generator, curriculumChecker: harness.curriculumChecker,
+            apiKeys: harness.keys, preferences: harness.preferences, drafts: harness.drafts,
+            curriculumChecks: harness.curriculumChecks)
         let model = DiagnosticsViewModel(environment: environment)
         await model.load()
         #expect(model.report == nil)

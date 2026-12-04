@@ -95,7 +95,10 @@ a trend is the point, and a broken chart is caught in the editor.
 
 ## 2. Curriculum Checker: is everything in the revision guide covered?
 
-**Status:** planned
+**Status:** built (2026-12-04). Choosing a guide from Files, the cost, the check, the report, a topic's cards and Check
+Again checked in the iPhone simulator with the demo stand-in checker (`-DemoData -OpenCurriculumChecker`); the Mac
+built and tested, not looked at; not yet run against the real API. A new check is started from the report's first
+section, so the action bar keeps to Close and Check Again and fits on an iPhone (ADR-013).
 
 **Idea.** A course's exam revision guide lists every topic to be comfortable with. Checking it against the decks by
 hand is slow. Upload the guide, choose decks, and have the AI say what is covered, what is missed, and what needs more
@@ -108,7 +111,7 @@ work. Proposed by the owner (2026-12-04).
 
 **Where it is**
 - In the deck library's More menu, on the Mac, iPad and iPhone: **Curriculum Checker…**, a sheet of that name, which
-  opens on the latest check if there is one (with **Check Again** and **New Check**), or starts a new one. The name is
+  opens on the latest check if there is one (with **Check Again**, and **Check Another Guide or Decks…** in the report), or starts a new one. The name is
   the owner's (2026-12-04).
 
 **Starting a check**

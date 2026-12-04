@@ -78,6 +78,30 @@ actor FakeGenerator: CardGenerator {
     }
 }
 
+/// A curriculum checker that gives a scripted reply and remembers what it was asked.
+actor FakeCurriculumChecker: CurriculumChecker {
+    static let estimate = GenerationEstimate(inputTokens: 10_000, outputTokens: 6_000, cost: 0.1)
+
+    private(set) var requests: [CurriculumCheckRequest] = []
+    private(set) var estimates: [CurriculumCheckRequest] = []
+    private var reply = CurriculumReply(summary: "", topics: [])
+    private var inputTokens = 10_000
+
+    func respond(with reply: CurriculumReply) { self.reply = reply }
+    /// Makes the request count as this many input tokens.
+    func count(_ tokens: Int) { inputTokens = tokens }
+
+    func estimate(_ request: CurriculumCheckRequest) async throws -> GenerationEstimate {
+        estimates.append(request)
+        return GenerationEstimate(inputTokens: inputTokens, outputTokens: 6_000, cost: Self.estimate.cost)
+    }
+
+    func check(_ request: CurriculumCheckRequest) async throws -> CurriculumReply {
+        requests.append(request)
+        return reply
+    }
+}
+
 /// An improver that gives a scripted result and remembers what it was asked.
 actor FakeImprover: CardImprover {
     private var result: Result<CardRewrite?, AppError>
@@ -214,9 +238,13 @@ struct Harness {
     let grader = FakeGrader()
     let improver = FakeImprover()
     let generator = FakeGenerator()
+    let curriculumChecker = FakeCurriculumChecker()
     /// Suggestion drafts in a folder of their own, removed by the system with the rest of the temporary files.
     let drafts = SuggestionDrafts(
         directory: FileManager.default.temporaryDirectory.appending(path: "cards-drafts-\(UUID().uuidString)"))
+    /// The latest curriculum check, in a folder of its own.
+    let curriculumChecks = CurriculumChecks(
+        directory: FileManager.default.temporaryDirectory.appending(path: "cards-curriculum-\(UUID().uuidString)"))
     let keys = InMemoryKeyStore()
     /// Settings storage that starts empty and is not shared with other tests or the real app.
     static func freshDefaults() -> UserDefaults {
@@ -248,8 +276,9 @@ struct Harness {
     ) -> AppEnvironment {
         AppEnvironment(
             decks: store, cards: store, reviews: reviews ?? store, grader: grader ?? self.grader,
-            improver: improver ?? self.improver, generator: generator, apiKeys: keys, preferences: preferences,
-            drafts: drafts, clock: clock, snapshots: snapshots, ambientNotifier: ambientNotifier)
+            improver: improver ?? self.improver, generator: generator, curriculumChecker: curriculumChecker,
+            apiKeys: keys, preferences: preferences, drafts: drafts, curriculumChecks: curriculumChecks, clock: clock,
+            snapshots: snapshots, ambientNotifier: ambientNotifier)
     }
 
     func freeTextCard(

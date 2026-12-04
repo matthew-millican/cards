@@ -50,15 +50,9 @@ public struct DeckProgress: Equatable, Sendable {
         let linked = deck.outcomes.map { outcome in (outcome, active.filter { $0.outcomeIDs.contains(outcome.id) }) }
         let groups = deck.outcomes.isEmpty ? [active] : linked.map(\.1)
 
-        // A card whose latest review, in any mode, was wrong or "I don't know" is not remembered, however recently
-        // it was seen: the scheduler's estimate falls away from the moment of review, whatever the answer was.
-        let latestReview = Dictionary(events.map { ($0.cardID, $0) }) { _, later in later }
-        func recall(of card: Card) -> Double {
-            guard let state = states[card.id], latestReview[card.id]?.outcome ?? .correct == .correct else { return 0 }
-            return fsrs.retrievability(of: state, at: now)
-        }
+        let recall = CardRecall.estimates(for: active, states: states, events: events, now: now, fsrs: fsrs)
         func averageRecall(_ cards: [Card]) -> Double? {
-            cards.isEmpty ? nil : cards.map(recall(of:)).reduce(0, +) / Double(cards.count)
+            CardRecall.average(of: cards.map(\.id), in: recall)
         }
 
         let sessionReviews = Dictionary(grouping: events.filter { $0.mode == .session }, by: \.cardID)
@@ -76,5 +70,29 @@ public struct DeckProgress: Equatable, Sendable {
             isRemembered: groups.allSatisfy { (averageRecall($0) ?? 0) >= thresholds.retrievability },
             isDurable: !active.isEmpty && Double(durable) / Double(active.count) >= thresholds.durableShare,
             hasEvidence: !active.isEmpty && active.allSatisfy(hasEvidence))
+    }
+}
+
+/// How likely each card is to be recalled now, as a learning outcome's "% remembered" counts it.
+public enum CardRecall {
+    /// The chance of recalling each card now, from 0 to 1. A card never reviewed counts as 0, and so does one whose
+    /// latest review, in any mode, was wrong or "I don't know", however recently: the scheduler's estimate falls away
+    /// from the moment of review, whatever the answer was. `events` are the cards' reviews, oldest first.
+    public static func estimates(
+        for cards: [Card], states: [UUID: MemoryState], events: [ReviewEvent], now: Date, fsrs: FSRS = FSRS()
+    ) -> [UUID: Double] {
+        let latestReview = Dictionary(events.map { ($0.cardID, $0) }) { _, later in later }
+        return Dictionary(
+            uniqueKeysWithValues: cards.map { card in
+                guard let state = states[card.id], latestReview[card.id]?.outcome ?? .correct == .correct else {
+                    return (card.id, 0.0)
+                }
+                return (card.id, fsrs.retrievability(of: state, at: now))
+            })
+    }
+
+    /// The average of the cards' chances; nil when there are none. Cards missing from `estimates` count as 0.
+    public static func average(of cardIDs: [UUID], in estimates: [UUID: Double]) -> Double? {
+        cardIDs.isEmpty ? nil : cardIDs.map { estimates[$0] ?? 0 }.reduce(0, +) / Double(cardIDs.count)
     }
 }

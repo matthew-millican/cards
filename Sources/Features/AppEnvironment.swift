@@ -20,6 +20,7 @@ public struct AppEnvironment: Sendable {
     public let grader: any AnswerGrader
     public let improver: any CardImprover
     public let generator: any CardGenerator
+    public let curriculumChecker: any CurriculumChecker
     public let apiKeys: any APIKeyStore
     public let clock: any AppClock
     /// Daily copies of the library. Nil where none are kept, such as in UI tests.
@@ -28,6 +29,8 @@ public struct AppEnvironment: Sendable {
     public let ambientNotifier: (any AmbientNotifier)?
     /// Suggested cards waiting for review.
     public let drafts: SuggestionDrafts
+    /// The latest curriculum check, and its guide.
+    public let curriculumChecks: CurriculumChecks
     /// The user's choices, all kept in the same `preferences`.
     public let gradingSettings: GradingSettings
     public let studySettings: StudySettings
@@ -38,8 +41,9 @@ public struct AppEnvironment: Sendable {
     /// test run never changes the user's own.
     public init(
         decks: any DeckRepository, cards: any CardRepository, reviews: any ReviewRepository,
-        grader: any AnswerGrader, improver: any CardImprover, generator: any CardGenerator, apiKeys: any APIKeyStore,
-        preferences: UserDefaults, drafts: SuggestionDrafts, clock: any AppClock = SystemClock(),
+        grader: any AnswerGrader, improver: any CardImprover, generator: any CardGenerator,
+        curriculumChecker: any CurriculumChecker, apiKeys: any APIKeyStore, preferences: UserDefaults,
+        drafts: SuggestionDrafts, curriculumChecks: CurriculumChecks, clock: any AppClock = SystemClock(),
         snapshots: BackupSnapshots? = nil, ambientNotifier: (any AmbientNotifier)? = nil
     ) {
         self.decks = decks
@@ -48,7 +52,9 @@ public struct AppEnvironment: Sendable {
         self.grader = grader
         self.improver = improver
         self.generator = generator
+        self.curriculumChecker = curriculumChecker
         self.drafts = drafts
+        self.curriculumChecks = curriculumChecks
         self.apiKeys = apiKeys
         self.clock = clock
         self.snapshots = snapshots
