@@ -4,7 +4,7 @@ import Foundation
 /// What the model is told when asked to improve a card, and the shape of its reply.
 enum RewritePrompt {
     /// Bump when the instructions change, so each suggestion records which wording produced it.
-    static let version = 2
+    static let version = 3
 
     static let system = """
         You improve a flash card that a learner keeps getting wrong, or keeps answering "I don't know". Work out \
@@ -36,6 +36,12 @@ enum RewritePrompt {
         - Write all mathematics as LaTeX between $ signs: every formula, variable, probability, subscript and \
         symbol, even a short one inside a sentence, in every field. Write $P(w_k \\mid w_{k-1})$, never \
         P(w_k|w_{k-1}).
+        - The question, reference answer and explanation may hold a chart, as a block of its own: a line ```chart, \
+        the chart as JSON, and a line ```. Keep a chart as it is unless it is wrong. Add one only when a trend or a \
+        shape is what the card is about, never in options. Its JSON: {"type": "line", "bar" or "scatter", "title": \
+        text, "illustrative": true unless the numbers come from a source, "x": {"label": text}, "y": {"label": text}, \
+        "series": one to four of {"name": text, "points": [{"x": number, or a name for a bar chart, "y": number}]}, \
+        "marks": [{"axis": "x" or "y", "value": number or name, "label": text}]}, with at most 100 points in all.
         - rationale is one to three sentences, addressed to the learner, saying what you changed and why.
         - changes_meaning is true only if what the card asks, or its correct answer, is different. Clearer wording, \
         better options and a better explanation are not changes of meaning.

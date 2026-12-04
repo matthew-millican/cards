@@ -62,10 +62,12 @@ public struct AnthropicCardGenerator: CardGenerator {
             let options = card.options.map { ChoiceOption(text: $0.trimmed) }
             guard options.indices.contains(card.correctIndex) else { return .failure(.issue(.noCorrectOption)) }
             content = .multipleChoice(
-                prompt: card.question.trimmed, options: options, correctOptionID: options[card.correctIndex].id)
+                prompt: Self.text(card.question, with: card.questionChart), options: options,
+                correctOptionID: options[card.correctIndex].id)
         case "written":
             content = .freeText(
-                prompt: card.question.trimmed, referenceAnswer: card.referenceAnswer.trimmed,
+                prompt: Self.text(card.question, with: card.questionChart),
+                referenceAnswer: card.referenceAnswer.trimmed,
                 gradingNotes: card.gradingNotes.trimmedOrNil)
         default:
             return .failure(.unknownKind)
@@ -80,8 +82,19 @@ public struct AnthropicCardGenerator: CardGenerator {
         let offset = request.pages.lowerBound - 1
         return .success(
             SuggestedCard(
-                content: content, explanation: card.explanation.trimmedOrNil, pages: (first + offset)...(last + offset),
+                content: content, explanation: Self.text(card.explanation, with: card.explanationChart).trimmedOrNil,
+                pages: (first + offset)...(last + offset),
                 outcomeIndices: card.outcomeIndices.filter(request.learningOutcomes.indices.contains)))
+    }
+}
+
+extension AnthropicCardGenerator {
+    /// The text with its chart, if any, as a chart block beneath it. A chart that breaks the rules that keep it
+    /// readable is left out, and the card kept without it.
+    static func text(_ text: String, with chart: ChartSpec?) -> String {
+        let text = text.trimmed
+        guard let chart, chart.problem == nil else { return text }
+        return text.isEmpty ? chart.block : "\(text)\n\n\(chart.block)"
     }
 }
 
@@ -122,4 +135,6 @@ private struct GeneratedCard: Decodable {
     let firstPage: Int
     let lastPage: Int
     let outcomeIndices: [Int]
+    let questionChart: ChartSpec?
+    let explanationChart: ChartSpec?
 }

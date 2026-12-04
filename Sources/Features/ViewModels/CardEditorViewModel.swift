@@ -136,9 +136,9 @@ public final class CardEditorViewModel: ViewModel {
     public var visibleIssues: [ValidationIssue] { showIssues ? issues : [] }
     public var isDirty: Bool { currentCard != baseline }
 
-    /// Problems with LaTeX in any field, for display as warnings. They do not block saving.
-    public var latexWarnings: [String] {
-        LaTeXCheck.problems(in: currentCard)
+    /// Problems with the formatting (formulas, charts) in any field, for display as warnings. They do not block saving.
+    public var formattingWarnings: [String] {
+        FormattingCheck.problems(in: currentCard)
     }
 
     // MARK: Options

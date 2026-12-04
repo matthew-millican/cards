@@ -78,4 +78,33 @@ struct RichTextParserTests {
     func digitAfterClose() {
         #expect(parse("$x$5") == [.text("$x$5")])
     }
+
+    // MARK: Charts
+
+    private let chart =
+        #"{"type": "line", "title": "Loss", "x": {"label": "x"}, "y": {"label": "y"}, "#
+        + #""series": [{"name": "A", "points": [{"x": 1, "y": 2}]}]}"#
+
+    @Test("a chart block is a segment of its own, and dollar signs in it are not maths")
+    func chartBlock() {
+        let text = "Why does $L$ rise?\n```chart\n\(chart)\n```\nCosts $5."
+        #expect(
+            parse(text) == [
+                .text("Why does "), .inlineMath("L"), .text(" rise?"), .chart(chart), .text("Costs $5."),
+            ])
+        let priced = "```chart\n{\"title\": \"$x$\"}\n```"
+        #expect(parse(priced) == [.chart(#"{"title": "$x$"}"#)])
+    }
+
+    @Test("a chart block left open is plain text")
+    func openBlock() {
+        #expect(parse("```chart\n{}") == [.text("```chart\n{}")])
+    }
+
+    @Test("where a chart cannot be drawn it is a stand-in: [chart] in a notification, its name in a list")
+    func chartStandIns() {
+        let text = "Look:\n```chart\n\(chart)\n```"
+        #expect(RichTextParser.plainText(text) == "Look:\n[chart]")
+        #expect(RichTextParser.summarisingCharts(text) == "Look:\n[chart: Loss]")
+    }
 }

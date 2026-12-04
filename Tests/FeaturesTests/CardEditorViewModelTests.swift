@@ -154,13 +154,13 @@ struct CardEditorViewModelTests {
     }
 
     @Test("LaTeX problems are reported as warnings but do not block saving")
-    func latexWarnings() async throws {
+    func formattingWarnings() async throws {
         let (harness, deck) = try await setUp()
         let model = editor(harness, deck)
         model.kind = .freeText
         model.prompt = "Evaluate $\\frac{1$"
         model.referenceAnswer = "Fine: $x^2$"
-        #expect(model.latexWarnings.count == 1)
+        #expect(model.formattingWarnings.count == 1)
         #expect(await model.save())
     }
 
@@ -169,7 +169,7 @@ struct CardEditorViewModelTests {
         let (harness, deck) = try await setUp()
         let model = editor(harness, deck)
         model.prompt = "It costs $5 and $10; also $\\sqrt{x}$"
-        #expect(model.latexWarnings.isEmpty)
+        #expect(model.formattingWarnings.isEmpty)
     }
 
     @Test("notation written outside $…$ is flagged, word by word, and the same inside $…$ is not")
@@ -178,9 +178,27 @@ struct CardEditorViewModelTests {
         let model = editor(harness, deck)
         model.prompt = "The chain rule gives P(w_1:n) from P(w_k|w_{k-1}), with x^{2} and \\frac{a}{b} too."
         let flagged = ["P(w_1:n)", "P(w_k|w_{k-1})", "x^{2}", "\\frac{a}{b}"]
-        #expect(model.latexWarnings == flagged.map { "\"\($0)\": looks like maths outside $…$" })
+        #expect(model.formattingWarnings == flagged.map { "\"\($0)\": looks like maths outside $…$" })
 
         model.prompt = "Write $P(w_k \\mid w_{k-1})$ and $x_1$ in file_name for $5."
-        #expect(model.latexWarnings.isEmpty)
+        #expect(model.formattingWarnings.isEmpty)
+    }
+
+    @Test("a chart that can't be drawn, or one in an option, is a formatting problem; a good one is not")
+    func chartProblems() async throws {
+        let (harness, deck) = try await setUp()
+        let model = editor(harness, deck)
+        let good =
+            #"{"type": "bar", "x": {"label": "Day"}, "y": {"label": "Sales"}, "#
+            + #""series": [{"name": "A", "points": [{"x": "Mon", "y": 3}]}]}"#
+        model.prompt = "How did sales go?\n```chart\n\(good)\n```"
+        #expect(model.formattingWarnings.isEmpty)
+
+        model.prompt = "How?\n```chart\n{\"type\": \"pie\"}\n```"
+        #expect(model.formattingWarnings == ["Chart: It is not a chart description the app can read."])
+
+        model.prompt = "How did sales go?"
+        model.options[0].text = "```chart\n\(good)\n```"
+        #expect(model.formattingWarnings == ["Chart: Charts can't go in answer options or grading notes."])
     }
 }

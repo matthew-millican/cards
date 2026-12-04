@@ -60,9 +60,41 @@
                 title: "Hard facts", tags: ["maths"], outcomes: ["Add small numbers"],
                 questions: (10...17).map(sum), examInDays: nil, startedShare: 1, accuracy: 0.3),
             Template(
+                title: "Machine learning", tags: ["data-science"], outcomes: ["Read a training curve"],
+                questions: [overfitting, busiestDay], examInDays: nil, startedShare: 0, accuracy: 0),
+            Template(
                 title: "Old module", tags: ["archive"], outcomes: ["Add small numbers"],
                 questions: (1...6).map(sum), examInDays: -3, startedShare: 1, accuracy: 0.9),
         ]
+
+        /// Charts, written as card text: a line chart with a mark, and a bar chart of categories.
+        private static let overfitting = Question(
+            prompt: """
+                What is happening after epoch 5?
+                ```chart
+                {"type": "line", "title": "Training and validation loss", "illustrative": true,
+                 "x": {"label": "Epoch"}, "y": {"label": "Loss"},
+                 "series": [{"name": "Training", "points": [{"x": 1, "y": 2.1}, {"x": 3, "y": 1.2}, {"x": 5, "y": 0.8},
+                   {"x": 7, "y": 0.5}, {"x": 10, "y": 0.3}]},
+                  {"name": "Validation", "points": [{"x": 1, "y": 2.2}, {"x": 3, "y": 1.4}, {"x": 5, "y": 1.1},
+                   {"x": 7, "y": 1.2}, {"x": 10, "y": 1.5}]}],
+                 "marks": [{"axis": "x", "value": 5, "label": "Validation loss turns"}]}
+                ```
+                """,
+            correct: "Overfitting", wrong: ["Underfitting", "A learning rate too low", "Data leakage"],
+            explanation: "Training loss keeps falling while validation loss rises: it is learning the data's noise.")
+
+        private static let busiestDay = Question(
+            prompt: """
+                Which day had the most sales?
+                ```chart
+                {"type": "bar", "x": {"label": "Day"}, "y": {"label": "Sales"},
+                 "series": [{"name": "Sales", "points": [{"x": "Mon", "y": 12}, {"x": "Tue", "y": 18},
+                   {"x": "Wed", "y": 9}, {"x": "Thu", "y": 15}]}]}
+                ```
+                """,
+            correct: "Tuesday", wrong: ["Monday", "Wednesday", "Thursday"],
+            explanation: "Tuesday's bar is the tallest, at 18.")
 
         private static func derivative(_ power: Int) -> Question {
             Question(

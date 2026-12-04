@@ -258,7 +258,8 @@ private struct CardRow: View {
                 .scaledFrame(minWidth: 24, maxWidth: 24)
                 .accessibilityLabel(card.content.kind == .multipleChoice ? "Multiple choice" : "Free text")
             ScaledVStack(alignment: .leading, spacing: 4) {
-                RichText(card.content.prompt, size: 15)
+                // A chart would be squeezed into the row, so it is named instead.
+                RichText(RichTextParser.summarisingCharts(card.content.prompt), size: 15)
                     .frame(maxHeight: 64, alignment: .top)
                     .clipped()
                 ScaledHStack(spacing: 8) {

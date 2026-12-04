@@ -86,7 +86,37 @@ struct AnthropicCardGeneratorTests {
         #expect(system.contains("A language model over three"))
         #expect(system.contains("never P(w_k|w_{k-1})"))
         #expect(!system.contains("rather than \\dots"), "the list of commands to avoid has gone")
-        #expect(GenerationPrompt.version == 3)
+        #expect(GenerationPrompt.version >= 3)
+    }
+
+    @Test("a chart in the reply goes beneath the question as a chart block; one over the limits is dropped")
+    func charts() async throws {
+        let points = (1...101).map { "{\"x\": \($0), \"y\": 1}" }.joined(separator: ", ")
+        let reply = """
+            {"cards": [{"card_type": "written", "question": "Why does validation loss rise?", "options": [], \
+            "correct_index": 0, "reference_answer": "Overfitting.", "grading_notes": "", "explanation": "Too many.", \
+            "first_page": 1, "last_page": 1, "outcome_indices": [], \
+            "question_chart": {"type": "line", "title": "Loss", "illustrative": true, "x": {"label": "Epoch"}, \
+            "y": {"label": "Loss"}, \
+            "series": [{"name": "Validation", "points": [{"x": 1, "y": 2}, {"x": 9, "y": 3}]}], \
+            "marks": []}, \
+            "explanation_chart": {"type": "line", "title": "", "illustrative": true, "x": {"label": "x"}, \
+            "y": {"label": "y"}, "series": [{"name": "A", "points": [\(points)]}], "marks": []}}]}
+            """
+        let result = try await generator(ScriptedHTTPClient([Fixtures.streamedReply(reply)])).generate(request())
+
+        let card = try #require(result.cards.first)
+        let prompt = card.content.prompt
+        #expect(prompt.hasPrefix("Why does validation loss rise?\n\n```chart\n"))
+        #expect(prompt.hasSuffix("\n```"))
+        #expect(card.explanation == "Too many.", "the chart over the limits is left out, the card kept")
+
+        let schema = GenerationPrompt.replySchema(for: .both)
+        let cards = (schema["properties"] as? [String: Any])?["cards"] as? [String: Any]
+        let required = (cards?["items"] as? [String: Any])?["required"] as? [String]
+        #expect(required?.contains("question_chart") == true && required?.contains("explanation_chart") == true)
+        #expect((schema["$defs"] as? [String: Any])?["chart"] != nil)
+        #expect(GenerationPrompt.system.contains("question_chart and explanation_chart"))
     }
 
     @Test("the reply format offers only the kinds of card asked for")

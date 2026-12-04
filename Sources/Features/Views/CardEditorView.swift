@@ -83,8 +83,8 @@ public struct CardEditorView: View {
                 }
             }
             if !model.deck.outcomes.isEmpty { outcomesSection }
-            if !model.latexWarnings.isEmpty {
-                ScaledSection("LaTeX problems") { IssueList(messages: model.latexWarnings, color: .warning) }
+            if !model.formattingWarnings.isEmpty {
+                ScaledSection("Formatting problems") { IssueList(messages: model.formattingWarnings, color: .warning) }
             }
         }
         .background(.pageBackground)

@@ -10,7 +10,7 @@ Each item has a status: *planned*, *built* (with the date) or *dropped* (with th
 
 ## 1. Charts in cards
 
-**Status:** planned
+**Status:** built (2026-12-04). Line and bar charts checked in the iPhone simulator; the Mac built and tested, not looked at. Points and marks are objects, `{"x": 1, "y": 2}` and `{"axis": "x", "value": 5, "label": "…"}`, not pairs, so the API can enforce the same shape in the generator's reply (ADR-012). The demo data has a "Machine learning" deck with two chart cards.
 
 **Idea.** Some questions are about a trend: why validation loss rises while training loss falls, how a distribution
 changes with a parameter. A chart says that better than words, and the AI should be able to draw one when it makes
@@ -27,9 +27,9 @@ stored and synced, a much larger change, left for later.
   ```chart
   {"type": "line", "title": "Training and validation loss", "illustrative": true,
    "x": {"label": "Epoch"}, "y": {"label": "Loss"},
-   "series": [{"name": "Training", "points": [[1, 2.1], [5, 0.9], [10, 0.3]]},
-              {"name": "Validation", "points": [[1, 2.2], [5, 1.1], [10, 1.4]]}],
-   "marks": [{"x": 5, "label": "Overfitting starts"}]}
+   "series": [{"name": "Training", "points": [{"x": 1, "y": 2.1}, {"x": 10, "y": 0.3}]},
+              {"name": "Validation", "points": [{"x": 1, "y": 2.2}, {"x": 10, "y": 1.4}]}],
+   "marks": [{"axis": "x", "value": 5, "label": "Overfitting starts"}]}
   ```
   ````
 
@@ -73,7 +73,7 @@ stored and synced, a much larger change, left for later.
   `GenerationPrompt.version` goes up.
 - Suggest a Rewrite is told the same, so it keeps a card's chart, or adds one where it helps.
 
-**Docs:** ADR-004 (card text rendering) is extended, or a new ADR records the chart format and why not images.
+**Docs:** ADR-012 records the chart format and why not images.
 
 **Tests**
 - The format: a valid chart of each type parses; missing fields, a wrong type, too many series or points, bad JSON

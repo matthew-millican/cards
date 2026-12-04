@@ -65,7 +65,7 @@ public final class SuggestedCardsViewModel: ViewModel {
         } else if earlier.contains(where: { DuplicateCheck.isNearDuplicate($0, question) }) {
             problems.append("Another suggestion asks much the same.")
         }
-        return problems + LaTeXCheck.problems(in: suggestion.card)
+        return problems + FormattingCheck.problems(in: suggestion.card)
     }
 
     public func setKept(_ isKept: Bool, for id: UUID) {

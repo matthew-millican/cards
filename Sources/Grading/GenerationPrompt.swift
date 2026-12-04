@@ -4,7 +4,7 @@ import Foundation
 /// What the model is told when asked to make cards from some pages of a document, and the shape of its reply.
 enum GenerationPrompt {
     /// Bump when the instructions change, so the change can be traced in the cards it produced.
-    static let version = 3
+    static let version = 4
 
     static let system = """
         You write flash cards that help a university student learn the material in a document. The document is \
@@ -48,6 +48,12 @@ enum GenerationPrompt {
         variable, probability, subscript and symbol, even a short one inside a sentence, in every field (question, \
         options, reference_answer, grading_notes and explanation). Write $P(w_k \\mid w_{k-1})$, never \
         P(w_k|w_{k-1}): notation outside $ signs shows as raw characters.
+        - question_chart and explanation_chart: a line, bar or scatter chart, only when a trend or a shape is what the \
+        card is about, such as how a loss changes during training; otherwise null. At most one chart a card, and never \
+        in the options. It is shown beneath the question or explanation, whose text must make sense with it. Give \
+        each axis a label, one to four named series of points (at most 100 points in all; for a bar chart the x \
+        values may be names), and a mark for any value worth pointing out. Set illustrative to true unless the \
+        numbers come from the document; title may be an empty string.
         - first_page and last_page are the pages of the excerpt the card draws on, counting the excerpt's pages \
         from 1.
 
@@ -74,9 +80,33 @@ enum GenerationPrompt {
         return [.pdf(request.document), .text(String(data: data, encoding: .utf8) ?? "")]
     }
 
+    /// A chart's format (`ChartSpec`), for the reply. A point is an object rather than a pair, since the API cannot
+    /// enforce a pair's shape.
+    private static var chartSchema: [String: Any] {
+        let value: [String: Any] = ["anyOf": [["type": "number"], ["type": "string"]]]
+        func object(_ properties: [String: Any]) -> [String: Any] {
+            [
+                "type": "object", "properties": properties, "required": properties.keys.sorted(),
+                "additionalProperties": false,
+            ]
+        }
+        let axis = object(["label": ["type": "string"]])
+        let point = object(["x": value, "y": ["type": "number"]])
+        let series = object(["name": ["type": "string"], "points": ["type": "array", "items": point]])
+        let mark = object([
+            "axis": ["type": "string", "enum": ["x", "y"]], "value": value, "label": ["type": "string"],
+        ])
+        return object([
+            "type": ["type": "string", "enum": ChartSpec.Kind.allCases.map(\.rawValue)],
+            "title": ["type": "string"], "illustrative": ["type": "boolean"], "x": axis, "y": axis,
+            "series": ["type": "array", "items": series], "marks": ["type": "array", "items": mark],
+        ])
+    }
+
     /// The reply format, enforced by the API. Fields that do not apply to a card's kind are left empty, since the
     /// format cannot vary from card to card.
     static func replySchema(for kinds: GenerationKinds) -> [String: Any] {
+        let chart: [String: Any] = ["anyOf": [["type": "null"], ["$ref": "#/$defs/chart"]]]
         let card: [String: Any] = [
             "type": "object",
             "properties": [
@@ -90,10 +120,12 @@ enum GenerationPrompt {
                 "first_page": ["type": "integer"],
                 "last_page": ["type": "integer"],
                 "outcome_indices": ["type": "array", "items": ["type": "integer"]],
+                "question_chart": chart,
+                "explanation_chart": chart,
             ],
             "required": [
                 "card_type", "question", "options", "correct_index", "reference_answer", "grading_notes",
-                "explanation", "first_page", "last_page", "outcome_indices",
+                "explanation", "first_page", "last_page", "outcome_indices", "question_chart", "explanation_chart",
             ],
             "additionalProperties": false,
         ]
@@ -102,6 +134,7 @@ enum GenerationPrompt {
             "properties": ["cards": ["type": "array", "items": card]],
             "required": ["cards"],
             "additionalProperties": false,
+            "$defs": ["chart": chartSchema],
         ]
     }
 

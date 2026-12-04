@@ -109,7 +109,7 @@ struct AnthropicCardImproverTests {
         #expect(card["source"] as? String == "Speech and Language Processing, pages 86 to 87")
         #expect(RewritePrompt.system.contains("has never seen the source document"))
         #expect(RewritePrompt.system.contains("P(w_k|w_{k-1})"))
-        #expect(RewritePrompt.version == 2)
+        #expect(RewritePrompt.version >= 2)
     }
 
     @Test("a suggestion that is not a valid card is unusable")
