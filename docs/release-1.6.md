@@ -93,7 +93,7 @@ a trend is the point, and a broken chart is caught in the editor.
 
 ---
 
-## 2. Curriculum check: is everything in the revision guide covered?
+## 2. Curriculum Checker: is everything in the revision guide covered?
 
 **Status:** planned
 
@@ -107,8 +107,9 @@ work. Proposed by the owner (2026-12-04).
   just the weak topics, or suggesting cards for the gaps, may follow later.
 
 **Where it is**
-- In the deck library's More menu, on the Mac, iPad and iPhone: **Check Against a Curriculum…**, which opens the
-  latest check if there is one (with **Check Again** and **New Check**), or starts a new one.
+- In the deck library's More menu, on the Mac, iPad and iPhone: **Curriculum Checker…**, a sheet of that name, which
+  opens on the latest check if there is one (with **Check Again** and **New Check**), or starts a new one. The name is
+  the owner's (2026-12-04).
 
 **Starting a check**
 - **The guide:** a PDF, or a plain-text or Markdown file, chosen from Files. Word and PowerPoint are not read: the API
@@ -156,6 +157,13 @@ work. Proposed by the owner (2026-12-04).
   says so, and the check's screen says what is sent before the first check.
 
 **Not doing:** Word and PowerPoint files; a history of checks; studying weak topics or suggesting cards for gaps (later).
+Nor an agentic check, where the AI searches the cards with a tool: the cards of several decks fit easily in one
+request, and seeing them all at once matches topics by meaning, where a search would miss cards worded differently,
+cost more and take longer (decided 2026-12-04).
+
+**If the cards ever outgrow one request:** rather than refusing, check in two steps: ask for the guide's topics, then
+send the cards in batches against that fixed list (the guide cached between them), and merge the answers in the app.
+Not built until it is needed.
 
 **Tests**
 - The request: the guide first, then each deck with its outcomes and numbered cards, as JSON values; no explanations.
@@ -167,5 +175,5 @@ work. Proposed by the owner (2026-12-04).
 - The cost is worked out before checking, and the monthly limit stops a check that would go over.
 - Manual, on the Mac and the iPhone (a few cents of API credit): the user's own revision guide against their decks.
 
-**Done when:** a revision guide can be checked against chosen decks on every device, the report shows what is
+**Done when:** the Curriculum Checker checks a revision guide against chosen decks on every device, the report shows what is
 covered, partly covered, missing and needs work with the cards behind each, and the latest check can be reopened.
