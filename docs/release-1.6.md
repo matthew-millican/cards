@@ -90,3 +90,82 @@ stored and synced, a much larger change, left for later.
 
 **Done when:** a card can hold a line, bar or scatter chart that draws natively on every device, the AI adds one when
 a trend is the point, and a broken chart is caught in the editor.
+
+---
+
+## 2. Curriculum check: is everything in the revision guide covered?
+
+**Status:** planned
+
+**Idea.** A course's exam revision guide lists every topic to be comfortable with. Checking it against the decks by
+hand is slow. Upload the guide, choose decks, and have the AI say what is covered, what is missed, and what needs more
+work. Proposed by the owner (2026-12-04).
+
+**Decisions (2026-12-04)**
+- The **latest check is kept** on the device, to reopen without paying again, and can be run again.
+- **A report, no actions yet:** it says what is missing and what needs work; acting on it is up to the user. Studying
+  just the weak topics, or suggesting cards for the gaps, may follow later.
+
+**Where it is**
+- In the deck library's More menu, on the Mac, iPad and iPhone: **Check Against a Curriculum…**, which opens the
+  latest check if there is one (with **Check Again** and **New Check**), or starts a new one.
+
+**Starting a check**
+- **The guide:** a PDF, or a plain-text or Markdown file, chosen from Files. Word and PowerPoint are not read: the API
+  takes neither, and iOS cannot open them; the screen says to export them as PDF, which both do. A PDF is limited as
+  when making cards (the API's size and page limits); a longer one is refused with that reason.
+- **The decks:** a list of the active decks to tick, all ticked at first. At least one.
+- **Cost first:** **Work Out the Cost** counts the request with the API's free counting, then **Check** runs it, as
+  when making cards; the monthly AI limit applies. If the cards are too many to send in one request, it says so and
+  asks for fewer decks.
+- It uses the model chosen for making cards (Sonnet by default).
+
+**What is sent** (as JSON values, so nothing in them can pass for an instruction)
+- The guide.
+- For each chosen deck: its title and learning outcomes; and for each card, a short number for it, its question, and
+  its answer (the correct option, or the reference answer). Explanations are not sent, to keep the request small.
+- Nothing about how well cards are remembered: the app works that out itself (below).
+
+**What comes back** (a reply format the API enforces)
+- A **summary**: two or three sentences on how well the decks cover the guide.
+- The guide's **topics**, in the guide's order, each with: its title (and section, where the guide has them); whether
+  it is **covered**, **partly covered** or **missing** from the cards; the numbers of the cards that cover it; and a
+  one-sentence **note**, such as what part of a partly covered topic has no cards.
+
+**Needs work, worked out by the app**
+- A covered or partly covered topic **needs work** when its cards are not well remembered: their average chance of
+  being recalled now is under 60%, by the same measure as a learning outcome's "% remembered" (cards never reviewed,
+  or last answered wrongly, count as 0%; 1.1 item 5). It costs nothing and is the same on every device.
+
+**The report**
+- The date, the guide's name, the decks checked, and the summary at the top.
+- The topics grouped: **Missing**, **Partly covered**, **Needs work**, **Covered**, each group with its count; each
+  topic with its note and how many cards cover it, and how well they are remembered.
+- Selecting a topic lists its cards; selecting a card opens it in the card editor.
+- Card numbers the reply names that do not exist are ignored; a topic left with no cards counts as missing.
+- A note at the foot: the check is the AI's reading of the guide and the cards, and can be wrong.
+
+**Kept on the device**
+- The latest check, as a file with the app's other data (like suggestion drafts), not synced: the guide's name, the
+  decks, the date, the summary and topics, and the card ids. Cards deleted since are left out when it is reopened.
+- **Check Again** runs it again with the same guide and decks; the guide is kept with the check for that, and removed
+  when a new check replaces it.
+
+**Privacy**
+- This sends card text to Anthropic, which until now only grading and rewrites did. The privacy note in Settings → AI
+  says so, and the check's screen says what is sent before the first check.
+
+**Not doing:** Word and PowerPoint files; a history of checks; studying weak topics or suggesting cards for gaps (later).
+
+**Tests**
+- The request: the guide first, then each deck with its outcomes and numbered cards, as JSON values; no explanations.
+- A reply becomes topics with their cards; unknown card numbers are dropped; a topic with no cards left is missing.
+- Needs work: a covered topic whose cards average under 60% needs work, over it does not; failed and new cards count
+  as 0%.
+- The latest check is saved and reopened, without cards deleted since; Check Again sends the same guide and decks.
+- Refused with a reason: no deck ticked, a file that is not a PDF or text, a PDF over the limits, too many cards.
+- The cost is worked out before checking, and the monthly limit stops a check that would go over.
+- Manual, on the Mac and the iPhone (a few cents of API credit): the user's own revision guide against their decks.
+
+**Done when:** a revision guide can be checked against chosen decks on every device, the report shows what is
+covered, partly covered, missing and needs work with the cards behind each, and the latest check can be reopened.
