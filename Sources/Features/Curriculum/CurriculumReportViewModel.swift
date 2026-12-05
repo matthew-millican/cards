@@ -33,6 +33,11 @@ public final class CurriculumReportViewModel: ErrorReporting {
         /// The cards' average chance of being recalled now; nil without cards.
         public let recall: Double?
         public let group: Group
+
+        /// The topic's section without the guide's numbering: "2.1 Models" is "Models".
+        public var section: String? {
+            topic.section.map { String($0.trimmingPrefix(#/\d+(\.\d+)*[.):]?\s+/#)) }
+        }
     }
 
     /// How many topics of all the guide, or of one of its sections, are in each group.
@@ -140,14 +145,13 @@ public final class CurriculumReportViewModel: ErrorReporting {
         let all = Coverage(name: Self.allTopics, counts: Self.counts(of: topics))
         var sections: [String] = []
         for topic in topics {
-            let section = topic.topic.section ?? "Other"
+            let section = topic.section ?? "Other"
             if !sections.contains(section) { sections.append(section) }
         }
         guard sections.count > 1 else { return [all] }
         return [all]
             + sections.map { section in
-                Coverage(
-                    name: section, counts: Self.counts(of: topics.filter { ($0.topic.section ?? "Other") == section }))
+                Coverage(name: section, counts: Self.counts(of: topics.filter { ($0.section ?? "Other") == section }))
             }
     }
 

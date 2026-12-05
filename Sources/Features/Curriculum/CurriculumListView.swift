@@ -14,25 +14,22 @@ enum SidebarView: CaseIterable {
     }
 }
 
-/// What the Curriculum view shows beside its list: a check's report, or a new check, perhaps repeating one.
-enum CurriculumSelection: Hashable {
-    case check(UUID)
-    case new(repeating: UUID?)
-}
-
 /// The sidebar's Curriculum view: every curriculum check, newest first.
 struct CurriculumListView: View {
     @Bindable var model: CurriculumListViewModel
-    @Binding var selection: CurriculumSelection?
+    /// The check whose report is shown.
+    @Binding var selection: UUID?
+    /// Opens a new check, repeating the given one or, given nil, from scratch.
+    let onNewCheck: (UUID?) -> Void
 
     @State private var checkPendingDelete: CurriculumCheck?
 
     var body: some View {
         List {
             ForEach(model.checks) { check in
-                let isSelected = selection == .check(check.id)
+                let isSelected = selection == check.id
                 Button {
-                    selection = .check(check.id)
+                    selection = check.id
                 } label: {
                     CheckRow(check: check, isSelected: isSelected)
                 }
@@ -40,7 +37,7 @@ struct CurriculumListView: View {
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
                 .contextMenu {
-                    Button("Check Again") { selection = .new(repeating: check.id) }
+                    Button("Check Again…") { onNewCheck(check.id) }
                     Divider()
                     Button("Delete…", role: .destructive) { checkPendingDelete = check }
                 }
@@ -65,7 +62,7 @@ struct CurriculumListView: View {
         .toolbar {
             ToolbarItem {
                 Button {
-                    selection = .new(repeating: nil)
+                    onNewCheck(nil)
                 } label: {
                     Label("New Check", systemImage: "plus")
                 }
@@ -79,7 +76,7 @@ struct CurriculumListView: View {
             presenting: checkPendingDelete
         ) { check in
             Button("Delete Check", role: .destructive) {
-                if selection == .check(check.id) { selection = nil }
+                if selection == check.id { selection = nil }
                 Task { await model.delete(check) }
             }
         } message: { _ in

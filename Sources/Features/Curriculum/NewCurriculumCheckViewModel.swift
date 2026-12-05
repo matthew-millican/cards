@@ -23,6 +23,8 @@ public final class NewCurriculumCheckViewModel: ViewModel {
     /// The decks that can be checked: the active ones.
     public private(set) var decks: [Deck] = []
     public var chosenDeckIDs: Set<UUID> = [] { didSet { choicesChanged() } }
+    /// Tags whose decks are chosen; none chooses every deck.
+    public private(set) var chosenTags: Set<String> = []
     public private(set) var guide: CurriculumGuide?
     /// The guide's file name.
     public private(set) var guideName: String?
@@ -78,6 +80,15 @@ public final class NewCurriculumCheckViewModel: ViewModel {
             chosenDeckIDs = Set(check.deckIDs).intersection(decks.map(\.id))
         }
         if repeated { await estimate() }
+    }
+
+    /// The active decks' tags, in alphabetical order.
+    public var tags: [String] { Set(decks.flatMap(\.tags)).sorted() }
+
+    /// Chooses or unchooses `tag`, then chooses the decks with any of the chosen tags, or every deck when none is.
+    public func toggleTag(_ tag: String) {
+        if chosenTags.contains(tag) { chosenTags.remove(tag) } else { chosenTags.insert(tag) }
+        chosenDeckIDs = Set(decks.filter { chosenTags.isEmpty || !chosenTags.isDisjoint(with: $0.tags) }.map(\.id))
     }
 
     /// Uses the guide in the file at `url`, or says why it cannot be used.

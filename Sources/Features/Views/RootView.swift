@@ -33,6 +33,8 @@ public struct RootView: View {
     private enum Sheet: Identifiable {
         case newDeck
         case editDeck(Deck)
+        /// A new curriculum check, repeating the given one or from scratch.
+        case newCheck(repeating: UUID?)
         case recentlyDeleted
         case needsAttention
         case settings
@@ -44,6 +46,7 @@ public struct RootView: View {
             switch self {
             case .newDeck: "newDeck"
             case .editDeck(let deck): "edit-\(deck.id)"
+            case .newCheck: "newCheck"
             case .recentlyDeleted: "recentlyDeleted"
             case .needsAttention: "needsAttention"
             case .settings: "settings"
@@ -72,6 +75,8 @@ public struct RootView: View {
     @Environment(\.textScale) private var textScale
     #if os(macOS)
         @Environment(\.openSettings) private var openSettings
+    #else
+        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
     @State private var hasStarted = false
     @State private var library: DeckLibraryViewModel
@@ -79,7 +84,7 @@ public struct RootView: View {
     @State private var selection: UUID?
     @State private var sidebarView = SidebarView.decks
     @State private var curriculum: CurriculumListViewModel
-    @State private var curriculumSelection: CurriculumSelection?
+    @State private var curriculumSelection: UUID?
     /// Which column an iPhone shows, as it has room for only one: Today and decks are in the detail column, the
     /// deck list in the sidebar. It opens on Today. Wider screens show both, so ignore it.
     @State private var compactColumn = NavigationSplitViewColumn.detail
@@ -145,7 +150,9 @@ public struct RootView: View {
                     max: Self.sidebarMaxWidth * textScale)
         } detail: {
             if sidebarView == .curriculum {
-                curriculumDetail
+                CurriculumDetailView(
+                    selection: curriculumSelection, hasChecks: !curriculum.checks.isEmpty, environment: environment,
+                    changes: changes, onNewCheck: { sheet = .newCheck(repeating: $0) })
             } else if modes.mode == .session {
                 NavigationStack {
                     StudyView(
@@ -177,7 +184,7 @@ public struct RootView: View {
             if hasCurriculum { await curriculum.load() }
             openStartScreen()
             if let selection, !library.rows.contains(where: { $0.id == selection }) { self.selection = nil }
-            if case .check(let id) = curriculumSelection, !curriculum.checks.contains(where: { $0.id == id }) {
+            if let id = curriculumSelection, !curriculum.checks.contains(where: { $0.id == id }) {
                 curriculumSelection = nil
             }
         }
@@ -188,9 +195,10 @@ public struct RootView: View {
             compactColumn = .detail
         }
         .onChange(of: curriculumSelection) { if curriculumSelection != nil { compactColumn = .detail } }
-        // Going back to the list on a narrow screen leaves nothing chosen, so the same one can be opened again.
+        // Going back to the list on a narrow screen leaves nothing chosen, so the same one can be opened again. Only
+        // then: on a wide screen, going back within the detail column also reports the sidebar.
         .onChange(of: compactColumn) {
-            if compactColumn == .sidebar {
+            if compactColumn == .sidebar && isCollapsed {
                 selection = nil
                 curriculumSelection = nil
             }
@@ -312,6 +320,15 @@ public struct RootView: View {
 }
 
 extension RootView {
+    /// True when the split view shows one column at a time, as on an iPhone.
+    private var isCollapsed: Bool {
+        #if os(iOS)
+            horizontalSizeClass == .compact
+        #else
+            false
+        #endif
+    }
+
     @ViewBuilder
     private var sidebar: some View {
         switch sidebarView {
@@ -319,7 +336,8 @@ extension RootView {
             DeckLibraryView(
                 model: library,
                 selection: $selection,
-                isShowingToday: selection == nil && modes.mode != .session && compactColumn == .detail,
+                isShowingToday: selection == nil && modes.mode != .session
+                    && (compactColumn == .detail || !isCollapsed),
                 cardsReady: today.ready.total,
                 readyByDeck: today.readyByDeck,
                 now: environment.clock.now,
@@ -332,34 +350,8 @@ extension RootView {
                 onShowSettings: showSettings
             )
         case .curriculum:
-            CurriculumListView(model: curriculum, selection: $curriculumSelection)
+            CurriculumListView(model: curriculum, selection: $curriculumSelection) { sheet = .newCheck(repeating: $0) }
         }
-    }
-
-    /// The chosen check's report, a new check, or a way to start one.
-    private var curriculumDetail: some View {
-        NavigationStack {
-            switch curriculumSelection {
-            case .check(let id):
-                CurriculumReportView(checkID: id, environment: environment, changes: changes) {
-                    curriculumSelection = .new(repeating: id)
-                }
-            case .new(let repeating):
-                NewCurriculumCheckView(repeating: repeating, environment: environment, changes: changes) {
-                    curriculumSelection = .check($0.id)
-                }
-            case nil:
-                EmptyState(
-                    curriculum.checks.isEmpty ? "Check your decks against a revision guide" : "No check selected",
-                    systemImage: "list.bullet.clipboard",
-                    description: "See which of an exam's topics your cards cover, which they miss, and which need work."
-                ) {
-                    Button("New Check") { curriculumSelection = .new(repeating: nil) }
-                }
-                .background(.pageBackground)
-            }
-        }
-        .id(curriculumSelection)
     }
 
     @ViewBuilder
@@ -369,6 +361,10 @@ extension RootView {
             DeckEditorView(deck: nil, environment: environment, changes: changes)
         case .editDeck(let deck):
             DeckEditorView(deck: deck, environment: environment, changes: changes)
+        case .newCheck(let repeating):
+            NewCurriculumCheckView(repeating: repeating, environment: environment, changes: changes) {
+                curriculumSelection = $0.id
+            }
         case .recentlyDeleted:
             RecentlyDeletedView(environment: environment, changes: changes)
         case .needsAttention:

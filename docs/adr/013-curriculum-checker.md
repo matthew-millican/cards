@@ -23,8 +23,8 @@ and the AI can read both and say what is covered, what is missing and what needs
   kept outside the database, which iCloud syncs as an asset. A guide goes when its last check is deleted. Checks are
   not in backups: they can be made again from the decks they hold.
 - **A view of its own, on the Mac and iPad only** (revised 2026-12-05): a Decks | Curriculum switch at the top of the
-  sidebar lists the checks; a report and a new check are pages beside it, as a deck is. Not a sheet, which suits a task
-  done once, not a report to come back to. The iPhone does not show it.
+  sidebar lists the checks, and a report is a page beside it, as a deck is: a report is something to come back to. A
+  new check, a task done once, is set up in a sheet, as a new deck is. The iPhone does not show it.
 - **Statistics as bars, not charts with axes or a graph:** coverage for all topics and each section, how well each
   topic is remembered, and each check of the same guide (matched by name) over time, drawn as labelled bars that wrap
   long topic names and read to VoiceOver as one sentence each. A graph of topics and cards would be a tangle.

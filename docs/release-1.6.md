@@ -116,19 +116,21 @@ work. Proposed by the owner (2026-12-04).
 **Where it is**
 - A **Decks | Curriculum** switch at the top of the sidebar. Curriculum lists the checks, newest first, as the deck
   list does decks: the guide's name, the date, and how many topics are covered ("18 of 24 topics covered"). Selecting
-  one opens its report as a page, as a deck opens its page. **New Check** (+) opens the setup as a page.
+  one opens its report as a page, as a deck opens its page. **New Check** (+) opens the setup in a sheet, as New Deck
+  does.
 - A check is deleted from its row (right-click, or swipe on the iPad), after confirming. Its guide goes with it unless
   another check uses it.
 
-**Starting a check** (the New Check page)
+**Starting a check** (the New Check sheet)
 - **The guide:** a PDF, or a plain-text or Markdown file, chosen from Files. Word and PowerPoint are not read: the API
   takes neither; the page says to export them as PDF, which both do. A PDF is limited as when making cards (the API's
   size and page limits); a longer one is refused with that reason.
-- **The decks:** the active decks to tick, all ticked at first. At least one.
+- **The decks:** the active decks to tick, all ticked at first. At least one. Choosing tags ticks just the decks with
+  any of them; choosing none ticks every deck again.
 - **Cost first:** **Work Out the Cost** counts the request with the API's free counting, then **Check** runs it, as
   when making cards; the monthly AI limit applies. If the cards are too many to send in one request, it says so and
   asks for fewer decks.
-- When the check is done, its report opens, at the top of the list.
+- When the check is done, the sheet closes and its report opens, at the top of the list.
 - It uses the model chosen for making cards (Sonnet by default).
 
 **What is sent** (as JSON values, so nothing in them can pass for an instruction)
@@ -150,16 +152,18 @@ work. Proposed by the owner (2026-12-04).
   current as the user studies.
 
 **The report** (a page)
-- The guide's name as the title; the date and the decks checked; the summary.
+- The guide's name as the title; the date and the decks checked (as a count, listed on request when there are
+  several); the summary.
 - **Coverage:** a bar for all topics, split into Missing, Partly covered, Needs work and Covered, with a bar for each of
-  the guide's sections under it when it has more than one, so a weak part of the syllabus stands out.
+  the guide's sections under it when it has more than one, so a weak part of the syllabus stands out. Sections are
+  named without the guide's numbering ("2.1 Models" is "Models").
 - **Remembered:** each topic with cards, weakest first, by how well its cards are remembered, with a line at 60%.
 - **Over time:** when the same guide (by name) has been checked before, its covered, partly covered and missing
   topics at each check, so the effect of new cards shows.
 - The topics grouped: **Missing**, **Partly covered**, **Needs work**, **Covered**, each group with its count; each
   topic with its note, how many cards cover it and how well they are remembered. Selecting a topic lists its cards;
   selecting a card opens it in the card editor.
-- **Check Again** (toolbar) opens a new check with the same guide and decks, as they are now, and works out its cost.
+- **Check Again** (toolbar) opens the New Check sheet with the same guide and decks, as they are now, and works out its cost.
   The old check is kept.
 - Card numbers the reply names that do not exist are ignored; a topic left with no cards counts as missing. Cards
   deleted since are left out.
@@ -179,7 +183,7 @@ work. Proposed by the owner (2026-12-04).
 
 **Privacy**
 - This sends card text to Anthropic, which until now only grading and rewrites did. The privacy note in Settings → AI
-  says so, and the New Check page says what is sent.
+  says so, and the New Check sheet says what is sent.
 
 **Not doing:** Word and PowerPoint files; the iPhone; a graph of topics and cards (above); studying weak topics or
 suggesting cards for gaps (later). Nor an agentic check, where the AI searches the cards with a tool: the cards of
@@ -195,6 +199,7 @@ Not built until it is needed.
 - A reply becomes topics with their cards; unknown card numbers are dropped; a topic with no cards left is missing.
 - Needs work: a covered topic whose cards average under 60% needs work, over it does not; failed and new cards count
   as 0%.
+- Choosing tags ticks the decks with any of them.
 - Checks are kept newest first; Check Again sends the same guide and decks and shares the guide; deleting a check
   keeps a guide another check uses; copies from a sync are merged; a version 7 library upgrades.
 - The coverage by section and the history of a guide add up.
@@ -203,8 +208,8 @@ Not built until it is needed.
 - Manual, on the Mac and the iPad (a few cents of API credit): the user's own revision guide against their decks;
   the report on the other device after syncing.
 
-**Done when:** on the Mac and iPad, the Curriculum view lists every check, synced; a new check runs from its own
-page; the report shows coverage by section, how well topics are remembered and progress over time, with the cards
+**Done when:** on the Mac and iPad, the Curriculum view lists every check, synced; a new check runs from a sheet,
+like a new deck; the report shows coverage by section, how well topics are remembered and progress over time, with the cards
 behind each topic.
 
 ---

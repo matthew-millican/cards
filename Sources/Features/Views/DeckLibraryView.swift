@@ -185,14 +185,8 @@ struct DeckLibraryView: View {
         FlowLayout(maxLines: Self.collapsedTagLines, isExpanded: showsAllTags) {
             ForEach(model.availableTags, id: \.self) { tag in
                 let isSelected = model.selectedTag == tag
-                Button {
-                    model.selectedTag = isSelected ? nil : tag
-                } label: {
-                    chip(tag, isSelected: isSelected)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-                .accessibilityLabel("Filter by tag \(tag)")
+                TagButton(tag: tag, isSelected: isSelected) { model.selectedTag = isSelected ? nil : tag }
+                    .accessibilityLabel("Filter by tag \(tag)")
             }
             Button {
                 showsAllTags.toggle()
@@ -207,15 +201,6 @@ struct DeckLibraryView: View {
             .flowToggle()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func chip(_ tag: String, isSelected: Bool) -> some View {
-        Text(tag)
-            .scaledFont(.caption)
-            .scaledPadding(.horizontal, 8)
-            .scaledPadding(.vertical, 3)
-            .background(isSelected ? ThemeStyle.accentFill : ThemeStyle.chip, in: Capsule())
-            .foregroundStyle(isSelected ? ThemeStyle.onAccent : ThemeStyle.primaryText)
     }
 
     @ViewBuilder

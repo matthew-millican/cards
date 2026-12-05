@@ -6,6 +6,8 @@ struct CurriculumReportView: View {
     @State private var model: CurriculumReportViewModel
     /// A card opened from a topic, to edit.
     @State private var editing: Card?
+    /// Whether the header lists the checked decks, which can be many.
+    @State private var showsDecks = false
     private let environment: AppEnvironment
     private let changes: ChangeTracker
     private let onCheckAgain: () -> Void
@@ -33,7 +35,7 @@ struct CurriculumReportView: View {
 
     private func report(_ check: CurriculumCheck) -> some View {
         PageColumn {
-            PageHeader(title: check.guideName) { Text(detail(check)) }
+            PageHeader(title: check.guideName) { checkedAgainst(check) }
             if !check.summary.isEmpty { Text(check.summary) }
             statistics(check)
             ForEach(model.groups, id: \.group) { group in
@@ -59,7 +61,7 @@ struct CurriculumReportView: View {
         }
         .toolbar {
             ToolbarItem {
-                Button(action: onCheckAgain) { Label("Check Again", systemImage: "arrow.clockwise") }
+                Button(action: onCheckAgain) { Label("Check Again…", systemImage: "arrow.clockwise") }
                     .help("Check the same guide against the same decks, as they are now")
             }
         }
@@ -97,11 +99,25 @@ struct CurriculumReportView: View {
         }
     }
 
-    /// "Checked 4 Dec 2026 at 14:03 against Statistics and Probability"
-    private func detail(_ check: CurriculumCheck) -> String {
-        let decks = model.checkedDecks.map(\.title)
-        let names = decks.isEmpty ? "decks since deleted" : ListFormatter.localizedString(byJoining: decks)
-        return "Checked \(check.checkedAt.formatted(date: .abbreviated, time: .shortened)) against \(names)"
+    /// "Checked 4 Dec 2026 at 14:03 against Statistics", or against "12 decks", with a control to list them.
+    @ViewBuilder
+    private func checkedAgainst(_ check: CurriculumCheck) -> some View {
+        let date = check.checkedAt.formatted(date: .abbreviated, time: .shortened)
+        let decks = model.checkedDecks
+        if decks.count < 2 {
+            Text("Checked \(date) against \(decks.first?.title ?? "decks since deleted")")
+        } else {
+            Text("Checked \(date) against \(decks.count) decks")
+            if showsDecks {
+                ForEach(decks) { Text($0.title) }
+            }
+            Button {
+                showsDecks.toggle()
+            } label: {
+                Text(showsDecks ? "Hide Decks" : "Show Decks").foregroundStyle(.accentText)
+            }
+            .buttonStyle(.plain)
+        }
     }
 }
 
@@ -113,7 +129,7 @@ private struct TopicRowView: View {
         ScaledHStack(spacing: 8) {
             ScaledVStack(alignment: .leading, spacing: 4) {
                 Text(row.topic.title).scaledFont(.headline)
-                if let section = row.topic.section {
+                if let section = row.section {
                     Text(section).scaledFont(.caption).foregroundStyle(.secondaryText)
                 }
                 if !row.topic.note.isEmpty { Text(row.topic.note) }

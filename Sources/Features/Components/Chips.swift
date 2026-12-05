@@ -24,6 +24,26 @@ struct TagChip: View {
     }
 }
 
+/// A tag to choose, as a filter or to choose what it tags; filled with the accent when chosen.
+struct TagButton: View {
+    let tag: String
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(tag)
+                .scaledFont(.caption)
+                .scaledPadding(.horizontal, 8)
+                .scaledPadding(.vertical, 3)
+                .background(isSelected ? ThemeStyle.accentFill : ThemeStyle.chip, in: Capsule())
+                .foregroundStyle(isSelected ? ThemeStyle.onAccent : ThemeStyle.primaryText)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
 struct TagList: View {
     let tags: [String]
 

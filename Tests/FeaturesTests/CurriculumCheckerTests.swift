@@ -78,6 +78,26 @@ struct CurriculumCheckerTests {
         #expect(model.guide == nil && !model.canEstimate)
     }
 
+    @Test("choosing tags chooses the decks with any of them, and choosing none chooses every deck")
+    func tags() async throws {
+        var decks: [Deck] = []
+        for (title, tags) in [("Statistics", ["maths", "exam"]), ("Probability", ["maths"]), ("Essays", ["writing"])] {
+            let deck = harness.deck(title, tags: tags)
+            try await harness.store.save(deck)
+            decks.append(deck)
+        }
+        let model = await newCheck()
+        #expect(model.tags == ["exam", "maths", "writing"])
+
+        model.toggleTag("exam")
+        #expect(model.chosenDeckIDs == [decks[0].id])
+        model.toggleTag("writing")
+        #expect(model.chosenDeckIDs == [decks[0].id, decks[2].id])
+        model.toggleTag("exam")
+        model.toggleTag("writing")
+        #expect(model.chosenDeckIDs == Set(decks.map(\.id)))
+    }
+
     @Test("the request sends the guide and each chosen deck's cards, numbered, with their answers and no explanations")
     func request() async throws {
         let choice = try await deck("Statistics").choice
@@ -158,16 +178,16 @@ struct CurriculumCheckerTests {
         #expect(model.remembered.count == 3, "a topic without cards has nothing to remember")
     }
 
-    @Test("coverage is counted for all topics, then for each section in the guide's order")
+    @Test("coverage is counted for all topics, then for each section in the guide's order, without its numbering")
     func coverageBySection() async throws {
         _ = try await deck("Statistics")
         let check = try await check(
             replying: CurriculumReply(
                 summary: "",
                 topics: [
-                    .init(title: "Means", section: "Basics", coverage: .missing, cardNumbers: [], note: ""),
-                    .init(title: "Tests", section: "Inference", coverage: .missing, cardNumbers: [], note: ""),
-                    .init(title: "Modes", section: "Basics", coverage: .missing, cardNumbers: [], note: ""),
+                    .init(title: "Means", section: "1 Basics", coverage: .missing, cardNumbers: [], note: ""),
+                    .init(title: "Tests", section: "2.1. Inference", coverage: .missing, cardNumbers: [], note: ""),
+                    .init(title: "Modes", section: "1 Basics", coverage: .missing, cardNumbers: [], note: ""),
                     .init(title: "Odds", section: nil, coverage: .missing, cardNumbers: [], note: ""),
                 ]))
         let coverage = await report(of: check).coverage
