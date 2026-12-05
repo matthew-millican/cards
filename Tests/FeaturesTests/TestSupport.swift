@@ -242,9 +242,6 @@ struct Harness {
     /// Suggestion drafts in a folder of their own, removed by the system with the rest of the temporary files.
     let drafts = SuggestionDrafts(
         directory: FileManager.default.temporaryDirectory.appending(path: "cards-drafts-\(UUID().uuidString)"))
-    /// The latest curriculum check, in a folder of its own.
-    let curriculumChecks = CurriculumChecks(
-        directory: FileManager.default.temporaryDirectory.appending(path: "cards-curriculum-\(UUID().uuidString)"))
     let keys = InMemoryKeyStore()
     /// Settings storage that starts empty and is not shared with other tests or the real app.
     static func freshDefaults() -> UserDefaults {
@@ -277,7 +274,7 @@ struct Harness {
         AppEnvironment(
             decks: store, cards: store, reviews: reviews ?? store, grader: grader ?? self.grader,
             improver: improver ?? self.improver, generator: generator, curriculumChecker: curriculumChecker,
-            apiKeys: keys, preferences: preferences, drafts: drafts, curriculumChecks: curriculumChecks, clock: clock,
+            apiKeys: keys, preferences: preferences, drafts: drafts, curriculumChecks: store, clock: clock,
             snapshots: snapshots, ambientNotifier: ambientNotifier)
     }
 

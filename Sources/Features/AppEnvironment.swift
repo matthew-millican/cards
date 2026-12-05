@@ -29,8 +29,8 @@ public struct AppEnvironment: Sendable {
     public let ambientNotifier: (any AmbientNotifier)?
     /// Suggested cards waiting for review.
     public let drafts: SuggestionDrafts
-    /// The latest curriculum check, and its guide.
-    public let curriculumChecks: CurriculumChecks
+    /// Curriculum checks and their guides.
+    public let curriculumChecks: any CurriculumCheckRepository
     /// The user's choices, all kept in the same `preferences`.
     public let gradingSettings: GradingSettings
     public let studySettings: StudySettings
@@ -43,7 +43,7 @@ public struct AppEnvironment: Sendable {
         decks: any DeckRepository, cards: any CardRepository, reviews: any ReviewRepository,
         grader: any AnswerGrader, improver: any CardImprover, generator: any CardGenerator,
         curriculumChecker: any CurriculumChecker, apiKeys: any APIKeyStore, preferences: UserDefaults,
-        drafts: SuggestionDrafts, curriculumChecks: CurriculumChecks, clock: any AppClock = SystemClock(),
+        drafts: SuggestionDrafts, curriculumChecks: any CurriculumCheckRepository, clock: any AppClock = SystemClock(),
         snapshots: BackupSnapshots? = nil, ambientNotifier: (any AmbientNotifier)? = nil
     ) {
         self.decks = decks

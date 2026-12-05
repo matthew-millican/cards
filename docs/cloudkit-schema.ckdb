@@ -44,6 +44,45 @@ DEFINE SCHEMA
         GRANT READ TO "_world"
     );
 
+    RECORD TYPE CD_CurriculumCheckRecord (
+        CD_checkedAt    TIMESTAMP QUERYABLE SORTABLE,
+        CD_copyID       STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_deckIDs      BYTES QUERYABLE SORTABLE,
+        CD_entityName   STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_guideID      STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_guideName    STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_id           STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_summary      STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_topicsData   BYTES QUERYABLE SORTABLE,
+        "___createTime" TIMESTAMP,
+        "___createdBy"  REFERENCE,
+        "___etag"       STRING,
+        "___modTime"    TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID"   REFERENCE,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE CD_CurriculumGuideRecord (
+        CD_copyID       STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_data         BYTES QUERYABLE SORTABLE,
+        CD_data_ckAsset ASSET,
+        CD_entityName   STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_id           STRING QUERYABLE SEARCHABLE SORTABLE,
+        CD_isPDF        INT64 QUERYABLE SORTABLE,
+        "___createTime" TIMESTAMP,
+        "___createdBy"  REFERENCE,
+        "___etag"       STRING,
+        "___modTime"    TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID"   REFERENCE,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
     RECORD TYPE CD_DeckRecord (
         CD_completedAt  TIMESTAMP QUERYABLE SORTABLE,
         CD_copyID       STRING QUERYABLE SEARCHABLE SORTABLE,

@@ -17,7 +17,8 @@ public struct SyncRepair: Equatable, Sendable {
 public actor SyncRepairer {
     /// Puts the library right after changes arrive from another device, in one save:
     /// - The same record can arrive twice, for example when one backup was imported on two devices. Copies with the
-    ///   same id are merged: the most recently updated deck or card wins, and each review is kept once.
+    ///   same id are merged: the most recently updated deck or card wins, and each review and curriculum check
+    ///   is kept once.
     /// - Two devices can each review a card while offline, so its schedule may not include every review. A schedule
     ///   built from fewer reviews than the card has is rebuilt by replaying them in time order.
     public func repair(calendar: Calendar = .current) throws -> SyncRepair {
@@ -30,6 +31,8 @@ public actor SyncRepairer {
                 + removeCopies(of: ReviewDetailRecord.self, id: \.eventID)
                 + removeCopies(of: CardSourceRecord.self, id: \.cardID)
                 + removeCopies(of: MemoryStateRecord.self, id: \.cardID) { $0.reviewCount > $1.reviewCount }
+                + removeCopies(of: CurriculumCheckRecord.self, id: \.id)
+                + removeCopies(of: CurriculumGuideRecord.self, id: \.id)
             repair.schedulesRebuilt = try rebuildIncompleteSchedules(calendar: calendar)
             if modelContext.hasChanges { try modelContext.save() }
             return repair

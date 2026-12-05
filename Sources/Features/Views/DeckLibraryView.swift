@@ -19,7 +19,6 @@ struct DeckLibraryView: View {
     let onShowDeleted: () -> Void
     let onShowAttention: () -> Void
     let onNewDeckFromPDF: () -> Void
-    let onCheckCurriculum: () -> Void
     let onShowSettings: () -> Void
 
     @State private var deckPendingDelete: Deck?
@@ -69,14 +68,13 @@ struct DeckLibraryView: View {
             ToolbarItem {
                 PopoverMenu(title: "More", systemImage: "ellipsis.circle") {
                     Button("New Deck from a PDF…", action: onNewDeckFromPDF)
-                    Button("Curriculum Checker…", action: onCheckCurriculum)
                     Divider()
                     Button("Needs Attention…", action: onShowAttention)
                     Button("Recently Deleted (\(model.deletedCount))", action: onShowDeleted)
                     Divider()
                     Button("Settings…", action: onShowSettings)
                 }
-                .help("New deck from a PDF, Curriculum Checker, Needs Attention, Recently Deleted and Settings")
+                .help("New deck from a PDF, Needs Attention, Recently Deleted and Settings")
             }
         }
         .confirmationDialog(
@@ -287,7 +285,7 @@ private struct DeckRow: View {
 
 extension View {
     /// A row of the sidebar: the accent colour behind it when selected, the page colour otherwise.
-    fileprivate func sidebarRow(isSelected: Bool) -> some View {
+    func sidebarRow(isSelected: Bool) -> some View {
         scaledPadding(.vertical, 8)
             .scaledPadding(.horizontal, 12)
             .frame(maxWidth: .infinity, alignment: .leading)

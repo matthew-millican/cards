@@ -95,33 +95,40 @@ a trend is the point, and a broken chart is caught in the editor.
 
 ## 2. Curriculum Checker: is everything in the revision guide covered?
 
-**Status:** built (2026-12-04). Choosing a guide from Files, the cost, the check, the report, a topic's cards and Check
-Again checked in the iPhone simulator with the demo stand-in checker (`-DemoData -OpenCurriculumChecker`); the Mac
-built and tested, not looked at; not yet run against the real API. A new check is started from the report's first
-section, so the action bar keeps to Close and Check Again and fits on an iPhone (ADR-013).
+**Status:** reworked (2026-12-05), after a first version built 2026-12-04 as a sheet that kept only the latest check.
+The owner found a sheet the wrong home for something to come back to, and wanted every check kept, synced, with
+statistics in the report, on the Mac and iPad only.
 
 **Idea.** A course's exam revision guide lists every topic to be comfortable with. Checking it against the decks by
 hand is slow. Upload the guide, choose decks, and have the AI say what is covered, what is missed, and what needs more
 work. Proposed by the owner (2026-12-04).
 
-**Decisions (2026-12-04)**
-- The **latest check is kept** on the device, to reopen without paying again, and can be run again.
+**Decisions**
+- **Every check is kept and synced** through iCloud with the library, guides included, so the Mac and iPad show the
+  same history (2026-12-05; the first version kept only the latest check, on the device).
+- **The Mac and iPad only** (2026-12-05): a guide and a report of many topics want a large screen. The iPhone does not
+  show it.
 - **A report, no actions yet:** it says what is missing and what needs work; acting on it is up to the user. Studying
-  just the weak topics, or suggesting cards for the gaps, may follow later.
+  just the weak topics, or suggesting cards for gaps, may follow later.
+- **Statistics, not a graph of topics and cards** (2026-12-05): a node-and-line graph of dozens of topics and hundreds
+  of cards would be a tangle, unreadable to VoiceOver and not something Swift Charts draws. Bars say the same plainly.
 
 **Where it is**
-- In the deck library's More menu, on the Mac, iPad and iPhone: **Curriculum Checker…**, a sheet of that name, which
-  opens on the latest check if there is one (with **Check Again**, and **Check Another Guide or Decks…** in the report), or starts a new one. The name is
-  the owner's (2026-12-04).
+- A **Decks | Curriculum** switch at the top of the sidebar. Curriculum lists the checks, newest first, as the deck
+  list does decks: the guide's name, the date, and how many topics are covered ("18 of 24 topics covered"). Selecting
+  one opens its report as a page, as a deck opens its page. **New Check** (+) opens the setup as a page.
+- A check is deleted from its row (right-click, or swipe on the iPad), after confirming. Its guide goes with it unless
+  another check uses it.
 
-**Starting a check**
+**Starting a check** (the New Check page)
 - **The guide:** a PDF, or a plain-text or Markdown file, chosen from Files. Word and PowerPoint are not read: the API
-  takes neither, and iOS cannot open them; the screen says to export them as PDF, which both do. A PDF is limited as
-  when making cards (the API's size and page limits); a longer one is refused with that reason.
-- **The decks:** a list of the active decks to tick, all ticked at first. At least one.
+  takes neither; the page says to export them as PDF, which both do. A PDF is limited as when making cards (the API's
+  size and page limits); a longer one is refused with that reason.
+- **The decks:** the active decks to tick, all ticked at first. At least one.
 - **Cost first:** **Work Out the Cost** counts the request with the API's free counting, then **Check** runs it, as
   when making cards; the monthly AI limit applies. If the cards are too many to send in one request, it says so and
   asks for fewer decks.
+- When the check is done, its report opens, at the top of the list.
 - It uses the model chosen for making cards (Sonnet by default).
 
 **What is sent** (as JSON values, so nothing in them can pass for an instruction)
@@ -139,30 +146,45 @@ work. Proposed by the owner (2026-12-04).
 **Needs work, worked out by the app**
 - A covered or partly covered topic **needs work** when its cards are not well remembered: their average chance of
   being recalled now is under 60%, by the same measure as a learning outcome's "% remembered" (cards never reviewed,
-  or last answered wrongly, count as 0%; 1.1 item 5). It costs nothing and is the same on every device.
+  or last answered wrongly, count as 0%; 1.1 item 5). It costs nothing, is the same on every device, and stays
+  current as the user studies.
 
-**The report**
-- The date, the guide's name, the decks checked, and the summary at the top.
+**The report** (a page)
+- The guide's name as the title; the date and the decks checked; the summary.
+- **Coverage:** a bar for all topics, split into Missing, Partly covered, Needs work and Covered, with a bar for each of
+  the guide's sections under it when it has more than one, so a weak part of the syllabus stands out.
+- **Remembered:** each topic with cards, weakest first, by how well its cards are remembered, with a line at 60%.
+- **Over time:** when the same guide (by name) has been checked before, its covered, partly covered and missing
+  topics at each check, so the effect of new cards shows.
 - The topics grouped: **Missing**, **Partly covered**, **Needs work**, **Covered**, each group with its count; each
-  topic with its note and how many cards cover it, and how well they are remembered.
-- Selecting a topic lists its cards; selecting a card opens it in the card editor.
-- Card numbers the reply names that do not exist are ignored; a topic left with no cards counts as missing.
+  topic with its note, how many cards cover it and how well they are remembered. Selecting a topic lists its cards;
+  selecting a card opens it in the card editor.
+- **Check Again** (toolbar) opens a new check with the same guide and decks, as they are now, and works out its cost.
+  The old check is kept.
+- Card numbers the reply names that do not exist are ignored; a topic left with no cards counts as missing. Cards
+  deleted since are left out.
 - A note at the foot: the check is the AI's reading of the guide and the cards, and can be wrong.
+- Charts are in the theme's colours, with a symbol beside each group so colour is not the only cue, and VoiceOver reads
+  each chart as a summary ("4 missing, 3 partly covered, …").
 
-**Kept on the device**
-- The latest check, as a file with the app's other data (like suggestion drafts), not synced: the guide's name, the
-  decks, the date, the summary and topics, and the card ids. Cards deleted since are left out when it is reopened.
-- **Check Again** runs it again with the same guide and decks; the guide is kept with the check for that, and removed
-  when a new check replaces it.
+**Kept in the library** (schema version 8)
+- A check: its date, the guide's name, the decks, the summary and the topics with their card ids.
+- A guide, apart from its checks, so Check Again shares it rather than storing the PDF again. Large guides sync as
+  iCloud assets.
+- Both sync like decks; copies that arrive twice are merged (`SyncRepairer`). They are not in backups, which hold the
+  decks, cards and study history; a report can be made again from those.
+- The first version's file (on the device) is not carried over: it only ever held one test check.
+- **Before the TestFlight build:** deploy the iCloud schema (Schema → Deploy Schema Changes), as for any schema
+  change.
 
 **Privacy**
 - This sends card text to Anthropic, which until now only grading and rewrites did. The privacy note in Settings → AI
-  says so, and the check's screen says what is sent before the first check.
+  says so, and the New Check page says what is sent.
 
-**Not doing:** Word and PowerPoint files; a history of checks; studying weak topics or suggesting cards for gaps (later).
-Nor an agentic check, where the AI searches the cards with a tool: the cards of several decks fit easily in one
-request, and seeing them all at once matches topics by meaning, where a search would miss cards worded differently,
-cost more and take longer (decided 2026-12-04).
+**Not doing:** Word and PowerPoint files; the iPhone; a graph of topics and cards (above); studying weak topics or
+suggesting cards for gaps (later). Nor an agentic check, where the AI searches the cards with a tool: the cards of
+several decks fit easily in one request, and seeing them all at once matches topics by meaning, where a search would
+miss cards worded differently, cost more and take longer (decided 2026-12-04).
 
 **If the cards ever outgrow one request:** rather than refusing, check in two steps: ask for the guide's topics, then
 send the cards in batches against that fixed list (the guide cached between them), and merge the answers in the app.
@@ -173,13 +195,17 @@ Not built until it is needed.
 - A reply becomes topics with their cards; unknown card numbers are dropped; a topic with no cards left is missing.
 - Needs work: a covered topic whose cards average under 60% needs work, over it does not; failed and new cards count
   as 0%.
-- The latest check is saved and reopened, without cards deleted since; Check Again sends the same guide and decks.
+- Checks are kept newest first; Check Again sends the same guide and decks and shares the guide; deleting a check
+  keeps a guide another check uses; copies from a sync are merged; a version 7 library upgrades.
+- The coverage by section and the history of a guide add up.
 - Refused with a reason: no deck ticked, a file that is not a PDF or text, a PDF over the limits, too many cards.
 - The cost is worked out before checking, and the monthly limit stops a check that would go over.
-- Manual, on the Mac and the iPhone (a few cents of API credit): the user's own revision guide against their decks.
+- Manual, on the Mac and the iPad (a few cents of API credit): the user's own revision guide against their decks;
+  the report on the other device after syncing.
 
-**Done when:** the Curriculum Checker checks a revision guide against chosen decks on every device, the report shows what is
-covered, partly covered, missing and needs work with the cards behind each, and the latest check can be reopened.
+**Done when:** on the Mac and iPad, the Curriculum view lists every check, synced; a new check runs from its own
+page; the report shows coverage by section, how well topics are remembered and progress over time, with the cards
+behind each topic.
 
 ---
 

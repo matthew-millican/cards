@@ -24,23 +24,27 @@ enum SchemaV3: VersionedSchema {
 // Version 5, the first that iCloud synced, is in SchemaV5.swift with its frozen records.
 
 // Version 6, which gave every record a copy id, is in SchemaV6.swift with its frozen records.
+// Version 7, which let a card be left out of ambient mode, is in SchemaV7.swift with its frozen records.
 
-/// Lets a card be left out of ambient mode. The records are in `Records.swift`.
-enum SchemaV7: VersionedSchema {
-    static var versionIdentifier: Schema.Version { Schema.Version(7, 0, 0) }
+/// Adds curriculum checks and their guides. Existing records are unchanged. The records are in `Records.swift`.
+enum SchemaV8: VersionedSchema {
+    static var versionIdentifier: Schema.Version { Schema.Version(8, 0, 0) }
     static var models: [any PersistentModel.Type] {
         [
             DeckRecord.self, CardRecord.self, ReviewEventRecord.self, MemoryStateRecord.self,
-            ReviewDetailRecord.self, CardSourceRecord.self,
+            ReviewDetailRecord.self, CardSourceRecord.self, CurriculumCheckRecord.self, CurriculumGuideRecord.self,
         ]
     }
 }
 
 /// Add each new `VersionedSchema` to `schemas` and describe its migration in `stages`.
-/// Never edit a released schema in place: freeze its records first, as `SchemaV4` to `SchemaV6` do.
+/// Never edit a released schema in place: freeze its records first, as `SchemaV4` to `SchemaV7` do.
 enum CardsMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
-        [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self, SchemaV6.self, SchemaV7.self]
+        [
+            SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self, SchemaV6.self, SchemaV7.self,
+            SchemaV8.self,
+        ]
     }
     static var stages: [MigrationStage] {
         [
@@ -50,13 +54,14 @@ enum CardsMigrationPlan: SchemaMigrationPlan {
             .lightweight(fromVersion: SchemaV4.self, toVersion: SchemaV5.self),
             .lightweight(fromVersion: SchemaV5.self, toVersion: SchemaV6.self),
             .lightweight(fromVersion: SchemaV6.self, toVersion: SchemaV7.self),
+            .lightweight(fromVersion: SchemaV7.self, toVersion: SchemaV8.self),
         ]
     }
 }
 
 public enum PersistenceController {
     /// Where the library is kept on this device.
-    public static var libraryURL: URL { ModelConfiguration(schema: Schema(versionedSchema: SchemaV7.self)).url }
+    public static var libraryURL: URL { ModelConfiguration(schema: Schema(versionedSchema: SchemaV8.self)).url }
 
     /// Creates the app's model container. Pass `inMemory: true` for tests and previews, or `storeURL` to
     /// place the database at a specific file (tests); otherwise the library is at `libraryURL`. The library syncs
@@ -64,7 +69,7 @@ public enum PersistenceController {
     public static func makeContainer(
         inMemory: Bool = false, storeURL: URL? = nil, iCloudContainer: String? = nil
     ) throws -> ModelContainer {
-        let schema = Schema(versionedSchema: SchemaV7.self)
+        let schema = Schema(versionedSchema: SchemaV8.self)
         let iCloud = iCloudContainer.map { ModelConfiguration.CloudKitDatabase.private($0) } ?? .none
         // In-memory stores get a unique name so concurrently created containers (parallel tests,
         // previews) never share or contend for the same store.

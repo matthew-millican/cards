@@ -38,28 +38,41 @@ struct CurriculumCheckerTests {
         return url
     }
 
-    private func model() async -> CurriculumCheckerViewModel {
-        let model = CurriculumCheckerViewModel(environment: harness.environment())
+    private func newCheck(repeating checkID: UUID? = nil) async -> NewCurriculumCheckViewModel {
+        let model = NewCurriculumCheckViewModel(
+            repeating: checkID, environment: harness.environment(), changes: harness.changes)
         await model.load()
         return model
     }
 
-    /// A model with a guide chosen and its cost worked out.
-    private func estimated() async throws -> CurriculumCheckerViewModel {
-        let model = await model()
+    /// A new check with a guide chosen and its cost worked out.
+    private func estimated() async throws -> NewCurriculumCheckViewModel {
+        let model = await newCheck()
         model.chooseGuide(at: try guideFile())
         await model.estimate()
         return model
     }
 
-    @Test("with no check yet, a new one starts with every active deck chosen and no guide")
+    /// A check of a guide against every deck, run and kept, with `reply` as the AI's.
+    private func check(replying reply: CurriculumReply) async throws -> CurriculumCheck {
+        await harness.curriculumChecker.respond(with: reply)
+        return try #require(await estimated().runCheck())
+    }
+
+    private func report(of check: CurriculumCheck) async -> CurriculumReportViewModel {
+        let model = CurriculumReportViewModel(checkID: check.id, environment: harness.environment())
+        await model.load()
+        return model
+    }
+
+    @Test("a new check starts with every active deck chosen and no guide")
     func startsNew() async throws {
         let statistics = try await deck("Statistics").deck
         var archived = harness.deck("Old")
         archived.status = .archived
         try await harness.store.save(archived)
 
-        let model = await model()
+        let model = await newCheck()
         #expect(model.phase == .choosing)
         #expect(model.chosenDeckIDs == [statistics.id])
         #expect(model.guide == nil && !model.canEstimate)
@@ -90,32 +103,30 @@ struct CurriculumCheckerTests {
     @Test("a check too large to send in one request is refused, asking for fewer decks")
     func tooLarge() async throws {
         _ = try await deck("Statistics")
-        await harness.curriculumChecker.count(CurriculumCheckerViewModel.maxInputTokens + 1)
+        await harness.curriculumChecker.count(NewCurriculumCheckViewModel.maxInputTokens + 1)
         let model = try await estimated()
         #expect(model.phase == .choosing)
         #expect(model.errorMessage == "The chosen decks have too many cards to check at once. Choose fewer decks.")
     }
 
-    @Test("a check is kept, its cards named by id; a topic whose cards the reply invented is missing")
+    @Test("a check is kept with its guide, its cards named by id; a topic whose cards the reply invented is missing")
     func runs() async throws {
         let saved = try await deck("Statistics")
-        await harness.curriculumChecker.respond(
-            with: CurriculumReply(
+        let check = try await check(
+            replying: CurriculumReply(
                 summary: "Mostly covered.",
                 topics: [
                     .init(title: "Means", section: "Basics", coverage: .covered, cardNumbers: [1, 2], note: "Yes."),
                     .init(title: "Variance", section: nil, coverage: .covered, cardNumbers: [99], note: "Made up."),
                 ]))
-        let model = try await estimated()
-        await model.runCheck()
 
-        #expect(model.phase == .report)
-        let check = try #require(try harness.curriculumChecks.latest())
+        #expect(try await harness.store.curriculumChecks() == [check])
         #expect(check.guideName == "Guide")
         #expect(check.summary == "Mostly covered.")
         #expect(check.topics.map(\.cardIDs) == [[saved.choice.id, saved.written.id], []])
         #expect(check.topics.map(\.coverage) == [.covered, .missing])
-        #expect(try harness.curriculumChecks.guide() == .text("1. Means\n2. Variance"))
+        #expect(try await harness.store.curriculumGuide(id: check.guideID) == .text("1. Means\n2. Variance"))
+        #expect(CurriculumListViewModel.topicSummary(of: check) == "2 topics · 1 missing")
     }
 
     @Test("topics are grouped: missing, partly covered, needs work (cards under 60% remembered), covered")
@@ -128,8 +139,8 @@ struct CurriculumCheckerTests {
                 cardID: saved.choice.id, deckID: saved.deck.id, reviewedAt: harness.clock.now, mode: .session,
                 outcome: .correct, rating: .good, responseTime: 3, selectedOptionID: nil),
             state: remembered)
-        await harness.curriculumChecker.respond(
-            with: CurriculumReply(
+        let check = try await check(
+            replying: CurriculumReply(
                 summary: "",
                 topics: [
                     .init(title: "Known", section: nil, coverage: .covered, cardNumbers: [1], note: ""),
@@ -137,40 +148,80 @@ struct CurriculumCheckerTests {
                     .init(title: "Half", section: nil, coverage: .partial, cardNumbers: [1], note: ""),
                     .init(title: "Gap", section: nil, coverage: .missing, cardNumbers: [], note: ""),
                 ]))
-        let model = try await estimated()
-        await model.runCheck()
+        let model = await report(of: check)
 
         let groups = model.groups.map { ($0.group, $0.topics.map(\.topic.title)) }
         #expect(groups.map(\.0) == [.missing, .partial, .needsWork, .covered])
         #expect(groups.map(\.1) == [["Gap"], ["Half"], ["Weak"], ["Known"]])
         #expect(model.groups[2].topics.first?.cards == [saved.written], "a card never reviewed counts as 0%")
+        #expect(model.remembered.first?.topic.title == "Weak", "least remembered first")
+        #expect(model.remembered.count == 3, "a topic without cards has nothing to remember")
     }
 
-    @Test("the latest check is reopened, and Check Again sends the same guide and decks")
+    @Test("coverage is counted for all topics, then for each section in the guide's order")
+    func coverageBySection() async throws {
+        _ = try await deck("Statistics")
+        let check = try await check(
+            replying: CurriculumReply(
+                summary: "",
+                topics: [
+                    .init(title: "Means", section: "Basics", coverage: .missing, cardNumbers: [], note: ""),
+                    .init(title: "Tests", section: "Inference", coverage: .missing, cardNumbers: [], note: ""),
+                    .init(title: "Modes", section: "Basics", coverage: .missing, cardNumbers: [], note: ""),
+                    .init(title: "Odds", section: nil, coverage: .missing, cardNumbers: [], note: ""),
+                ]))
+        let coverage = await report(of: check).coverage
+        #expect(coverage.map(\.name) == ["All topics", "Basics", "Inference", "Other"])
+        #expect(coverage.map { $0.counts[.missing] } == [4, 2, 1, 1])
+    }
+
+    @Test("Check Again sends the same guide and decks, shares the guide, and keeps the earlier check in the history")
     func checkAgain() async throws {
         let statistics = try await deck("Statistics").deck
         _ = try await deck("Probability")
+        await harness.curriculumChecker.respond(
+            with: CurriculumReply(
+                summary: "",
+                topics: [.init(title: "Means", section: nil, coverage: .covered, cardNumbers: [1], note: "")]))
         let first = try await estimated()
         first.chosenDeckIDs = [statistics.id]
         await first.estimate()
-        await first.runCheck()
+        let earlier = try #require(await first.runCheck())
 
-        let reopened = await model()
-        #expect(reopened.phase == .report)
-        #expect(reopened.check?.deckIDs == [statistics.id])
-        await reopened.checkAgain()
+        harness.clock.advance(seconds: 60)
+        let again = await newCheck(repeating: earlier.id)
         let request = try #require(await harness.curriculumChecker.estimates.last)
         #expect(request.guide == .text("1. Means\n2. Variance"))
         #expect(request.decks.map(\.title) == ["Statistics"])
-        guard case .estimated = reopened.phase else {
-            Issue.record("not estimated: \(reopened.phase)")
-            return
-        }
+        let later = try #require(await again.runCheck())
+
+        #expect(try await harness.store.curriculumChecks().map(\.id) == [later.id, earlier.id])
+        #expect(later.guideID == earlier.guideID && later.guideName == "Guide")
+        let history = await report(of: later).history
+        #expect(history.map(\.id) == [earlier.id, later.id])
+        #expect(history.map { $0.counts[.covered] } == [1, 1])
+    }
+
+    @Test("deleting a check keeps a guide another check shares, and the last one takes the guide with it")
+    func delete() async throws {
+        _ = try await deck("Statistics")
+        let first = try await check(replying: CurriculumReply(summary: "", topics: []))
+        let second = try #require(await newCheck(repeating: first.id).runCheck())
+        let list = CurriculumListViewModel(environment: harness.environment(), changes: harness.changes)
+        await list.load()
+        #expect(list.checks.count == 2)
+
+        await list.delete(first)
+        #expect(try await harness.store.curriculumGuide(id: first.guideID) != nil)
+        await list.delete(second)
+        #expect(try await harness.store.curriculumGuide(id: first.guideID) == nil)
+        await list.load()
+        #expect(list.checks.isEmpty)
     }
 
     @Test("a guide that cannot be used is refused with the reason")
     func badGuides() async throws {
-        let model = await model()
+        let model = await newCheck()
         let folder = FileManager.default.temporaryDirectory.appending(path: "guides-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 

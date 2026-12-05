@@ -81,6 +81,50 @@ public struct CurriculumReply: Sendable, Equatable {
     }
 }
 
+/// A finished check of decks against a revision guide, kept in the library.
+public struct CurriculumCheck: Identifiable, Equatable, Sendable {
+    public struct Topic: Codable, Equatable, Sendable {
+        public var title: String
+        public var section: String?
+        public var coverage: CurriculumCoverage
+        /// The cards that cover it, by id, so the check still names them after other cards change.
+        public var cardIDs: [UUID]
+        public var note: String
+
+        public init(title: String, section: String?, coverage: CurriculumCoverage, cardIDs: [UUID], note: String) {
+            self.title = title
+            self.section = section
+            self.coverage = coverage
+            self.cardIDs = cardIDs
+            self.note = note
+        }
+    }
+
+    public var id: UUID
+    public var checkedAt: Date
+    /// The guide it was made from, kept apart from its checks so that checking it again shares it.
+    public var guideID: UUID
+    /// The guide's file name, to show which guide was checked.
+    public var guideName: String
+    public var deckIDs: [UUID]
+    public var summary: String
+    /// In the guide's order.
+    public var topics: [Topic]
+
+    public init(
+        id: UUID = UUID(), checkedAt: Date, guideID: UUID, guideName: String, deckIDs: [UUID], summary: String,
+        topics: [Topic]
+    ) {
+        self.id = id
+        self.checkedAt = checkedAt
+        self.guideID = guideID
+        self.guideName = guideName
+        self.deckIDs = deckIDs
+        self.summary = summary
+        self.topics = topics
+    }
+}
+
 /// Checks decks against a revision guide with an AI.
 public protocol CurriculumChecker: Sendable {
     /// What checking `request` is expected to cost. It is sent to be counted, but nothing is checked or charged.

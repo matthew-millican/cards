@@ -1,12 +1,14 @@
 public import Foundation
 
-/// A dictionary-backed implementation of both repositories with the same rules as the real store.
+/// A dictionary-backed implementation of the repositories with the same rules as the real store.
 /// For SwiftUI previews and unit tests; nothing is persisted.
-public actor InMemoryStore: DeckRepository, CardRepository, ReviewRepository {
+public actor InMemoryStore: DeckRepository, CardRepository, ReviewRepository, CurriculumCheckRepository {
     private var deckStore: [UUID: Deck] = [:]
     private var cardStore: [UUID: Card] = [:]
     private var stateStore: [UUID: MemoryState] = [:]
     private var eventStore: [ReviewEvent] = []
+    private var checkStore: [UUID: CurriculumCheck] = [:]
+    private var guideStore: [UUID: CurriculumGuide] = [:]
 
     public init(decks: [Deck] = [], cards: [Card] = []) {
         deckStore = Dictionary(uniqueKeysWithValues: decks.map { ($0.id, $0) })
@@ -115,6 +117,24 @@ public actor InMemoryStore: DeckRepository, CardRepository, ReviewRepository {
     public func restore(events: [ReviewEvent], states: [UUID: MemoryState]) async throws {
         eventStore += events
         stateStore.merge(states) { _, restored in restored }
+    }
+
+    // MARK: CurriculumCheckRepository
+
+    public func curriculumChecks() async throws -> [CurriculumCheck] {
+        checkStore.values.sorted { $0.checkedAt > $1.checkedAt }
+    }
+
+    public func curriculumGuide(id: UUID) async throws -> CurriculumGuide? { guideStore[id] }
+
+    public func save(_ check: CurriculumCheck, guide: CurriculumGuide?) async throws {
+        if let guide { guideStore[check.guideID] = guide }
+        checkStore[check.id] = check
+    }
+
+    public func deleteCurriculumCheck(id: UUID) async throws {
+        guard let check = checkStore.removeValue(forKey: id) else { throw AppError.notFound }
+        if !checkStore.values.contains(where: { $0.guideID == check.guideID }) { guideStore[check.guideID] = nil }
     }
 
     // MARK: Helpers

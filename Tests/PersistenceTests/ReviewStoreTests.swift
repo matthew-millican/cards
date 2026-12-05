@@ -155,7 +155,7 @@ extension SwiftDataSuite {
 
         @Test(
             "a database written by an earlier version upgrades in place, keeping every record",
-            arguments: ["library-v4.store", "library-v5.store", "library-v6.store"])
+            arguments: ["library-v4.store", "library-v5.store", "library-v6.store", "library-v7.store"])
         func upgrades(fixture: String) async throws {
             let url = try storeURL(copying: fixture)
             defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }

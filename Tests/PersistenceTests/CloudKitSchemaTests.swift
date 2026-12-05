@@ -16,7 +16,7 @@ struct CloudKitSchemaTests {
             .appending(path: "docs/cloudkit-schema.ckdb")
         let schema = try String(contentsOf: file, encoding: .utf8)
 
-        for entity in Schema(versionedSchema: SchemaV7.self).entities {
+        for entity in Schema(versionedSchema: SchemaV8.self).entities {
             let start = try #require(
                 schema.range(of: "RECORD TYPE CD_\(entity.name) ("), "CD_\(entity.name) is missing")
             let recordType = schema[start.upperBound...].prefix { $0 != ";" }

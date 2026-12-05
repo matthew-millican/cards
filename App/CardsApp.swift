@@ -221,18 +221,11 @@ private enum Startup {
 
     /// Suggested cards waiting for review. A throwaway library keeps its drafts in a throwaway folder too.
     private static func drafts(throwaway: Bool) -> SuggestionDrafts {
-        SuggestionDrafts(directory: folder("Drafts", throwaway: throwaway))
-    }
-
-    /// The latest curriculum check. A throwaway library keeps it in a throwaway folder too.
-    private static func curriculumChecks(throwaway: Bool) -> CurriculumChecks {
-        CurriculumChecks(directory: folder("Curriculum", throwaway: throwaway))
-    }
-
-    private static func folder(_ name: String, throwaway: Bool) -> URL {
-        throwaway
-            ? FileManager.default.temporaryDirectory.appending(path: "\(name)-\(UUID().uuidString)")
-            : support.appending(path: name)
+        let folder =
+            throwaway
+            ? FileManager.default.temporaryDirectory.appending(path: "Drafts-\(UUID().uuidString)")
+            : support.appending(path: "Drafts")
+        return SuggestionDrafts(directory: folder)
     }
 
     /// UI tests and demo data launch with a throwaway database, no Keychain and a stand-in grader.
@@ -296,7 +289,7 @@ private enum Startup {
                         decks: store, cards: store, reviews: store, grader: grader, improver: improver,
                         generator: generator, curriculumChecker: curriculumChecker, apiKeys: keys,
                         preferences: preferences, drafts: drafts(throwaway: throwaway),
-                        curriculumChecks: curriculumChecks(throwaway: throwaway),
+                        curriculumChecks: store,
                         snapshots: throwaway ? nil : snapshots(of: store),
                         ambientNotifier: ambientNotifier),
                     preferences: preferences, sync: sync, account: CloudKitAccount(containerID: iCloudContainer),

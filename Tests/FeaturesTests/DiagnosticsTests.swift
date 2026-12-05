@@ -59,7 +59,7 @@ struct DiagnosticsTests {
             decks: FailingDeckRepository(), cards: harness.store, reviews: harness.store, grader: harness.grader,
             improver: harness.improver, generator: harness.generator, curriculumChecker: harness.curriculumChecker,
             apiKeys: harness.keys, preferences: harness.preferences, drafts: harness.drafts,
-            curriculumChecks: harness.curriculumChecks)
+            curriculumChecks: harness.store)
         let model = DiagnosticsViewModel(environment: environment)
         await model.load()
         #expect(model.report == nil)

@@ -191,6 +191,61 @@ final class MemoryStateRecord: SyncedRecord {
     }
 }
 
+/// A finished curriculum check. Added in version 8.
+@Model
+final class CurriculumCheckRecord: SyncedRecord {
+    var id = UUID()
+    var copyID = UUID()
+    var checkedAt = Date.distantPast
+    var guideID = UUID()
+    var guideName = ""
+    var deckIDs: [UUID] = []
+    var summary = ""
+    /// JSON-encoded `[CurriculumCheck.Topic]`.
+    var topicsData = Data()
+
+    init(id: UUID) { self.id = id }
+
+    func check() throws -> CurriculumCheck {
+        CurriculumCheck(
+            id: id, checkedAt: checkedAt, guideID: guideID, guideName: guideName, deckIDs: deckIDs, summary: summary,
+            topics: try JSON.decoder.decode([CurriculumCheck.Topic].self, from: topicsData))
+    }
+
+    func update(from check: CurriculumCheck) throws {
+        checkedAt = check.checkedAt
+        guideID = check.guideID
+        guideName = check.guideName
+        deckIDs = check.deckIDs
+        summary = check.summary
+        topicsData = try JSON.encoder.encode(check.topics)
+    }
+}
+
+/// The revision guide of one or more curriculum checks. Added in version 8. A guide can be a large PDF, so it is kept
+/// beside the database rather than in it, and iCloud syncs it as a file of its own.
+@Model
+final class CurriculumGuideRecord: SyncedRecord {
+    var id = UUID()
+    var copyID = UUID()
+    var isPDF = false
+    /// The PDF, or the text as UTF-8.
+    @Attribute(.externalStorage) var data = Data()
+
+    init(id: UUID, guide: CurriculumGuide) {
+        self.id = id
+        switch guide {
+        case .pdf(let pdf):
+            isPDF = true
+            data = pdf
+        case .text(let text):
+            data = Data(text.utf8)
+        }
+    }
+
+    var guide: CurriculumGuide { isPDF ? .pdf(data) : .text(String(bytes: data, encoding: .utf8) ?? "") }
+}
+
 /// A record that iCloud syncs. Two devices can each add the same record (the same id), for example by importing
 /// one backup on both, so a synced library can hold copies of it. Each copy has its own random `copyID`, which
 /// syncs with it, so that every device agrees which copy to keep when they are merged.

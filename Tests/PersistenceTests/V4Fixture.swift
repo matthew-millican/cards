@@ -1,9 +1,9 @@
 import Domain
 import Foundation
 
-/// The library in `Fixtures/library-v4.store`, `library-v5.store` and `library-v6.store`: databases written while
-/// the schema was at version 4 (before iCloud sync), 5 and 6, with every kind of record in them. Migration tests open
-/// them and expect exactly this; every card is shown in ambient mode, as cards from before version 7 are.
+/// The library in `Fixtures/library-v4.store` to `library-v7.store`: databases written while the schema was at
+/// version 4 (before iCloud sync), 5, 6 and 7, with every kind of record in them. Migration tests open them and expect
+/// exactly this; every card is shown in ambient mode, as cards from before version 7 are.
 enum V4Fixture {
     static let now = Date(timeIntervalSince1970: 1_800_000_000)
     static let outcome = LearningOutcome(id: id(1), text: "Find a mean")

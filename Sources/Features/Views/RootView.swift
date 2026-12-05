@@ -1,6 +1,10 @@
 import Domain
 public import SwiftUI
 
+#if os(iOS)
+    import UIKit
+#endif
+
 /// Where the app opens when it is told to, for development and UI tests. Normally it opens on the library.
 public enum StartScreen: Equatable, Sendable {
     /// The deck list, which an iPhone otherwise shows only after going back from Today.
@@ -10,6 +14,7 @@ public enum StartScreen: Equatable, Sendable {
     case deck(titled: String)
     case settings
     case needsAttention
+    /// The sidebar's Curriculum view, on the Mac and iPad.
     case curriculumChecker
     case newDeck
     case welcome
@@ -17,20 +22,19 @@ public enum StartScreen: Equatable, Sendable {
     case newDeckFromPDF(Data, title: String)
 }
 
-/// The app's main screen: deck library on the left, selected deck on the right.
 /// What a session is asked to do: study `scope`, or let the user choose when it is nil; and whether it is practice.
 private struct SessionRequest: Hashable {
     var scope: StudyScope?
     var isPractice = false
 }
 
+/// The app's main screen: the deck library or curriculum checks on the left, the one selected on the right.
 public struct RootView: View {
     private enum Sheet: Identifiable {
         case newDeck
         case editDeck(Deck)
         case recentlyDeleted
         case needsAttention
-        case curriculumChecker
         case settings
         case welcome
         /// The card of a tapped ambient notification, on the iPad and iPhone.
@@ -42,7 +46,6 @@ public struct RootView: View {
             case .editDeck(let deck): "edit-\(deck.id)"
             case .recentlyDeleted: "recentlyDeleted"
             case .needsAttention: "needsAttention"
-            case .curriculumChecker: "curriculumChecker"
             case .settings: "settings"
             case .welcome: "welcome"
             case .ambientQuestion: "ambientQuestion"
@@ -74,6 +77,9 @@ public struct RootView: View {
     @State private var library: DeckLibraryViewModel
     @State private var today: TodayViewModel
     @State private var selection: UUID?
+    @State private var sidebarView = SidebarView.decks
+    @State private var curriculum: CurriculumListViewModel
+    @State private var curriculumSelection: CurriculumSelection?
     /// Which column an iPhone shows, as it has room for only one: Today and decks are in the detail column, the
     /// deck list in the sidebar. It opens on Today. Wider screens show both, so ignore it.
     @State private var compactColumn = NavigationSplitViewColumn.detail
@@ -98,41 +104,49 @@ public struct RootView: View {
         _library = State(
             initialValue: DeckLibraryViewModel(decks: environment.decks, changes: changes, clock: environment.clock))
         _today = State(initialValue: TodayViewModel(environment: environment))
+        _curriculum = State(initialValue: CurriculumListViewModel(environment: environment, changes: changes))
+    }
+
+    /// The Curriculum Checker is on the Mac and iPad only: a revision guide and a report of many topics want a large
+    /// screen.
+    private var hasCurriculum: Bool {
+        #if os(iOS)
+            UIDevice.current.userInterfaceIdiom == .pad
+        #else
+            true
+        #endif
     }
 
     public var body: some View {
         NavigationSplitView(preferredCompactColumn: $compactColumn) {
-            DeckLibraryView(
-                model: library,
-                selection: $selection,
-                isShowingToday: selection == nil && modes.mode != .session && compactColumn == .detail,
-                cardsReady: today.ready.total,
-                readyByDeck: today.readyByDeck,
-                now: environment.clock.now,
-                onShowToday: showToday,
-                onNewDeck: { sheet = .newDeck },
-                onEditDeck: { sheet = .editDeck($0) },
-                onShowDeleted: { sheet = .recentlyDeleted },
-                onShowAttention: { sheet = .needsAttention },
-                onNewDeckFromPDF: { isChoosingPDFForNewDeck = true },
-                onCheckCurriculum: { sheet = .curriculumChecker },
-                onShowSettings: showSettings
-            )
-            // Its own file picker: the window's one is for importing a library.
-            .fileImporter(isPresented: $isChoosingPDFForNewDeck, allowedContentTypes: [.pdf]) { result in
-                if case .success(let url) = result { Task { await newDeck { try PDFImport(url: url) } } }
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(spacing: 0) {
-                    if let notice = sync.notice { SyncNotice(text: notice, onShow: showSettings) }
-                    AmbientBar(modes: modes)
+            sidebar
+                // Its own file picker: the window's one is for importing a library.
+                .fileImporter(isPresented: $isChoosingPDFForNewDeck, allowedContentTypes: [.pdf]) { result in
+                    if case .success(let url) = result { Task { await newDeck { try PDFImport(url: url) } } }
                 }
-            }
-            .navigationSplitViewColumnWidth(
-                min: Self.sidebarMinWidth, ideal: min(Self.sidebarIdealWidth * textScale, Self.sidebarMaxIdealWidth),
-                max: Self.sidebarMaxWidth * textScale)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if hasCurriculum {
+                        SegmentedChoice(selection: $sidebarView, options: SidebarView.allCases, title: \.title)
+                            .accessibilityLabel("Show")
+                            .scaledPadding(.horizontal, 12)
+                            .scaledPadding(.top, 8)
+                            .background(.pageBackground)
+                    }
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    VStack(spacing: 0) {
+                        if let notice = sync.notice { SyncNotice(text: notice, onShow: showSettings) }
+                        AmbientBar(modes: modes)
+                    }
+                }
+                .navigationSplitViewColumnWidth(
+                    min: Self.sidebarMinWidth,
+                    ideal: min(Self.sidebarIdealWidth * textScale, Self.sidebarMaxIdealWidth),
+                    max: Self.sidebarMaxWidth * textScale)
         } detail: {
-            if modes.mode == .session {
+            if sidebarView == .curriculum {
+                curriculumDetail
+            } else if modes.mode == .session {
                 NavigationStack {
                     StudyView(
                         environment: environment, changes: changes, scope: session.scope,
@@ -160,8 +174,12 @@ public struct RootView: View {
         .task(id: changes.revision) {
             await library.load()
             await today.load()
+            if hasCurriculum { await curriculum.load() }
             openStartScreen()
             if let selection, !library.rows.contains(where: { $0.id == selection }) { self.selection = nil }
+            if case .check(let id) = curriculumSelection, !curriculum.checks.contains(where: { $0.id == id }) {
+                curriculumSelection = nil
+            }
         }
         .onChange(of: selection) { _, newSelection in
             guard newSelection != nil else { return }
@@ -169,8 +187,14 @@ public struct RootView: View {
             // On an iPhone, which shows one column at a time, choosing a deck opens its page.
             compactColumn = .detail
         }
-        // Going back to the deck list on an iPhone leaves no deck chosen, so the same one can be opened again.
-        .onChange(of: compactColumn) { if compactColumn == .sidebar { selection = nil } }
+        .onChange(of: curriculumSelection) { if curriculumSelection != nil { compactColumn = .detail } }
+        // Going back to the list on a narrow screen leaves nothing chosen, so the same one can be opened again.
+        .onChange(of: compactColumn) {
+            if compactColumn == .sidebar {
+                selection = nil
+                curriculumSelection = nil
+            }
+        }
         .sheet(item: $sheet, onDismiss: sheetDismissed, content: { sheetContent($0).themedSheet() })
         #if os(iOS)
             // A tapped ambient notification opens its card over whatever is on screen.
@@ -236,7 +260,7 @@ public struct RootView: View {
         case .studying: study(.allDecks)
         case .settings: showSettings()
         case .needsAttention: sheet = .needsAttention
-        case .curriculumChecker: sheet = .curriculumChecker
+        case .curriculumChecker: if hasCurriculum { sidebarView = .curriculum }
         case .newDeck: sheet = .newDeck
         case .welcome: sheet = .welcome
         case .newDeckFromPDF(let data, let title): Task { await newDeck { try PDFImport(data: data, title: title) } }
@@ -289,6 +313,56 @@ public struct RootView: View {
 
 extension RootView {
     @ViewBuilder
+    private var sidebar: some View {
+        switch sidebarView {
+        case .decks:
+            DeckLibraryView(
+                model: library,
+                selection: $selection,
+                isShowingToday: selection == nil && modes.mode != .session && compactColumn == .detail,
+                cardsReady: today.ready.total,
+                readyByDeck: today.readyByDeck,
+                now: environment.clock.now,
+                onShowToday: showToday,
+                onNewDeck: { sheet = .newDeck },
+                onEditDeck: { sheet = .editDeck($0) },
+                onShowDeleted: { sheet = .recentlyDeleted },
+                onShowAttention: { sheet = .needsAttention },
+                onNewDeckFromPDF: { isChoosingPDFForNewDeck = true },
+                onShowSettings: showSettings
+            )
+        case .curriculum:
+            CurriculumListView(model: curriculum, selection: $curriculumSelection)
+        }
+    }
+
+    /// The chosen check's report, a new check, or a way to start one.
+    private var curriculumDetail: some View {
+        NavigationStack {
+            switch curriculumSelection {
+            case .check(let id):
+                CurriculumReportView(checkID: id, environment: environment, changes: changes) {
+                    curriculumSelection = .new(repeating: id)
+                }
+            case .new(let repeating):
+                NewCurriculumCheckView(repeating: repeating, environment: environment, changes: changes) {
+                    curriculumSelection = .check($0.id)
+                }
+            case nil:
+                EmptyState(
+                    curriculum.checks.isEmpty ? "Check your decks against a revision guide" : "No check selected",
+                    systemImage: "list.bullet.clipboard",
+                    description: "See which of an exam's topics your cards cover, which they miss, and which need work."
+                ) {
+                    Button("New Check") { curriculumSelection = .new(repeating: nil) }
+                }
+                .background(.pageBackground)
+            }
+        }
+        .id(curriculumSelection)
+    }
+
+    @ViewBuilder
     private func sheetContent(_ sheet: Sheet) -> some View {
         switch sheet {
         case .newDeck:
@@ -299,8 +373,6 @@ extension RootView {
             RecentlyDeletedView(environment: environment, changes: changes)
         case .needsAttention:
             NeedsAttentionView(environment: environment, changes: changes)
-        case .curriculumChecker:
-            CurriculumCheckerView(environment: environment, changes: changes)
         case .settings:
             // The iPad has no Settings window, so there the settings are a sheet.
             NavigationStack {

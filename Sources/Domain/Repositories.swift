@@ -46,3 +46,15 @@ public protocol ReviewRepository: Sendable {
     /// Adds previously recorded history, such as from a backup, without recomputing anything.
     func restore(events: [ReviewEvent], states: [UUID: MemoryState]) async throws
 }
+
+public protocol CurriculumCheckRepository: Sendable {
+    /// Every curriculum check, newest first.
+    func curriculumChecks() async throws -> [CurriculumCheck]
+    /// The guide with `id`; nil if there is none.
+    func curriculumGuide(id: UUID) async throws -> CurriculumGuide?
+    /// Saves a check, with its guide when it is new. `guide` is nil when the check's guide is already saved, as when a
+    /// guide is checked again.
+    func save(_ check: CurriculumCheck, guide: CurriculumGuide?) async throws
+    /// Deletes a check, and its guide unless another check uses it.
+    func deleteCurriculumCheck(id: UUID) async throws
+}
