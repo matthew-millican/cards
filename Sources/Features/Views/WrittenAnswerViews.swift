@@ -131,9 +131,24 @@ private struct YourAnswer: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .scaledPadding(.top, 4)
         } label: {
-            Text("Your answer").scaledFont(.headline).foregroundStyle(.secondaryText)
+            label
         }
         .accessibilityIdentifier("yourAnswer")
+    }
+
+    private var label: some View {
+        let title = Text("Your answer").scaledFont(.headline).foregroundStyle(.secondaryText)
+        #if os(macOS)
+            // On the Mac only a disclosure group's arrow opens it; the title should too, as it does on iOS.
+            return Button {
+                withAnimation { isExpanded.toggle() }
+            } label: {
+                title
+            }
+            .buttonStyle(.plain)
+        #else
+            return title
+        #endif
     }
 }
 
