@@ -15,14 +15,15 @@ public enum StudyQueue {
         }
     }
 
-    /// Due cards first, the ones most likely to be forgotten leading, then never-studied cards up to
-    /// `newCardLimit`, taken from each deck in turn (see `newCardsInTurn`). Suspended cards are never included. At
-    /// most `limit` cards are returned.
+    /// Due cards, the ones most likely to be forgotten leading, and never-studied cards up to `newCardLimit`, taken
+    /// from each deck in turn (see `newCardsInTurn`). The due cards come first unless `newCardsFirst`, which a study
+    /// session asks for so that cards not yet seen are not held back by reviews. Suspended cards are never included.
+    /// At most `limit` cards are returned.
     /// A card is due from the start of the day it falls due, so studying a little earlier than yesterday does
     /// not make cards wait an extra day.
     public static func build(
         cards: [Card], states: [UUID: MemoryState], at date: Date, limit: Int, newCardLimit: Int,
-        fsrs: FSRS = FSRS(), calendar: Calendar = .current
+        newCardsFirst: Bool = false, fsrs: FSRS = FSRS(), calendar: Calendar = .current
     ) -> [Card] {
         let studyable = cards.filter { !$0.suspended }
 
@@ -35,9 +36,9 @@ public enum StudyQueue {
             }
             .map(\.card)
 
-        let new = newCardsInTurn(studyable.filter { states[$0.id] == nil })
+        let new = Array(newCardsInTurn(studyable.filter { states[$0.id] == nil }).prefix(newCardLimit))
 
-        return Array((due + new.prefix(newCardLimit)).prefix(limit))
+        return Array((newCardsFirst ? new + due : due + new).prefix(limit))
     }
 
     /// New cards one from each deck in turn, then a second from each, and so on, so that several decks all get

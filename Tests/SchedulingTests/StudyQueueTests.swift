@@ -91,6 +91,25 @@ struct StudyQueueTests {
         #expect(build([newest, due, oldest, middle], states, newLimit: 2) == ["due", "oldest", "middle"])
     }
 
+    @Test(
+        "asked for, new cards (up to their limit) come before due cards, and the size limit cuts due cards"
+    )
+    func newCardsFirst() {
+        let due = card("due")
+        let forgotten = card("forgotten")
+        let oldest = card("oldest", createdDaysAgo: 3)
+        let middle = card("middle", createdDaysAgo: 2)
+        let newest = card("newest", createdDaysAgo: 1)
+        let states = [
+            due.id: state(reviewedDaysAgo: 5, dueInDays: -1),
+            forgotten.id: state(reviewedDaysAgo: 30, dueInDays: -20),
+        ]
+        let queue = StudyQueue.build(
+            cards: [newest, due, oldest, forgotten, middle], states: states, at: now, limit: 3, newCardLimit: 2,
+            newCardsFirst: true, calendar: utc)
+        #expect(queue.map(\.content.prompt) == ["oldest", "middle", "forgotten"])
+    }
+
     @Test("suspended cards are never included")
     func skipsSuspended() {
         let suspendedDue = card("suspended due", suspended: true)

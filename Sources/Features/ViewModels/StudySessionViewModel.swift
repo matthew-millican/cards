@@ -157,7 +157,7 @@ public final class StudySessionViewModel: ErrorReporting {
                     cards: studyable, states: states, at: clock.now, limit: sessionSize,
                     newCardLimit: StudyQueue.newCardLimit(
                         newCardLimit, decks: scopedDecks, cards: studyable, states: states, at: clock.now),
-                    fsrs: fsrs)
+                    newCardsFirst: true, fsrs: fsrs)
             results = Results()
             retried = []
             answered = 0

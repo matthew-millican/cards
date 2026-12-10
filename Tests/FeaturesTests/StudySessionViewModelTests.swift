@@ -287,6 +287,21 @@ struct StudySessionScopeTests {
         await limitedBySize.start()
         #expect(limitedBySize.totalCards == 4)
     }
+
+    @Test("cards not yet seen come before cards that are due")
+    func newCardsFirst() async throws {
+        let (harness, deck) = try await harnessWithCards(2)
+        let seen = try #require(try await harness.store.cards(deckID: deck.id).first { $0.content.prompt == "Q0" })
+        let now = harness.clock.now
+        let due = MemoryState(
+            stability: 1, difficulty: 5, lastReviewedAt: now.addingTimeInterval(-2 * 86_400),
+            dueAt: now.addingTimeInterval(-86_400))
+        try await harness.store.restore(events: [], states: [seen.id: due])
+        let model = session(harness)
+        await model.start()
+        #expect(currentQuestion(model)?.prompt == "Q1")
+        #expect(model.totalCards == 2)
+    }
 }
 
 @MainActor

@@ -224,3 +224,23 @@ explanation, closed so it does not push Continue further down, and opens to show
 maths rendered). When grading fails, it starts open, as judging the answer yourself means reading it again.
 
 **Done when:** a graded or ungraded written answer can be read again on its review screen, on every device.
+
+---
+
+## 4. Cards not yet seen before cards that are due
+
+**Status:** built (2026-12-10).
+
+A deck part-way through, with cards not yet seen, started each session with the cards that were due again, so the
+unseen ones waited until the reviews were done. A study session now takes the new cards first (still up to the
+new-card limit, 10 by default, and from each deck in turn), then the due cards, least likely to be remembered first.
+The session size (20 by default) applies to the whole queue, so with the defaults a session still has room for at
+least 10 due cards; those it leaves out stay due for the next one. Ambient mode keeps due cards first, as it has no
+daily new-card limit and would otherwise show only new cards.
+
+**Tests**
+- Asked for, new cards come before due cards, up to the new-card limit, and the session size leaves out the last due
+  cards.
+- A session shows a card not yet seen before one that is due.
+
+**Done when:** on every device, a study session shows a deck's unseen cards before its due ones.
